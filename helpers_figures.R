@@ -2,7 +2,6 @@
 
 library(ggplot2)
 library(dplyr)
-library(cowplot)
 library(scico)
 library(sysfonts)
 library(showtext)
@@ -132,7 +131,7 @@ legend_compact <- function() {
 plot_bg <- element_rect(fill = "white", colour = NA)
 
 theme_paper <- function(base_size = 11) {
-  theme_cowplot(font_family = font_family, font_size = base_size) +
+  theme_classic(base_size = base_size, base_family = font_family) +
     theme(
       axis.text.x     = element_text(angle = 45, hjust = 1),
       plot.background = plot_bg
