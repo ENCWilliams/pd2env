@@ -1,19 +1,19 @@
 # pd2env
 
-Suggested description, drafted by Codex:
+pd2env is a configurable workflow for quality control and processing of TOMST point-dendrometer data and integration with co-located environmental observations.
 
-> "pd2env is a reproducible workflow for reconciling TOMST point-dendrometer downloads, assigning observations to dated deployments, producing package-specific inputs, and aligning processed results with co-located environmental data using existing processing tools."
-
-The workflow ends at the merged dataset. Full integration and scientific validation are pending.
+It is designed to support reproducible processing. The workflow ends at the merged dataset. Full integration and scientific validation are pending.
 
 ## Start here
 
 1. Open `pd2env.Rproj` with R 4.5.2 and run `renv::restore()`.
-2. Set the site ID, input paths, deployment columns, fixed timezone, and raw sampling interval. [Setup](00_project_setup.Rmd)
+2. Copy [templates/settings_local.R](templates/settings_local.R) to `settings_local.R` in the project root. Put your site ID, input paths and any other overrides there. Shared defaults and their explanations remain in [Setup](00_project_setup.Rmd).
 3. Supply original TOMST `data_` files and available command/binary evidence. Additional evidence and reference folders are optional. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
 4. Run the stages below in order and review each stage's reports. Stop after `02_` if you only need package inputs.
 
 Keep private inputs under ignored `data/` or outside the repository. The default output folders and correction registry are ignored. Keep site settings out of shared source files.
+
+`00_` loads shared defaults, applies `settings_local.R` if present, then validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing local settings, rerun setup and the affected stages.
 
 Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `ragg`. Notebook figures use the `ragg_png` device; `ggsave()` selects ragg for PNGs when it is installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**. [Font rendering](https://systemfonts.r-lib.org/articles/systemfonts.html)
 
@@ -30,7 +30,7 @@ Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `r
 
 `01a_` checks every nonempty export before comparing copies and shorter records. It writes a Markdown explanation and detailed CSV tables; approvals stay in R and are saved automatically. Open output decisions keep `01b_` blocked while clear selections are copied unchanged. No flags or repeated readings are removed. Missing confirmation alone does not require review. An unconfirmed file is checked for ordered containment against positively confirmed same-sensor exports from other dates; its identity basis stays explicit.
 
-- **Reviewed treenetproc route.** Run [03a Align](03a_treenetproc_L1.Rmd), [03b Clean and review](03b_treenetproc_L2.Rmd), [03c Apply corrections](03c_treenetproc_corrections.Rmd), and [03d Export](03d_treenetproc_export.Rmd). Select a tree and year in `00_` for detail plots.
+- **Reviewed treenetproc route.** Run [03a Align](03a_treenetproc_L1.Rmd), [03b Clean and review](03b_treenetproc_L2.Rmd), [03c Apply corrections](03c_treenetproc_corrections.Rmd), and [03d Export](03d_treenetproc_export.Rmd). Select a tree and year in `settings_local.R` for detail plots.
 - **Single-package run.** Choose [dendRoAnalyst](03_dendRoAnalyst.Rmd) or [dendrometeR](03_dendrometeR.Rmd). Results go to the corresponding `03_<package>_output/` folder.
 - **Method comparisons.** Export all three formats in `02_` and run [04 Compare zero-growth and stem-cycle outputs](04_compare_growth.Rmd). Zero-growth pairs treenetproc with dendRoAnalyst; stem-cycle pairs dendrometeR with dendRoAnalyst. Each comparison uses separate rows for native units and baselines.
 - **FLUXNET merge.** Run [05 Merge environmental data](05_merge_environmental_data.Rmd) after `03d_` for the treenetproc route. Other package integrations are planned.
@@ -43,7 +43,7 @@ Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.
 renv::install(c("dendRoAnalyst@2.0.0", "dendrometeR@1.1.1"), lock = FALSE)
 ```
 
-The environmental merge uses Python's standard library. Set `fluxnet_columns` and `merge_period` in `00_` to limit environmental columns and join dates before loading the merge tables. `NULL` keeps all source columns or dates. Both interval boundaries are retained. These settings require rerunning only `05_`. [Selection and outputs](05_merge_environmental_data.Rmd#select-columns-and-dates)
+The environmental merge uses Python's standard library. Set `fluxnet_columns` and `merge_period` in `settings_local.R` to limit environmental columns and join dates before loading the merge tables. `NULL` keeps all source columns or dates. Both interval boundaries are retained. These settings require rerunning only `05_`. [Selection and outputs](05_merge_environmental_data.Rmd#select-columns-and-dates)
 
 ## Reference
 
