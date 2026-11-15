@@ -3,9 +3,7 @@ title: "Compare zero-growth and stem-cycle outputs"
 output: html_document
 ---
 
-Export all three formats in `02_` and set one growing season in
-`process_period`. Use `process_series` to limit the batch. Review gaps before
-enabling filling. [Tested versions and installation](README.md#choose-what-to-run-next)
+Export all three formats in `02_` and set one growing season in `process_period`. Use `process_series` to limit the batch. Review gaps before enabling filling. [Tested versions and installation](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)
@@ -15,9 +13,7 @@ source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
 
-The comparisons reuse the standalone package commands. Zero-growth pairs
-automatic treenetproc L1/L2 with dendRoAnalyst's `phase.zg()`. Stem-cycle pairs
-dendrometeR with dendRoAnalyst's `phase.sc()`.
+The comparisons reuse the standalone package commands. Zero-growth pairs automatic treenetproc L1/L2 with dendRoAnalyst's `phase.zg()`. Stem-cycle pairs dendrometeR with dendRoAnalyst's `phase.sc()`.
 
 ```{r native-commands}
 source_rmd_chunks(here::here("03_dendrometeR.Rmd"), chunks = "native-commands")
@@ -61,9 +57,7 @@ print(zero_growth$status)
 print(stem_cycle$status)
 ```
 
-Read each row in its native units and baseline. The zero-growth plot shows
-growth lines; the stem-cycle plot shows native phase-3 increment magnitudes.
-Cycle boundaries can differ between packages. [Native output definitions](docs/growth_comparison.md)
+Read each row in its native units and baseline. The zero-growth plot shows growth lines; the stem-cycle plot shows native phase-3 increment magnitudes. Cycle boundaries can differ between packages. [Native output definitions](docs/growth_comparison.md)
 
 ```{r compare-zero-growth, fig.width=12, fig.height=6}
 p_zero <- plot_growth_comparison(zero_growth)
@@ -79,6 +73,4 @@ ggplot2::ggsave(file.path(out_dir, "stem_cycle", "growth_comparison.png"), p_ste
                width = 12, height = 6, dpi = 150)
 ```
 
-Each subfolder contains `processing_status.csv`, native `results.rds`, and
-`comparison.csv` for series where both packages succeeded. These plots retain
-native values; an equivalent three-package cumulative-growth overlay remains unsupported.
+Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` for series where both packages succeeded. These plots retain native values; an equivalent three-package cumulative-growth overlay remains unsupported.

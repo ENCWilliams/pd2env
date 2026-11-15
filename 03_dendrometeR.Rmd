@@ -3,9 +3,7 @@ title: "Batch native outputs with dendrometeR"
 output: html_document
 ---
 
-Set `process_period` to one growing season in `00_` before exporting
-`dendrometeR` inputs in `02_`. Review gaps before enabling filling.
-[Installation](README.md#choose-what-to-run-next)
+Set `process_period` to one growing season in `00_` before exporting `dendrometeR` inputs in `02_`. Review gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)
@@ -41,8 +39,7 @@ save_growth_run(run, out_dir)
 print(run$status)
 ```
 
-The plot shows native phase-3 increments in micrometres at phase ends. Saved
-results include the input, phases, and cycle statistics. Check `processing_status.csv`.
+The plot shows native phase-3 increments in micrometres at phase ends. Saved results include the input, phases, and cycle statistics. Check `processing_status.csv`.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)

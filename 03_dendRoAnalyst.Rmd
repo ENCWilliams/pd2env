@@ -3,9 +3,7 @@ title: "Batch native growth outputs with dendRoAnalyst"
 output: html_document
 ---
 
-Set `process_period` to one growing season in `00_` before exporting
-`dendRoAnalyst` inputs in `02_`. Review gaps before enabling filling.
-[Installation](README.md#choose-what-to-run-next)
+Set `process_period` to one growing season in `00_` before exporting `dendRoAnalyst` inputs in `02_`. Review gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)
@@ -49,10 +47,7 @@ save_growth_run(run, out_dir)
 print(run$status)
 ```
 
-The plot shows native `ZG_phase$GRO` in millimetres. Saved results include
-observed and prepared data, gaps, and phase results. Check `processing_status.csv`.
-This standalone run uses zero-growth. `04_` also calls `phase.sc()` for its
-separate stem-cycle comparison with dendrometeR.
+The plot shows native `ZG_phase$GRO` in millimetres. Saved results include observed and prepared data, gaps, and phase results. Check `processing_status.csv`. This standalone run uses zero-growth. `04_` also calls `phase.sc()` for its separate stem-cycle comparison with dendrometeR.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)

@@ -17,26 +17,15 @@ source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
 
 ## Inputs and alignment
 
-Set `fluxnet_input_file` in `00_`. The merge also reads the latest dated
-`combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm
-the selected export if several runs are present.
+Set `fluxnet_input_file` in `00_`. The merge also reads the latest dated `combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm the selected export if several runs are present.
 
-Use a 30- or 60-minute dendrometer grid. Both FLUXNET boundaries receive the
-fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with
-`TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the
-join key without shifting timestamps. The default `start` is provisional.
+Use a 30- or 60-minute dendrometer grid. Both FLUXNET boundaries receive the fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with `TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the join key without shifting timestamps. The default `start` is provisional.
 
 ## Select columns and dates
 
-Set `fluxnet_columns` to the FLUXNET columns to retain, including any needed QC
-columns. `NULL` keeps every source column. Both interval boundaries are added
-automatically. An explicit selection also supplies the environmental columns in
-the smaller `varsubset` export; `NULL` keeps its existing eight-variable subset.
+Set `fluxnet_columns` to the FLUXNET columns to retain, including any needed QC columns. `NULL` keeps every source column. Both interval boundaries are added automatically. An explicit selection also supplies the environmental columns in the smaller `varsubset` export; `NULL` keeps its existing eight-variable subset.
 
-Set `merge_period` to two inclusive local timestamps in `project_tz`. The same
-window selects dendrometer points and FLUXNET anchor timestamps before loading
-the join tables. An interval's other boundary can fall outside the window.
-`NULL` keeps the complete period, independently of `process_period`.
+Set `merge_period` to two inclusive local timestamps in `project_tz`. The same window selects dendrometer points and FLUXNET anchor timestamps before loading the join tables. An interval's other boundary can fall outside the window. `NULL` keeps the complete period, independently of `process_period`.
 
 ```{r merge-selection}
 if (!is.null(fluxnet_columns) &&
@@ -70,15 +59,9 @@ Files are written to `python_output_dir`.
 | `AMF-combined-dendro-only-varsubset.csv` | Selected columns from those rows |
 | `alignment_coverage.csv`, `merge_run_metadata.csv` | Overlap, settings, and input checksums |
 
-The merged tables retain both interval boundaries and leave gaps empty.
-Input and overlap checks run before final outputs are replaced.
-Coverage and row counts describe the selected window; merge metadata records
-the selection and full source-file checksums. With both settings `NULL`, outputs
-keep the original columns and complete period. CSV sources are scanned sequentially;
-unselected values are not retained in the join tables.
+The merged tables retain both interval boundaries and leave gaps empty. Input and overlap checks run before final outputs are replaced. Coverage and row counts describe the selected window; merge metadata records the selection and full source-file checksums. With both settings `NULL`, outputs keep the original columns and complete period. CSV sources are scanned sequentially; unselected values are not retained in the join tables.
 
-Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing
-`project_tz`. Changing only the interval anchor or merge selection requires rerunning `05_`.
+Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only the interval anchor or merge selection requires rerunning `05_`.
 
 ```{r run-python-merge}
 # The Python entry point resolves paths from the project root.

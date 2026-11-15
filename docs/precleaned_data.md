@@ -1,9 +1,6 @@
 # Shared precleaned data
 
-`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. Structural findings are
-for review. To exclude a complete series, enter its exact ID in `series_to_exclude` in `00_`
-and rerun `01c_` from **Reviewed series exclusions**. Unknown IDs stop the step before
-copying or checkpointing.
+`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. Structural findings are for review. To exclude a complete series, enter its exact ID in `series_to_exclude` in `00_` and rerun `01c_` from **Reviewed series exclusions**. Unknown IDs stop the step before copying or checkpointing.
 
 ## Checkpoint
 
@@ -16,32 +13,18 @@ copying or checkpointing.
 | `precleaning_status.csv` | Row counts and status by series, including empty or failed series |
 | `series_manifest.csv`, `deployment_manifest.csv` | Series identity and deployment metadata |
 
-The observation columns are `series_id`, `site_id`, `tree_id`, `organ`, `ts`, `value`,
-`temperature`, and `errflag`. `value` is in micrometres and `temperature` is TOMST T1 in
-degrees Celsius. The RDS represents the original UTC instants in `project_tz`.
+The observation columns are `series_id`, `site_id`, `tree_id`, `organ`, `ts`, `value`, `temperature`, and `errflag`. `value` is in micrometres and `temperature` is TOMST T1 in degrees Celsius. The RDS represents the original UTC instants in `project_tz`.
 
-- `errflag_keep` defaults to `c(0, 34, 151)`. The diagnostic plot compares all rows with
-  zero-flag rows. Structural QC recognizes `0, 1, 34, 151`. These checks and retention
-  settings serve different purposes.
-- `drop_zero_values` defaults to `FALSE`. When enabled, dendrometer zeros become `NA`. Rows
-  missing both dendrometer and temperature are dropped.
-- Status counts start after timestamp QC and duplicate collapse. Earlier exclusions and
-  expected raw coverage are in the `01b_` reports.
-- The checkpoint keeps observed times and source units. Package gridding and scientific
-  processing happen later.
+- `errflag_keep` defaults to `c(0, 34, 151)`. The diagnostic plot compares all rows with zero-flag rows. Structural QC recognizes `0, 1, 34, 151`. These checks and retention settings serve different purposes.
+- `drop_zero_values` defaults to `FALSE`. When enabled, dendrometer zeros become `NA`. Rows missing both dendrometer and temperature are dropped.
+- Status counts start after timestamp QC and duplicate collapse. Earlier exclusions and expected raw coverage are in the `01b_` reports.
+- The checkpoint keeps observed times and source units. Package gridding and scientific processing happen later.
 
-Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoint, and
-package input names stay fixed.
+Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoint, and package input names stay fixed.
 
 ## Package formatting
 
-Set `package_outputs`, `process_series`, and `process_period` in `00_`, then run `02_`.
-All three formats and the full record are selected by default. `02_` reads the shared
-checkpoint once, then selects series, dates, and the measurement columns before widening
-or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved
-inputs and later processing loads while keeping the raw stages and checkpoint complete.
-The workflow can create these exports using its shared R dependencies. Outputs go to
-`package_input_dir` (default `02_package_inputs/`).
+Set `package_outputs`, `process_series`, and `process_period` in `00_`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to `package_input_dir` (default `02_package_inputs/`).
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
@@ -49,32 +32,15 @@ The workflow can create these exports using its shared R dependencies. Outputs g
 | `dendRoAnalyst/` | `inputs.rds`, `inputs.csv` | Wide table with `Time` first, dendrometer values divided by 1,000 to millimetres |
 | `dendrometeR/` | `inputs.rds`, `inputs.csv` | Numeric wide table in micrometres with timestamp row names, stored as the first CSV column |
 
-All clock labels use `project_tz` and include seconds. treenetproc keeps each series'
-observed timestamps. dendRoAnalyst keeps the union of observed timestamps. dendrometeR
-inserts `NA` rows at the configured raw cadence from the first to last retained timestamp
-across series. Off-grid timestamps stop that export. Only treenetproc receives temperature.
+All clock labels use `project_tz` and include seconds. treenetproc keeps each series' observed timestamps. dendRoAnalyst keeps the union of observed timestamps. dendrometeR inserts `NA` rows at the configured raw cadence from the first to last retained timestamp across series. Off-grid timestamps stop that export. Only treenetproc receives temperature.
 
-Exports preserve measurement gaps within the selected period. Empty, failed, and unselected
-series remain in manifests and coverage reports. `input_settings.csv` records the package
-selection plus `process_series`, `process_start`, and `process_end`; missing selection values
-mean all series or dates. Use `export_coverage.csv` to identify current nonempty treenetproc
-CSVs, since earlier files may still exist. Its `selected_for_export` field identifies the
-chosen series; counts and spans describe observations within the selected period. The copied
-precleaning status still describes the complete checkpoint.
+Exports preserve measurement gaps within the selected period. Empty, failed, and unselected series remain in manifests and coverage reports. `input_settings.csv` records the package selection plus `process_series`, `process_start`, and `process_end`; missing selection values mean all series or dates. Use `export_coverage.csv` to identify current nonempty treenetproc CSVs, since earlier files may still exist. Its `selected_for_export` field identifies the chosen series; counts and spans describe observations within the selected period. The copied precleaning status still describes the complete checkpoint.
 
 ### Reading the exports
 
-- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to
-  `proc_L1()`, which creates the `reso` grid. Constant or all-missing channels may be
-  dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series
-  names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very
-  small samples with all unique values can also fail the package's input check.
-- **dendRoAnalyst 2.0.0.** Prefer the RDS, which preserves typed `Time` and numeric columns.
-  For CSV, read `Time` as text and parse it in `project_tz`. The package reader can
-  interpret local clock strings as UTC during type inference.
-- **dendrometeR 1.1.1.** Keep numeric columns, regular spacing, and timestamp row names. The
-  row labels represent the fixed local clock. The package treats them as GMT for interval
-  calculations. `phase_def()` needs gap-free or filled data.
+- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
+- **dendRoAnalyst 2.0.0.** Prefer the RDS, which preserves typed `Time` and numeric columns. For CSV, read `Time` as text and parse it in `project_tz`. The package reader can interpret local clock strings as UTC during type inference.
+- **dendrometeR 1.1.1.** Keep numeric columns, regular spacing, and timestamp row names. The row labels represent the fixed local clock. The package treats them as GMT for interval calculations. `phase_def()` needs gap-free or filled data.
 
 ```r
 analyst <- readr::read_csv(
@@ -90,19 +56,9 @@ dm[] <- lapply(dm, as.numeric)
 
 ## Reruns
 
-Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses
-format version 2; package inputs with selection metadata use format version 5.
-Rerun `01c_` for checkpoints older than version 2, then `02_`. Package inputs
-older than version 5 need only `02_` when the checkpoint is already current.
-Native package names and fields such as dendRoAnalyst's `Time` retain their
-required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`,
-and `dendrometer`; the shared mapping preserves package names and subfolders.
+Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses format version 2; package inputs with selection metadata use format version 5. Rerun `01c_` for checkpoints older than version 2, then `02_`. Package inputs older than version 5 need only `02_` when the checkpoint is already current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`; the shared mapping preserves package names and subfolders.
 
-`02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both
-manifests and checkpoint status. The processing notebooks reject stale inputs.
-`03b_`–`03d_` read only series with current export observations listed in `export_coverage.csv`;
-older files for unselected series are left in place and ignored. Rerun the chosen route in
-order after changing selection, and review any treenetproc correction registry for the new record.
+`02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and checkpoint status. The processing notebooks reject stale inputs. `03b_`–`03d_` read only series with current export observations listed in `export_coverage.csv`; older files for unselected series are left in place and ignored. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
 
 | Change | Rerun |
 |---|---|
@@ -113,5 +69,4 @@ order after changing selection, and review any treenetproc correction registry f
 | Raw sampling interval | `01b_` for raw coverage and `02_` for the dendrometeR grid |
 | `reso` | `03a_` onward for the reviewed treenetproc route |
 
-`focus_doy_window` adds a diagnostic view. The gap estimate assigns each gap to the window
-containing its ending timestamp.
+`focus_doy_window` adds a diagnostic view. The gap estimate assigns each gap to the window containing its ending timestamp.

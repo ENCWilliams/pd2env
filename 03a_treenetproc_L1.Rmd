@@ -21,9 +21,7 @@ source(here("helpers_precleaning.R"))
 
 ## Read treenetproc inputs
 
-Use the `02_` treenetproc bundle, limited by `process_series` and `process_period`.
-Its saved settings, selection and checksums must match the current configuration
-and checkpoint. [Input format](docs/precleaned_data.md#package-formatting)
+Use the `02_` treenetproc bundle, limited by `process_series` and `process_period`. Its saved settings, selection and checksums must match the current configuration and checkpoint. [Input format](docs/precleaned_data.md#package-formatting)
 
 ```{r setup-directories-define-names}
 input_path <- file.path(package_input_dir, "treenetproc", "inputs.rds")
@@ -51,9 +49,7 @@ cat("Read", length(l0_data), "formatted series from", input_path, "\n")
 
 ## Align to L1
 
-`proc_L1()` puts dendrometer and temperature on the `reso` grid. It linearly
-fills gaps shorter than `2.1 * reso`. The input uses local clock strings with
-seconds so even midnight-only timestamps parse in `project_tz`.
+`proc_L1()` puts dendrometer and temperature on the `reso` grid. It linearly fills gaps shorter than `2.1 * reso`. The input uses local clock strings with seconds so even midnight-only timestamps parse in `project_tz`.
 
 ```{r proc-l1}
 l1_list <- map(names(l0_data), function(id) {
@@ -113,8 +109,7 @@ print(paste("Wrote", length(l1_list), "L1 file(s) to", out_dir))
 
 ## Inspect L1
 
-Use the native plots to check gaps and channels before running L2. The plots
-appear inline or on the active graphics device.
+Use the native plots to check gaps and channels before running L2. The plots appear inline or on the active graphics device.
 
 ```{r plot-l1, fig.width=12, fig.height=6}
 for (id in names(l1_list)) {

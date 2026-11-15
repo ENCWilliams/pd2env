@@ -46,8 +46,7 @@ if (length(l1_files) == 0) {
 
 ## 3. Process L2
 
-Rebuild all series after L1 or cleaning settings change. To review saved L2,
-comment out `rebuild_l2()`.
+Rebuild all series after L1 or cleaning settings change. To review saved L2, comment out `rebuild_l2()`.
 
 ```{r proc-l2}
 rebuild_l2 <- function() {
@@ -108,8 +107,7 @@ rebuild_l2()
 
 ## 4. Screen all series
 
-Review the full-record L1, L2, automatic changes, and tree water deficit (TWD).
-Screening PNGs are saved in `l2_dir`.
+Review the full-record L1, L2, automatic changes, and tree water deficit (TWD). Screening PNGs are saved in `l2_dir`.
 
 ```{r screening-overview, fig.width=11, fig.height=10, fig.keep="high"}
 for (id in tree_ids) {
@@ -121,8 +119,7 @@ for (id in tree_ids) {
 
 ## 5. Load review settings
 
-Set `review_tree` and `review_year` in `00_` for detail plots. Leave them blank
-for full-record screening only.
+Set `review_tree` and `review_year` in `00_` for detail plots. Leave them blank for full-record screening only.
 
 ```{r review-settings}
 source_rmd_chunks(here("00_project_setup.Rmd"), chunks = "treenetproc-review-settings")
@@ -154,8 +151,7 @@ if (review_selected) {
 
 ## 8. Review selected months
 
-Set `review_months` in `00_` and rerun steps 5 and 8. For a new tree or year,
-rerun steps 5–7 first.
+Set `review_months` in `00_` and rerun steps 5 and 8. For a new tree or year, rerun steps 5–7 first.
 
 ```{r monthly-review, fig.width=11, fig.height=10, fig.keep="high"}
 if (review_selected && length(review_months)) {
@@ -166,6 +162,4 @@ if (review_selected && length(review_months)) {
 
 ## Record corrections
 
-Use exact series IDs and timestamps on the `r reso`-minute grid in
-`r project_tz`. Record approved actions in the registry and keep other review
-decisions in local notes. [Correction fields and examples](03c_treenetproc_corrections.Rmd)
+Use exact series IDs and timestamps on the `r reso`-minute grid in `r project_tz`. Record approved actions in the registry and keep other review decisions in local notes. [Correction fields and examples](03c_treenetproc_corrections.Rmd)

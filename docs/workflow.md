@@ -1,7 +1,6 @@
 # Workflow diagram
 
-Solid arrows show implemented routes. Dashed arrows show planned work.
-[Shared settings](../00_project_setup.Rmd)
+Solid arrows show implemented routes. Dashed arrows show planned work. [Shared settings](../00_project_setup.Rmd)
 
 ```mermaid
 flowchart TD
@@ -38,9 +37,6 @@ flowchart TD
     DP -.-> FUTURE
 ```
 
-The zero-growth comparison uses automatic treenetproc L1/L2. The standalone
-dendRoAnalyst run keeps zero-growth as its default. The reviewed treenetproc route
-supplies the export for the FLUXNET merge, where this workflow ends.
+The zero-growth comparison uses automatic treenetproc L1/L2. The standalone dendRoAnalyst run keeps zero-growth as its default. The reviewed treenetproc route supplies the export for the FLUXNET merge, where this workflow ends.
 
-[Run order](../README.md) · [Deployments and reconciliation](deployment_metadata.md) ·
-[Checkpoint and formats](precleaned_data.md) · [Native outputs](growth_comparison.md)
+[Run order](../README.md) · [Deployments and reconciliation](deployment_metadata.md) · [Checkpoint and formats](precleaned_data.md) · [Native outputs](growth_comparison.md)

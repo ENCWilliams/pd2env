@@ -69,8 +69,7 @@ cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 
 ## Structural checks
 
-The merged CSV has nine semicolon-delimited fields. These checks report issues
-for review.
+The merged CSV has nine semicolon-delimited fields. These checks report issues for review.
 
 | Field | Expected value |
 |---|---|
@@ -457,15 +456,11 @@ if (nrow(flag_report) == 0) {
 
 ```
 
-Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")`.
-Signal plots compare all rows with zero-flag rows. The checkpoint retains
-`r paste(errflag_keep, collapse = ", ")` under the current `errflag_keep` setting.
-Review flagged readings before treating them as usable.
+Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")`. Signal plots compare all rows with zero-flag rows. The checkpoint retains `r paste(errflag_keep, collapse = ", ")` under the current `errflag_keep` setting. Review flagged readings before treating them as usable.
 
 ## Logger timezone labels
 
-`01b_` checks the logger's quarter-hour labels against `logger_tz_code`.
-Measurement timestamps stay in UTC until checkpoint formatting.
+`01b_` checks the logger's quarter-hour labels against `logger_tz_code`. Measurement timestamps stay in UTC until checkpoint formatting.
 
 ```{r timezone-qc-report}
 cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
@@ -475,9 +470,7 @@ cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
 
 ## Raw signal
 
-Compare the full and zero-flag traces, and use the marked flags to locate
-differences. Review flat runs, shifts, noise, and drift alongside the numeric
-summaries. Each facet has its own y-axis.
+Compare the full and zero-flag traces, and use the marked flags to locate differences. Review flat runs, shifts, noise, and drift alongside the numeric summaries. Each facet has its own y-axis.
 
 ```{r raw-signal-qc-plots}
 
@@ -586,11 +579,7 @@ p_compare
 
 ## Gaps between observations
 
-The recovery curve estimates the share of missing `reso` slots covered by
-each interpolation threshold. The gap length plot and timeline show duration
-and timing. `focus_doy_window` adds a view classified by each gap's ending
-timestamp. Use the `01b_` map for missingness across the full deployment,
-including periods before the first or after the last reading.
+The recovery curve estimates the share of missing `reso` slots covered by each interpolation threshold. The gap length plot and timeline show duration and timing. `focus_doy_window` adds a view classified by each gap's ending timestamp. Use the `01b_` map for missingness across the full deployment, including periods before the first or after the last reading.
 
 ```{r gap-structure-diagnostics}
 # Deduplicate times before measuring gaps.
@@ -726,10 +715,7 @@ if (nrow(gaps) == 0) {
 
 ## Signal QC summary
 
-Review the first matching flag and the underlying metrics. Batch medians
-affect amplitude, range, and noise checks. Correlation depends on how similarly
-co-located trees and organs respond. The flat-run check uses one day's expected
-readings at the instrument cadence. Set exclusions after review.
+Review the first matching flag and the underlying metrics. Batch medians affect amplitude, range, and noise checks. Correlation depends on how similarly co-located trees and organs respond. The flat-run check uses one day's expected readings at the instrument cadence. Set exclusions after review.
 
 ```{r raw-signal-qc-table}
 # Summarize both the full and zero-flag traces.
@@ -822,8 +808,7 @@ if (nrow(suspect_qc_clean) == 0) {
 
 ## Reviewed series exclusions
 
-Set `series_to_exclude` in `00_` and rerun this chunk. Use exact manifest IDs and
-record the reason for each exclusion. An empty list retains all series.
+Set `series_to_exclude` in `00_` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
 
 ```{r identify-files-to-exclude-from-treenetproc-step}
 
@@ -862,8 +847,7 @@ print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
 
 ## Write the checkpoint
 
-Apply the configured flag and zero policies and retain rows with either
-measurement. Save the observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
+Apply the configured flag and zero policies and retain rows with either measurement. Save the observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
 
 ```{r save-precleaned-checkpoint}
 verified_manifest <- series_manifest[!is_excluded, ]

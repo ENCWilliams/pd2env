@@ -1,15 +1,10 @@
 # Deployment metadata
 
-A deployment links one logger to one tree and organ for a dated interval. Each run uses one
-site. Set `site_id` and point `deployment_metadata_file` at the site's private CSV.
-[Setup notebook](../00_project_setup.Rmd)
+A deployment links one logger to one tree and organ for a dated interval. Each run uses one site. Set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Setup notebook](../00_project_setup.Rmd)
 
 ## CSV contract
 
-Use one row per physical deployment. Set `deployment_column_map` to match existing column
-names and `deployment_date_format` to the file's date format. Extra columns are ignored.
-`site_id` supplies the site identity for all rows.
-[Header-only CSV template](../templates/deployment_metadata.csv)
+Use one row per physical deployment. Set `deployment_column_map` to match existing column names and `deployment_date_format` to the file's date format. Extra columns are ignored. `site_id` supplies the site identity for all rows. [Header-only CSV template](../templates/deployment_metadata.csv)
 
 | Field | Value |
 |---|---|
@@ -21,19 +16,13 @@ names and `deployment_date_format` to the file's date format. Extra columns are 
 | `use_from` | Optional later start for a reviewed settling or bad-data period. |
 | `dbh`, `dbh_date` | Supply both or leave both blank. Use one unit per run, set by `dbh_unit` (default cm). The dated reference is retained for downstream analysis. |
 
-Keep all headers, including those for optional values. Close the old row and create a new
-one when a logger moves. Use the destination site's CSV for a move between sites. Ordinary
-downloads leave deployment rows unchanged.
+Keep all headers, including those for optional values. Close the old row and create a new one when a logger moves. Use the destination site's CSV for a move between sites. Ordinary downloads leave deployment rows unchanged.
 
-The loader rejects missing required values, invalid dates or cutoffs, overlapping
-deployments for one logger, nonpositive or unpaired DBH values, and conflicting DBH values
-for a tree and measurement date.
+The loader rejects missing required values, invalid dates or cutoffs, overlapping deployments for one logger, nonpositive or unpaired DBH values, and conflicting DBH values for a tree and measurement date.
 
 ## Date boundaries and `use_from`
 
-Deployment dates use the fixed `project_tz`. With `floor_offset_days = 1`, the first usable
-date is the day after installation. `use_from` can delay that start. The removal date is
-exclusive.
+Deployment dates use the fixed `project_tz`. With `floor_offset_days = 1`, the first usable date is the day after installation. `use_from` can delay that start. The removal date is exclusive.
 
 ### Synthetic example
 
@@ -44,122 +33,56 @@ sensor_A,tree_07,trunk,2025-09-15,,,35.8,2025-08-20
 sensor_B,tree_01,trunk,2025-09-15,,2025-09-20,,
 ```
 
-On September 15, logger A moves to tree 07 and logger B replaces it on tree 01.
-The transition day is excluded for both trees. Tree 07 starts on September 16,
-and logger B's readings start on September 20. The lettered serials illustrate
-the metadata layout.
+On September 15, logger A moves to tree 07 and logger B replaces it on tree 01. The transition day is excluded for both trees. Tree 07 starts on September 16, and logger B's readings start on September 20. The lettered serials illustrate the metadata layout.
 
 ## Logger, tree, and processing-series identity
 
-`01a_` and `01b_` reconcile downloads by logger before assigning each observation by serial
-and local date. A single download can span several deployments. Replacement loggers on the
-same tree and organ share a processing series, with deployment and logger identity retained
-in provenance.
+`01a_` and `01b_` reconcile downloads by logger before assigning each observation by serial and local date. A single download can span several deployments. Replacement loggers on the same tree and organ share a processing series, with deployment and logger identity retained in provenance.
 
-A series ID combines the filename-safe tree ID and the first lowercase letter of the organ.
-For example, `tree_01` and `trunk` become `tree_01t`. The loader rejects name collisions,
-including case-only tree differences and organs with the same initial on one tree.
+A series ID combines the filename-safe tree ID and the first lowercase letter of the organ. For example, `tree_01` and `trunk` become `tree_01t`. The loader rejects name collisions, including case-only tree differences and organs with the same initial on one tree.
 
 ## TOMST download layout
 
-`01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an
-eight-digit logger serial, a `_YYYY_MM_DD` date, and an optional numeric suffix.
-Available command/binary files provide download evidence. Set
-`provenance_evidence_dirs` or `provenance_reference_dirs` for additional folders;
-their files support the checks but are not output candidates.
+`01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit logger serial, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files provide download evidence. Set `provenance_evidence_dirs` or `provenance_reference_dirs` for additional folders; their files support the checks but are not output candidates.
 
-The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`,
-`t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are
-parsed as UTC. The `tz` field is a logger label used for QC. The pipeline expects
-dendrometer values in micrometres and T1 in degrees Celsius.
+The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. The `tz` field is a logger label used for QC. The pipeline expects dendrometer values in micrometres and T1 in degrees Celsius.
 
 ## Exact reconciliation rules
 
 ### Repeated timestamps within a file
 
-These rules start in `01b_`; `01a_` keeps every source occurrence unchanged.
-Use only zero-flag rows when any exist at that timestamp. For each field, take the most
-frequent eligible value and break a tie with the first value in file order. The parser
-excludes unparseable timestamps and nonzero seconds and records the original timestamp,
-source row, and reason in `01b_`. The source index is local to each file.
+These rules start in `01b_`; `01a_` keeps every source occurrence unchanged. Use only zero-flag rows when any exist at that timestamp. For each field, take the most frequent eligible value and break a tie with the first value in file order. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
 
 ### Several files for one logger and download date
 
-1. Inventory every export, including single-file groups. Explain empty and
-   unreadable files without dropping malformed records silently.
-2. Before content comparisons, match each nonempty CSV's complete reading
-   sequence to its available download records. Match recorded times and
-   measurement values, excluding Index and error flags. Note timezone-label
-   differences without rejecting the match solely for that reason. Header
-   agreement alone is not identity verification. Assess only the linked
-   section of a cumulative log; conflicting sensor identifiers require review.
-3. Compare same-date files for byte equality, identical nonblank lines, or
-   complete ordered containment excluding Index. Preserve all occurrences and
-   other exported fields. Name the containing file and distinguish content-based
-   explanation from independent identity verification. Identical exports on
-   different download dates remain represented separately. Exact and padding-only
-   copies are redundant automatically, even when identity remains unconfirmed.
-4. Missing positive confirmation alone does not require review. For an unconfirmed
-   file, find positively confirmed exports for the same sensor on other dates,
-   then check ordered containment in both directions using times and measurements.
-   Complete target containment supports its identity. Reverse containment confirms
-   the shared history; unmatched extensions remain unconfirmed. If no confirmed
-   reference exists, retain the unconfirmed label without blocking selection.
-5. Select a file when every same-date alternative is explained and there is no
-   conflicting identity evidence. Unconfirmed files keep their filename sensor
-   label for output; they are not reported as independently confirmed.
-   Equivalent acceptable files prefer direct verification, then numeric suffix
-   and filename order. No largest-file or disagreement-score fallback is used.
-   Conflicting identities, sensor reassignment, and unresolved whole-file choices
-   remain for review; flags and reading-level conflicts are handled later.
+1. Inventory every export, including single-file groups. Explain empty and unreadable files without dropping malformed records silently.
+2. Before content comparisons, match each nonempty CSV's complete reading sequence to its available download records. Match recorded times and measurement values, excluding Index and error flags. Note timezone-label differences without rejecting the match solely for that reason. Header agreement alone is not identity verification. Assess only the linked section of a cumulative log; conflicting sensor identifiers require review.
+3. Compare same-date files for byte equality, identical nonblank lines, or complete ordered containment excluding Index. Preserve all occurrences and other exported fields. Name the containing file and distinguish content-based explanation from independent identity verification. Identical exports on different download dates remain represented separately. Exact and padding-only copies are redundant automatically, even when identity remains unconfirmed.
+4. Missing positive confirmation alone does not require review. For an unconfirmed file, find positively confirmed exports for the same sensor on other dates, then check ordered containment in both directions using times and measurements. Complete target containment supports its identity. Reverse containment confirms the shared history; unmatched extensions remain unconfirmed. If no confirmed reference exists, retain the unconfirmed label without blocking selection.
+5. Select a file when every same-date alternative is explained and there is no conflicting identity evidence. Unconfirmed files keep their filename sensor label for output; they are not reported as independently confirmed. Equivalent acceptable files prefer direct verification, then numeric suffix and filename order. No largest-file or disagreement-score fallback is used. Conflicting identities, sensor reassignment, and unresolved whole-file choices remain for review; flags and reading-level conflicts are handled later.
 
-Use `review_provenance(result)` and its R review functions; CSV files are never
-edited to supply decisions. Suggested reasons are generated. Overrides require
-a short reason. `provenance_review_file` stores the decision history as an RDS
-file; changed inputs or selection rules invalidate earlier approvals.
+Use `review_provenance(result)` and its R review functions; CSV files are never edited to supply decisions. Suggested reasons are generated. Overrides require a short reason. `provenance_review_file` stores the decision history as an RDS file; changed inputs or selection rules invalidate earlier approvals.
 
-For a suspected filename mix-up, use `check_provenance_identity(result, file_id,
-sensor_sn)` with the candidate from downloaded headers or supporting records.
-It compares positively confirmed histories for that candidate and reports full
-containment separately from agreement at shared times. The Markdown report and
-CSV tables include this evidence and the proposed output name. After reviewing
-it in R, call `correct_provenance_identity()` with your reason. The output step
-copies the file under its reviewed sensor label; originals are unchanged.
+For a suspected filename mix-up, use `check_provenance_identity(result, file_id, sensor_sn)` with the candidate from downloaded headers or supporting records. It compares positively confirmed histories for that candidate and reports full containment separately from agreement at shared times. The Markdown report and CSV tables include this evidence and the proposed output name. After reviewing it in R, call `correct_provenance_identity()` with your reason. The output step copies the file under its reviewed sensor label; originals are unchanged.
 
-`provenance_output_sns` optionally restricts output sensors. Its default uses
-deployment sensors when metadata is available; otherwise all input sensors are
-eligible. Every input export is still checked. Supporting-only files do not
-block output decisions.
+`provenance_output_sns` optionally restricts output sensors. Its default uses deployment sensors when metadata is available; otherwise all input sensors are eligible. Every input export is still checked. Supporting-only files do not block output decisions.
 
-Clear selections are copied unchanged and hash-verified even when other groups
-remain open. The existing three-column `resolved_file_manifest.csv` stays empty
-until required output decisions are settled. `01b_` uses only that completed
-inventory, so old or partial output files cannot re-enter.
+Clear selections are copied unchanged and hash-verified even when other groups remain open. The existing three-column `resolved_file_manifest.csv` stays empty until required output decisions are settled. `01b_` uses only that completed inventory, so old or partial output files cannot re-enter.
 
-A full saved-file match does not establish that every downloaded reading was
-saved. Report additional raw occurrences separately. Save-ledger timestamps
-describe saves, not proof of transfer completion or interruption.
+A full saved-file match does not establish that every downloaded reading was saved. Report additional raw occurrences separately. Save-ledger timestamps describe saves, not proof of transfer completion or interruption.
 
 ### Overlap across download dates
 
 1. Exclude rows dated after their own download date in UTC.
-2. For each timestamp, count support for each complete logger record (`tz`, `t1`, `t2`,
-   `t3`, `value`, `ch8`, `errflag`). Each resolved download can contribute one vote.
-3. Keep the record with the highest count. For a tie, prefer a matching `logger_tz_code`,
-   derived from the fixed offset in quarter-hours. If still tied, use the earliest
-   supporting download and flag the fallback for review.
-4. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp
-   collision between different loggers assigned to the same series stops the stage.
+2. For each timestamp, count support for each complete logger record (`tz`, `t1`, `t2`, `t3`, `value`, `ch8`, `errflag`). Each resolved download can contribute one vote.
+3. Keep the record with the highest count. For a tie, prefer a matching `logger_tz_code`, derived from the fixed offset in quarter-hours. If still tied, use the earliest supporting download and flag the fallback for review.
+4. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp collision between different loggers assigned to the same series stops the stage.
 
-`majority_confirmed` means the winner had more support than the runner-up.
-`fallback_tz_preferred` and `fallback_earliest_unconfirmed` identify tie-breaks.
-`unambiguous` covers a single source or agreeing sources.
+`majority_confirmed` means the winner had more support than the runner-up. `fallback_tz_preferred` and `fallback_earliest_unconfirmed` identify tie-breaks. `unambiguous` covers a single source or agreeing sources.
 
 ## Reports to review
 
-`01a_` writes stable report names so R review links remain usable. The Markdown
-report and CSV tables come from the same results. Later stages retain their
-existing prefix/date settings. Empty tables are written with headers.
+`01a_` writes stable report names so R review links remain usable. The Markdown report and CSV tables come from the same results. Later stages retain their existing prefix/date settings. Empty tables are written with headers.
 
 | Stage | Reports |
 |---|---|
@@ -169,5 +92,4 @@ existing prefix/date settings. Empty tables are written with headers.
 | `01b_` row exclusions | `source_filter_log.csv`, `timestamp_exclusion_log.csv`, `deployment_exclusion_log.csv` |
 | `01b_` resolution and assignment | `merge_resolution_log.csv`, `series_observation_provenance.csv`, `series_timestamp_conflicts.csv` |
 
-`01b_` writes one measurement file per processing series and a `series_manifest.csv` for
-QA/QC. [Precleaned data](precleaned_data.md)
+`01b_` writes one measurement file per processing series and a `series_manifest.csv` for QA/QC. [Precleaned data](precleaned_data.md)

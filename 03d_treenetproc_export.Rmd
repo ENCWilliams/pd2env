@@ -65,8 +65,7 @@ if (length(extra) > 0) {
 
 ## Combine series
 
-The export retains the row-level `flags` and records settings and package
-version in a separate metadata file.
+The export retains the row-level `flags` and records settings and package version in a separate metadata file.
 
 ```{r combine}
 combined_data <- map_dfr(corr_files, read_stage_rds) %>%   # each asserts ts tzone
@@ -127,10 +126,7 @@ cat("Wrote", basename(p), "to", out_dir, "\n")
 
 ## Estimate season timing
 
-`grow_seas()` skips the first year per series and uses years spanning more
-than 362 days. At `grow_seas_tol = 0.20`, it reports the first day above 20%
-and last day below 80% of annual `gro_yr`. Review running-maximum excursions
-before interpreting the estimates.
+`grow_seas()` skips the first year per series and uses years spanning more than 362 days. At `grow_seas_tol = 0.20`, it reports the first day above 20% and last day below 80% of annual `gro_yr`. Review running-maximum excursions before interpreting the estimates.
 
 ```{r growing-season}
 growing_season <- grow_seas(
@@ -146,9 +142,7 @@ print(as.data.frame(growing_season))
 
 ## Export CSVs
 
-The combined CSV keeps the full history and fixed-offset ISO 8601 timestamps.
-Its suffix is the last local observation date. `05_` selects the latest
-valid suffix and checks the matching metadata.
+The combined CSV keeps the full history and fixed-offset ISO 8601 timestamps. Its suffix is the last local observation date. `05_` selects the latest valid suffix and checks the matching metadata.
 
 ```{r export}
 export_date <- format(max(as_date(combined_data$ts)), "%Y_%m_%d")
@@ -178,11 +172,9 @@ print(paste("Growing-season data exported to:", growing_season_csv))
 | 5 | Daily TWD range |
 | 6 | Growth and TWD scaled to their period maxima |
 
-TWD measures distance below the running stem-radius maximum. High excursions
-can affect later TWD. The growth time series share a scale across trees.
+TWD measures distance below the running stem-radius maximum. High excursions can affect later TWD. The growth time series share a scale across trees.
 
-`plot_years` limits the years shown. `focus_doy_window` adds focused figures.
-Exports and `grow_seas()` use the full record.
+`plot_years` limits the years shown. `focus_doy_window` adds focused figures. Exports and `grow_seas()` use the full record.
 
 ```{r plots-of-preprocessing-data}
 

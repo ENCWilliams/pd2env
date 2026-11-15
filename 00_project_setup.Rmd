@@ -14,9 +14,7 @@ library(tidyverse)
 library(here)
 ```
 
-Set `project_tz` to the site's fixed standard-time zone. TOMST timestamps are
-read as UTC. For example, `"Etc/GMT-2"` is UTC+2. Daylight-saving zones are
-unsupported.
+Set `project_tz` to the site's fixed standard-time zone. TOMST timestamps are read as UTC. For example, `"Etc/GMT-2"` is UTC+2. Daylight-saving zones are unsupported.
 
 ```{r project-timezone}
 project_tz <- "UTC"
@@ -126,10 +124,7 @@ series_to_exclude <- character()
 
 ## Package input selection and processing window
 
-Set these before `02_` to limit package inputs before widening and gridding.
-The bounds are inclusive local timestamps in `project_tz`. Leave both `NULL`
-for full-record exports. The standalone packages and comparison require one
-growing season. Changing either selection requires rerunning `02_` onward.
+Set these before `02_` to limit package inputs before widening and gridding. The bounds are inclusive local timestamps in `project_tz`. Leave both `NULL` for full-record exports. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
 
 ```{r package-processing-settings}
 process_series <- NULL  # NULL exports every retained tree/organ series.
@@ -139,9 +134,7 @@ fill_package_gaps <- FALSE  # Enable only after reviewing short internal gaps.
 
 ## Environmental merge selection
 
-These settings apply only to `05_`. Date bounds are inclusive local timestamps
-in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries
-are always retained. Changing this selection requires rerunning only `05_`.
+These settings apply only to `05_`. Date bounds are inclusive local timestamps in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries are always retained. Changing this selection requires rerunning only `05_`.
 
 ```{r environmental-merge-settings}
 fluxnet_columns <- NULL  # NULL keeps all columns; for example c("TA_F", "TA_F_QC", "VPD_F").

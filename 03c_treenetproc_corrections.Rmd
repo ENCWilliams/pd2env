@@ -22,8 +22,7 @@ source(here("helpers_precleaning.R"))
 
 ## Choose a correction
 
-Review saved L1 and L2 in `03b_`. Applying a correction recalculates the running
-maximum, growth, and TWD. A lasting offset changes every later value.
+Review saved L1 and L2 in `03b_`. Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
 
 | Finding | Action |
 |---|---|
@@ -32,24 +31,15 @@ maximum, growth, and TWD. A lasting offset changes every later value.
 | Confirmed lasting offset | `force` shifts values from the selected step onward |
 | Automatic correction to undo | Document a separate native `reverse` call using the current correction ID |
 
-For `force`, choose a search start just before the step. The package selects
-the largest absolute change between retained, non-interpolated readings in the
-next five days. The start and end of that window must exist on the saved
-`r reso`-minute grid. Review the full window before applying the shift.
+For `force`, choose a search start just before the step. The package selects the largest absolute change between retained, non-interpolated readings in the next five days. The start and end of that window must exist on the saved `r reso`-minute grid. Review the full window before applying the shift.
 
 ## Corrections registry
 
-Use the ignored `corrections_csv` from `00_`. Add one approved action per row.
-Use exact lowercase series IDs and record the evidence in `reason`.
-[Header-only template](templates/dendro_corrections.csv)
+Use the ignored `corrections_csv` from `00_`. Add one approved action per row. Use exact lowercase series IDs and record the evidence in `reason`. [Header-only template](templates/dendro_corrections.csv)
 
-For a subset run, use a registry limited to the selected series and period.
-Corrections reference the current processed record and must be reviewed after changing it.
+For a subset run, use a registry limited to the selected series and period. Corrections reference the current processed record and must be reviewed after changing it.
 
-Write timestamps as `YYYY-MM-DD HH:MM:SS` in `r project_tz` on the
-`r reso`-minute grid. A `delete` includes both endpoints. To delete a full day,
-use `00:00:00` through `r sprintf("%02d:%02d:00", (1440 - reso) %/% 60, (1440 - reso) %% 60)`.
-Leave `date_end` empty for `force`.
+Write timestamps as `YYYY-MM-DD HH:MM:SS` in `r project_tz` on the `r reso`-minute grid. A `delete` includes both endpoints. To delete a full day, use `00:00:00` through `r sprintf("%02d:%02d:00", (1440 - reso) %/% 60, (1440 - reso) %% 60)`. Leave `date_end` empty for `force`.
 
 ### Synthetic examples
 
@@ -59,8 +49,7 @@ tree_01t,delete,2030-06-01 12:00:00,2030-06-01 14:00:00,"Field log records senso
 tree_02t,force,2030-06-02 09:00:00,,"Field log records a lasting position shift within the search window"
 ```
 
-Correction IDs can change after reprocessing. Review changes that remain in L2
-separately from the readings the package already removed.
+Correction IDs can change after reprocessing. Review changes that remain in L2 separately from the readings the package already removed.
 
 ```{r setup-directories}
 l1_dir  <- l1_dir
@@ -124,9 +113,7 @@ print(as.data.frame(corrections))
 
 ## Apply and review
 
-The native call receives search dates for `force` and endpoint pairs for
-`delete`. It applies `force` first. Series without registry rows are saved
-unchanged.
+The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first. Series without registry rows are saved unchanged.
 
 ```{r apply-corrections, fig.width=11, fig.height=10, message=FALSE, warning=FALSE}
 apply_corrections <- function(id) {
@@ -177,9 +164,6 @@ cat("Wrote", basename(p), "to", out_dir, "\n")
 cat("Wrote", sum(corr_status$status != "failed"), "corrected L2 file(s) to", out_dir, "\n")
 ```
 
-Reruns start from the original L2. After editing the CSV, rerun the registry
-and correction chunks, then review the status and native plots. The output
-flags include `fjump`, `del`, and `rev` for manual actions.
+Reruns start from the original L2. After editing the CSV, rerun the registry and correction chunks, then review the status and native plots. The output flags include `fjump`, `del`, and `rev` for manual actions.
 
-When accepted, rerun [03d Export](03d_treenetproc_export.Rmd) and, if used,
-[05 Merge](05_merge_environmental_data.Rmd).
+When accepted, rerun [03d Export](03d_treenetproc_export.Rmd) and, if used, [05 Merge](05_merge_environmental_data.Rmd).
