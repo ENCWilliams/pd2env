@@ -808,11 +808,12 @@ if (nrow(suspect_qc_clean) == 0) {
 
 ## Reviewed series exclusions
 
-Set `series_to_exclude` in `00_` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
+Set `series_to_exclude` in `settings_local.R` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
 
 ```{r identify-files-to-exclude-from-treenetproc-step}
 
 source_rmd_chunks(here("00_project_setup.Rmd"), chunks = "series-exclusions")
+load_local_settings(settings = "series_to_exclude")
 
 unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)
 if (length(unknown_exclusions)) {

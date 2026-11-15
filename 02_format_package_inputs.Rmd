@@ -17,7 +17,7 @@ source(here("helpers_precleaning.R"))
 
 ## Choose package formats
 
-Set `package_outputs`, `process_series`, and `process_period` in `00_` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence and rejects off-grid timestamps. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+Set `package_outputs`, `process_series`, and `process_period` in `settings_local.R` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence and rejects off-grid timestamps. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
 ```{r package-format-functions}
 format_package_inputs <- function(precleaned, tz,

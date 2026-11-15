@@ -1,4 +1,5 @@
-# Private correction records and personal project notes
+# Private settings, correction records and personal project notes
+/settings_local.R
 /dendro_corrections.csv
 /AGENTS.md
 /PROJECT_LOG.md

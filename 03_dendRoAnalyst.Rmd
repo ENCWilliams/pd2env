@@ -3,7 +3,7 @@ title: "Batch native growth outputs with dendRoAnalyst"
 output: html_document
 ---
 
-Set `process_period` to one growing season in `00_` before exporting `dendRoAnalyst` inputs in `02_`. Review gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
+Set `process_period` to one growing season in `settings_local.R` before exporting `dendRoAnalyst` inputs in `02_`. Review gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)

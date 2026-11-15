@@ -1,6 +1,6 @@
 # Shared precleaned data
 
-`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. Structural findings are for review. To exclude a complete series, enter its exact ID in `series_to_exclude` in `00_` and rerun `01c_` from **Reviewed series exclusions**. Unknown IDs stop the step before copying or checkpointing.
+`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. Structural findings are for review. To exclude a complete series, enter its exact ID in `series_to_exclude` in `settings_local.R` and rerun `01c_` from **Reviewed series exclusions**. Unknown IDs stop the step before copying or checkpointing.
 
 ## Checkpoint
 
@@ -24,7 +24,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-Set `package_outputs`, `process_series`, and `process_period` in `00_`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to `package_input_dir` (default `02_package_inputs/`).
+Set `package_outputs`, `process_series`, and `process_period` in `settings_local.R`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to `package_input_dir` (default `02_package_inputs/`).
 
 | Subfolder | Files | Shape and units |
 |---|---|---|

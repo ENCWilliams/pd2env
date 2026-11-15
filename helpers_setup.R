@@ -1,4 +1,4 @@
-# Shared setup loading, saved-stage checks, and output naming.
+# Shared setup loading, local settings, saved-stage checks, and output naming.
 
 # Evaluate R chunks in order; named chunks let comparison reuse package commands.
 source_rmd_chunks <- function(rmd_path, envir = parent.frame(), chunks = NULL) {
@@ -17,6 +17,21 @@ source_rmd_chunks <- function(rmd_path, envir = parent.frame(), chunks = NULL) {
     if (in_chunk && include_chunk) code_lines <- c(code_lines, line)
   }
   eval(parse(text = code_lines), envir = envir)
+}
+
+# Apply personal overrides in the caller's environment, optionally for selected settings.
+load_local_settings <- function(settings = NULL, envir = parent.frame()) {
+  path <- here::here("settings_local.R")
+  if (!file.exists(path)) return(invisible(NULL))
+
+  local_settings <- new.env(parent = envir)
+  sys.source(path, envir = local_settings)
+  values <- as.list(local_settings)
+  if (!is.null(settings)) {
+    values <- values[intersect(settings, names(values))]
+  }
+  list2env(values, envir = envir)
+  invisible(NULL)
 }
 
 # Reject saved treenetproc data with a different timezone or cadence.

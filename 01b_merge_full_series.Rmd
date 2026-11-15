@@ -65,7 +65,7 @@ file_info <- tibble(
   filter(!is.na(download_date))
 
 if (is.null(deployments)) {
-  stop("Set deployment_metadata_file in 00_project_setup.Rmd before running 01b_.")
+  stop("Set deployment_metadata_file in settings_local.R before running 01b_.")
 }
 
 known_serials <- unique(deployments$sensor_sn)

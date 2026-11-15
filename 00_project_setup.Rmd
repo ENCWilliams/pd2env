@@ -5,23 +5,20 @@ date: "`r Sys.Date()`"
 output: html_document
 ---
 
-Configure one site per run. Keep site values and private paths in your local working copy.
+Configure one site per run in the ignored `settings_local.R` file. Copy [the starter template](templates/settings_local.R) to the project root if needed. Keep the shared defaults below in Git; put personal overrides in the local file.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
 library(tidyverse)
 library(here)
+source(here("helpers_setup.R"))
 ```
 
 Set `project_tz` to the site's fixed standard-time zone. TOMST timestamps are read as UTC. For example, `"Etc/GMT-2"` is UTC+2. Daylight-saving zones are unsupported.
 
 ```{r project-timezone}
 project_tz <- "UTC"
-source(here("helpers_time_alignment.R"))
-source(here("helpers_raw_completeness.R"))
-project_utc_offset_minutes <- fixed_timezone_offset_minutes(project_tz)
-logger_tz_code <- project_utc_offset_minutes / 15  # QC label in quarter-hours
 ```
 
 ## Shared settings
@@ -70,25 +67,15 @@ reso <- 30
 
 # Instrument cadence for raw coverage and the dendrometeR grid.
 expected_raw_sampling_interval_minutes <- 15
-validate_expected_raw_sampling_interval(expected_raw_sampling_interval_minutes)
 
 # Provisional: start pairs 12:00 with 12:00–12:30; end pairs it with 11:30–12:00.
 fluxnet_interval_anchor <- "start"
-validate_time_alignment(reso, fluxnet_interval_anchor)
 
 # With 1 day, use readings from the day after installation.
 floor_offset_days <- 1
 
 # Optional day-of-year bounds for extra QA and summary figures.
 focus_doy_window <- NULL
-
-if (!is.null(focus_doy_window) &&
-    (!is.numeric(focus_doy_window) || length(focus_doy_window) != 2L ||
-     any(!is.finite(focus_doy_window)) ||
-     focus_doy_window[1] < 1 || focus_doy_window[2] > 366 ||
-     focus_doy_window[1] >= focus_doy_window[2])) {
-  stop("focus_doy_window must be NULL or two increasing day-of-year values from 1 to 366.")
-}
 
 # Names of reports and plots only.
 report_prefix   <- ""
@@ -106,14 +93,6 @@ errflag_keep <- c(0, 34, 151)
 # Zeros can be valid readings. Review flat runs in 01c_.
 drop_zero_values <- FALSE
 
-stopifnot(
-  "errflag_keep must contain unique numeric codes." =
-    is.numeric(errflag_keep) && length(errflag_keep) > 0L &&
-    all(is.finite(errflag_keep)) && !anyDuplicated(errflag_keep),
-  "drop_zero_values must be TRUE or FALSE." =
-    is.logical(drop_zero_values) && length(drop_zero_values) == 1L &&
-    !is.na(drop_zero_values)
-)
 ```
 
 After reviewing `01c_`, list exact `series_id` values to exclude and record the reasons.
@@ -169,6 +148,44 @@ review_months <- integer()
 ```{r treenetproc-figure-settings}
 # NULL plots all available years. Exports keep the full record.
 plot_years <- NULL
+```
+
+## Personal settings
+
+The local file can override any setting above, including column mappings, processing windows and review selections. Use assignments with the same lowercase names. It is optional, stays on disk when switching branches, and is not included in ordinary Git commits. After changing it, rerun setup and the affected stages; the exclusion and detail-review steps reload their own local choices.
+
+```{r local-settings}
+load_local_settings()
+```
+
+## Validate settings
+
+Validation and derived timezone values use the effective settings after local overrides.
+
+```{r validate-project-settings}
+source(here("helpers_time_alignment.R"))
+source(here("helpers_raw_completeness.R"))
+project_utc_offset_minutes <- fixed_timezone_offset_minutes(project_tz)
+logger_tz_code <- project_utc_offset_minutes / 15  # QC label in quarter-hours
+validate_expected_raw_sampling_interval(expected_raw_sampling_interval_minutes)
+validate_time_alignment(reso, fluxnet_interval_anchor)
+
+if (!is.null(focus_doy_window) &&
+    (!is.numeric(focus_doy_window) || length(focus_doy_window) != 2L ||
+     any(!is.finite(focus_doy_window)) ||
+     focus_doy_window[1] < 1 || focus_doy_window[2] > 366 ||
+     focus_doy_window[1] >= focus_doy_window[2])) {
+  stop("focus_doy_window must be NULL or two increasing day-of-year values from 1 to 366.")
+}
+
+stopifnot(
+  "errflag_keep must contain unique numeric codes." =
+    is.numeric(errflag_keep) && length(errflag_keep) > 0L &&
+    all(is.finite(errflag_keep)) && !anyDuplicated(errflag_keep),
+  "drop_zero_values must be TRUE or FALSE." =
+    is.logical(drop_zero_values) && length(drop_zero_values) == 1L &&
+    !is.na(drop_zero_values)
+)
 ```
 
 ## Deployment metadata
