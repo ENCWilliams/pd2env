@@ -3,29 +3,22 @@
 library(ggplot2)
 library(dplyr)
 library(scico)
-library(sysfonts)
-library(showtext)
+library(systemfonts)
+library(ragg)
 # Use separate colour scales for tree traces and flag marks.
 library(ggnewscale)
 
-# Load bundled Lato for offline and repeatable rendering.
-font_add(
-  family  = "Lato",
-  regular = here::here("fonts", "Lato-Regular.ttf"),
+# Register bundled Lato under a project name to avoid clashes with installed fonts.
+font_family <- "pd2env_lato"
+register_font(
+  name    = font_family,
+  plain   = here::here("fonts", "Lato-Regular.ttf"),
   bold    = here::here("fonts", "Lato-Bold.ttf"),
   italic  = here::here("fonts", "Lato-Italic.ttf")
 )
-showtext_auto()
 
-# Match showtext to knitr's device DPI, or use showtext_dpi to override.
-.showtext_dpi <- get0("showtext_dpi", ifnotfound = NULL)
-if (is.null(.showtext_dpi)) {
-  .showtext_dpi <- tryCatch(knitr::opts_chunk$get("dpi"), error = function(e) NULL)
-}
-if (is.null(.showtext_dpi)) .showtext_dpi <- 300
-showtext_opts(dpi = .showtext_dpi)
-
-font_family <- "Lato"
+# Use a font-aware PNG device for notebook figures.
+knitr::opts_chunk$set(dev = "ragg_png")
 
 # Trim the palest batlow colours for a light background.
 

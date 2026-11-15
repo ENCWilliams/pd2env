@@ -15,6 +15,8 @@ The workflow ends at the merged dataset. Full integration and scientific validat
 
 Keep private inputs under ignored `data/` or outside the repository. The default output folders and correction registry are ignored. Keep site settings out of shared source files.
 
+Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `ragg`. Notebook figures use the `ragg_png` device; `ggsave()` selects ragg for PNGs when it is installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**. [Font rendering](https://systemfonts.r-lib.org/articles/systemfonts.html)
+
 ## Shared stages
 
 | Notebook | What to review | Main outputs |
