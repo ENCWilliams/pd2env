@@ -1,0 +1,46 @@
+# Workflow diagram
+
+Solid arrows show implemented routes. Dashed arrows show planned work.
+[Shared settings](../00_project_setup.Rmd)
+
+```mermaid
+flowchart TD
+    RAW["Raw TOMST data_ and command_ downloads"] --> SETUP["00: settings and deployment validation"]
+    SETUP --> SCREEN["01a: list inputs and empty exports<br/>Match each nonempty CSV to downloaded readings"]
+    SCREEN --> CONTENT["01a: skip exact and padding-only copies<br/>Explain same-date ordered containment"]
+    CONTENT --> HISTORY["Unconfirmed file: find a confirmed same-sensor export on another date<br/>Check ordered containment in both directions"]
+    HISTORY --> REVIEW["Review conflicting identity, file choices and proposed SN corrections in R<br/>Keep full matches separate from partial history agreement"]
+    REVIEW --> RESOLVE["Copy selections under their reviewed sensor labels<br/>Keep unconfirmed labels explicit; preserve originals<br/>Write reports and complete the manifest when decisions are settled"]
+    RESOLVE --> SHARED["01b–01c: merge manifest-listed histories<br/>Assign deployments, review QA/QC, preclean"]
+    SHARED --> CHECK["Shared checkpoint<br/>Observed timestamps; dendrometer µm and T1 °C"]
+    CHECK --> SELECT{"02: package_outputs"}
+
+    SELECT -->|treenetproc| T["µm and T1 °C<br/>Per-series tables; character timestamps"]
+    SELECT -->|dendRoAnalyst| A["mm; wide table<br/>POSIXct Time; observed timestamps"]
+    SELECT -->|dendrometeR| D["µm; regular raw-cadence grid<br/>Missing measurements NA; no interpolation"]
+
+    T --> TP["03a–03d: treenetproc<br/>L1, L2, reviewed corrections, export"]
+    CORR["Private correction CSV"] --> TP
+    TP -->|combined CSV and metadata in agg_dir| MERGE["05: treenetproc / FLUXNET merge"]
+    AMF["AmeriFlux FLUXNET<br/>Intended source for all three tracks"] --> MERGE
+    MERGE --> END["Time-aligned dendrometer<br/>and environmental dataset"]
+
+    A --> AP["03_dendRoAnalyst 2.0.0<br/>Native zero-growth processing"]
+    D --> DP["03_dendrometeR<br/>Native phases and cycle statistics"]
+    AMF -.-> PREP["Planned shared environmental preparation<br/>Package-native input formats"]
+    PREP -.-> AP
+    PREP -.-> DP
+    T --> COMP["04_compare_growth<br/>Zero-growth: treenetproc / dendRoAnalyst phase.zg<br/>Stem-cycle: dendrometeR / dendRoAnalyst phase.sc"]
+    A --> COMP
+    D --> COMP
+    COMP --> PLOT["Two comparisons saved separately<br/>Native quantities in separate rows"]
+    AP -.-> FUTURE["Planned environmental integration<br/>Architecture undecided"]
+    DP -.-> FUTURE
+```
+
+The zero-growth comparison uses automatic treenetproc L1/L2. The standalone
+dendRoAnalyst run keeps zero-growth as its default. The reviewed treenetproc route
+supplies the export for the FLUXNET merge, where this workflow ends.
+
+[Run order](../README.md) · [Deployments and reconciliation](deployment_metadata.md) ·
+[Checkpoint and formats](precleaned_data.md) · [Native outputs](growth_comparison.md)

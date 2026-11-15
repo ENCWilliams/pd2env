@@ -1,0 +1,361 @@
+---
+title: "Merge Full Chronological Series"
+author: "Emma Williams"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+Combine `01a_` downloads by logger, assign observations to dated deployments,
+and write one file per tree and organ. [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(tidyverse)
+library(lubridate)
+library(data.table)
+library(stringr)
+library(here)
+
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00_project_setup.Rmd"))
+
+source(here("helpers_raw_data.R"))
+```
+
+## Directories
+
+```{r directories}
+resolved_data_dir <- here("01a_same_date_resolved")
+
+full_series_dir <- here("01b_full_series")
+dir.create(full_series_dir, showWarnings = FALSE, recursive = TRUE)
+
+out_dir <- here("01b_merge_reports")
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+
+```
+
+## Read the resolved manifest
+
+The manifest limits this run to the files selected by the completed `01a_` run.
+
+```{r discover}
+manifest_path <- file.path(resolved_data_dir, "resolved_file_manifest.csv")
+if (!file.exists(manifest_path)) {
+  stop("Run 01a_ to create the resolved-file manifest before running 01b_.")
+}
+resolved_manifest <- read_csv(manifest_path, show_col_types = FALSE)
+if (!nrow(resolved_manifest)) {
+  stop("01a_ has no completed non-empty output inventory. Review and rerun 01a_.")
+}
+csv_files <- file.path(resolved_data_dir, resolved_manifest$file)
+if (any(!file.exists(csv_files))) {
+  stop("A manifest-listed resolved file is missing. Rerun 01a_ before 01b_.")
+}
+
+file_info <- tibble(
+  path   = csv_files,
+  file   = basename(csv_files),
+  serial = map_chr(csv_files, get_serial)
+) %>%
+  filter(!is.na(serial)) %>%
+  mutate(download_date = as.Date(
+    map_dbl(path, ~ as.numeric(get_download_date(.x))), origin = "1970-01-01"
+  )) %>%
+  filter(!is.na(download_date))
+
+if (is.null(deployments)) {
+  stop("Set deployment_metadata_file in 00_project_setup.Rmd before running 01b_.")
+}
+
+known_serials <- unique(deployments$sensor_sn)
+n_total_serials <- n_distinct(file_info$serial)
+excluded <- file_info %>% filter(!serial %in% known_serials)
+file_info <- file_info %>% filter(serial %in% known_serials)
+
+cat("Found", nrow(file_info) + nrow(excluded), "file(s) across", n_total_serials, "sensor(s).\n")
+cat("Kept", nrow(file_info), "file(s) across", n_distinct(file_info$serial),
+    "sensor(s) present in deployment metadata.\n")
+if (nrow(excluded) > 0) {
+  cat("Excluded", nrow(excluded), "file(s) across", n_distinct(excluded$serial),
+      "sensor(s) absent from deployment metadata:",
+      paste(unique(excluded$serial), collapse = ", "), "\n")
+}
+
+# Check logger labels before combining physical series.
+tz_report <- run_tz_qc(file_info$path, expected_code = logger_tz_code)
+assert_tz_qc(tz_report, halt = FALSE)
+```
+
+## Reconcile histories and assign deployments
+
+```{r merge}
+value_cols <- c("tz", "t1", "t2", "t3", "value", "ch8", "errflag")
+
+correct_tz_code <- logger_tz_code
+
+assigned_histories <- list()
+timestamp_exclusions <- list()
+source_filter_log <- list()
+
+for (sn in unique(file_info$serial)) {
+  grp <- file_info %>% filter(serial == sn) %>% arrange(download_date)
+
+  # Source order starts with the earliest download. One file can span deployments.
+  stacked <- map2_dfr(seq_len(nrow(grp)), grp$path, function(ord, p) {
+    rec <- read_raw_file(p, log_exclusions = function(rows) {
+      timestamp_exclusions[[p]] <<- rows %>% mutate(serial = sn)
+    })
+    if (is.null(rec)) return(NULL)
+    after_download <- as.Date(rec$ts, tz = "UTC") > grp$download_date[ord]
+    kept <- rec[!after_download, , drop = FALSE]
+    source_filter_log[[p]] <<- tibble(
+      serial = sn, source_file = grp$file[ord],
+      download_date = grp$download_date[ord], rows_parsed = nrow(rec),
+      rows_after_download = sum(after_download),
+      rows_retained = nrow(kept)
+    )
+    kept %>%
+      mutate(source_order = ord, source_file = grp$file[ord]) %>%
+      select(ts, all_of(value_cols), source_order, source_file)
+  })
+
+  if (nrow(stacked) == 0) next
+
+  # Count downloads that support each whole record.
+  dt <- as.data.table(stacked)
+
+  value_options <- dt[, .(n_sources = .N, min_source_order = min(source_order)),
+                       by = c("ts", value_cols)]
+  value_options[, is_correct_tz := tz %in% correct_tz_code]
+
+  # Order by support, timezone-label match, then earliest source.
+  setorder(value_options, ts, -n_sources, -is_correct_tz, min_source_order)
+  value_options[, `:=`(rank = seq_len(.N), n_options = .N), by = ts]
+  value_options[, `:=`(
+    runner_up_n          = if (.N > 1) n_sources[2] else 0L,
+    runner_up_correct_tz = if (.N > 1) is_correct_tz[2] else NA
+  ), by = ts]
+
+  merged <- value_options[rank == 1]
+  merged[, resolution := fcase(
+    n_options == 1,                                                  "unambiguous",
+    n_sources > runner_up_n,                                         "majority_confirmed",
+    n_sources == runner_up_n & is_correct_tz & !runner_up_correct_tz, "fallback_tz_preferred",
+    default = "fallback_earliest_unconfirmed"
+  )]
+  setorder(merged, ts)
+  merged[, idx := seq_len(.N) - 1L]
+  merged <- as_tibble(merged) %>% mutate(serial = sn, .before = 1)
+
+  assigned <- assign_deployments(
+    merged, deployments, tz = project_tz, timestamp_col = "ts", serial_col = "serial"
+  )
+  assigned_histories[[sn]] <- assigned
+
+  counts <- count(assigned, deployment_status)
+  cat(sn, ":", paste(paste(counts$deployment_status, counts$n, sep = "="),
+                      collapse = ", "), "\n")
+}
+
+assigned_all <- bind_rows(assigned_histories)
+if (nrow(assigned_all) == 0L) {
+  stop("No logger histories were produced from the resolved downloads.")
+}
+
+merge_log <- assigned_all %>%
+  filter(resolution != "unambiguous") %>%
+  select(serial, deployment_id, series_id, site_id, tree_id, organ, ts,
+         resolution, n_sources, n_options, all_of(value_cols))
+timestamp_exclusions <- bind_rows(timestamp_exclusions)
+source_filter_log <- bind_rows(source_filter_log)
+
+deployment_exclusions <- assigned_all %>%
+  filter(!deployment_keep) %>%
+  select(serial, ts, deployment_status, deployment_id, series_id,
+         site_id, tree_id, organ, install_date, removal_date, use_from,
+         effective_start)
+
+retained <- assigned_all %>% filter(deployment_keep)
+if (nrow(retained) == 0L) {
+  stop("No observations remain after deployment assignment; review the exclusion log.")
+}
+
+# A timestamp collision across loggers requires a deployment review.
+series_conflicts <- retained %>% count(series_id, ts, name = "n_rows") %>%
+  filter(n_rows > 1L)
+if (nrow(series_conflicts) > 0L) {
+  p <- report_path("series_timestamp_conflicts.csv")
+  fwrite(series_conflicts, p)
+  stop("Multiple retained observations map to the same series and timestamp. ",
+       "Review ", p, " and the deployment boundaries.")
+}
+
+# End open-deployment coverage before the potentially partial download day.
+raw_coverage_end_date <- max(file_info$download_date)
+raw_completeness <- compute_annual_raw_completeness(
+  observations = retained,
+  deployments = deployments,
+  coverage_end_date = raw_coverage_end_date,
+  expected_interval_minutes = expected_raw_sampling_interval_minutes,
+  tz = project_tz
+)
+
+n_written <- 0L
+series_manifest <- list()
+for (sid in sort(unique(retained$series_id))) {
+  series_data <- retained %>% filter(series_id == sid) %>% arrange(ts)
+  stopifnot(all(lubridate::second(series_data$ts) == 0))
+  series_data$idx <- seq_len(nrow(series_data)) - 1L
+
+  out_lines <- series_data %>%
+    transmute(line = paste(
+      idx, format(ts, "%Y.%m.%d %H:%M"), tz, t1, t2, t3, value, ch8, errflag,
+      sep = ";"
+    )) %>%
+    pull(line)
+
+  filename <- series_output_filename(sid)
+  writeLines(out_lines, file.path(full_series_dir, filename))
+  n_written <- n_written + 1L
+
+  series_manifest[[sid]] <- tibble(
+    series_id = sid,
+    site_id = first(series_data$site_id),
+    tree_id = first(series_data$tree_id),
+    organ = first(series_data$organ),
+    file = filename,
+    rows = nrow(series_data),
+    first_ts_utc = format(min(series_data$ts), "%Y-%m-%d %H:%M:%S", tz = "UTC"),
+    last_ts_utc = format(max(series_data$ts), "%Y-%m-%d %H:%M:%S", tz = "UTC"),
+    sensors = paste(sort(unique(series_data$serial)), collapse = ";"),
+    deployment_ids = paste(sort(unique(series_data$deployment_id)), collapse = ";")
+  )
+}
+
+series_manifest <- bind_rows(series_manifest)
+write_csv(series_manifest, file.path(full_series_dir, "series_manifest.csv"))
+```
+
+## Results
+
+```{r results}
+cat("Wrote", n_written, "full-series file(s) to", full_series_dir, "\n\n")
+
+# Counts precede cross-download reconciliation.
+if (nrow(source_filter_log) > 0L) {
+  p <- report_path("source_filter_log.csv")
+  fwrite(source_filter_log, p)
+  cat("Source-row counts:", p, "\n")
+}
+
+p <- report_path("timezone_qc_report.csv")
+fwrite(tz_report, p)
+cat("Timezone QC report:", p, "\n")
+
+p <- report_path("deployment_exclusion_log.csv")
+fwrite(deployment_exclusions, p)
+cat(nrow(deployment_exclusions), "merged observation(s) excluded by deployment bounds. Log:", p, "\n")
+
+p <- report_path("deployment_manifest.csv")
+fwrite(deployments, p)
+cat("Normalized deployment manifest:", p, "\n")
+
+p <- report_path("series_observation_provenance.csv")
+fwrite(retained %>%
+         select(series_id, site_id, tree_id, organ, serial, deployment_id, ts,
+                resolution, n_sources, n_options, dbh, dbh_date, dbh_unit), p)
+cat("Retained observation provenance:", p, "\n")
+
+p <- report_path("annual_raw_completeness.csv")
+fwrite(raw_completeness$summary, p)
+cat("Annual raw-data completeness:", p, "\n")
+
+p <- report_path("raw_off_grid_observations.csv")
+fwrite(raw_completeness$off_grid, p)
+cat(nrow(raw_completeness$off_grid),
+    "off-grid retained observation(s). Report:", p, "\n")
+
+# Write a header-only exclusion log when all timestamps pass.
+if (ncol(timestamp_exclusions) > 0L) {
+  p <- report_path("timestamp_exclusion_log.csv")
+  fwrite(timestamp_exclusions, p)
+  cat(nrow(timestamp_exclusions), "source row(s) excluded by timestamp QC. Log:", p, "\n")
+  if (nrow(timestamp_exclusions) > 0L) {
+    print(count(timestamp_exclusions, serial, reason), n = Inf)
+  }
+}
+
+n_flagged <- nrow(merge_log)
+cat(n_flagged, "timestamp(s) needed resolution across all sensors:\n")
+if (n_flagged > 0) {
+  print(count(merge_log, serial, resolution), n = Inf)
+
+  cat("\nUnconfirmed earliest-download fallbacks (support/timezone tie remained; review these):\n")
+  fallbacks <- merge_log %>% filter(resolution == "fallback_earliest_unconfirmed")
+  if (nrow(fallbacks) > 0) {
+    print(fallbacks, n = Inf)
+  } else {
+    cat("None -- all disagreements were resolved by support count or timezone-label preference.\n")
+  }
+
+  p <- report_path("merge_resolution_log.csv")
+  fwrite(merge_log, p)
+  cat("\nWrote", basename(p), "to", out_dir, "\n")
+} else {
+  cat("No disagreements found -- every sensor's downloads agreed everywhere they overlapped.",
+      "No report generated.\n")
+}
+```
+
+## Raw missingness
+
+Each tile shows the missing fraction for one local day at the raw cadence.
+Grey means outside eligible deployment coverage. Crosses mark off-grid readings.
+All series with eligible days stay visible, including series with no readings.
+
+```{r raw-missingness-plot, fig.width=12, fig.height=7}
+daily_completeness <- raw_completeness$daily
+if (nrow(daily_completeness) > 0L) {
+  years <- range(lubridate::year(daily_completeness$local_date))
+  calendar_days <- seq(
+    as.Date(paste0(years[1], "-01-01")),
+    as.Date(paste0(years[2], "-12-31")), by = "day"
+  )
+  missingness_plot_data <- daily_completeness %>%
+    tidyr::complete(
+      tidyr::nesting(series_id, site_id, tree_id, organ),
+      local_date = calendar_days
+    ) %>%
+    mutate(year = year(local_date), doy = yday(local_date),
+           series_label = paste(tree_id, organ, sep = " / "))
+
+  p_missingness <- ggplot(missingness_plot_data, aes(doy, series_label)) +
+    geom_tile(aes(fill = missing_fraction), width = 1, height = 0.85) +
+    geom_point(data = filter(missingness_plot_data, off_grid_observations > 0L),
+               shape = 4, size = 1) +
+    facet_wrap(~ year, ncol = 1, drop = FALSE) +
+    scale_x_continuous(limits = c(0.5, 366.5), expand = c(0, 0)) +
+    scale_y_discrete(drop = FALSE) +
+    scale_fill_gradient(low = "#F7F7F7", high = "#B35806", na.value = "#999999",
+                        limits = c(0, 1), labels = scales::percent,
+                        name = "Missing expected\nreadings") +
+    labs(title = "Raw-data missingness", x = "Day of year", y = "Tree / organ",
+         subtitle = "All series; daily missing fractions before interpolation",
+         caption = paste("Light = complete; dark = all expected slots missing; grey = outside eligible coverage.",
+                         "Cross = off-grid readings; the affected annual result requires review.", sep = "\n")) +
+    theme_minimal() +
+    theme(panel.grid = element_blank(),
+          panel.background = element_rect(fill = "#999999", color = NA))
+
+  p <- report_path("raw_missingness.png")
+  ggsave(p, plot = p_missingness, width = 12,
+         height = max(4, length(seq.int(years[1], years[2])) *
+                        (1.5 + 0.3 * n_distinct(daily_completeness$series_id))))
+  cat("Raw missingness plot:", p, "\n")
+  print(p_missingness)
+} else {
+  cat("No eligible deployment days; no missingness plot generated.\n")
+}
+```

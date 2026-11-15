@@ -1,0 +1,69 @@
+---
+title: "FLUXNET / Dendrometer Merge and Time Alignment"
+author: "Emma Williams"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(reticulate)   # run the Python merge script from R
+library(here)
+
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+```
+
+## Inputs and alignment
+
+Set `fluxnet_input_file` in `00_`. The merge also reads the latest dated
+`combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm
+the selected export if several runs are present.
+
+Use a 30- or 60-minute dendrometer grid. Both FLUXNET boundaries receive the
+fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with
+`TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the
+join key without shifting timestamps. The default `start` is provisional.
+
+## Outputs
+
+Files are written to `python_output_dir`.
+
+| File | Contents |
+|---|---|
+| `AMF-aligned.csv` | FLUXNET rows with both boundaries in ISO 8601 |
+| `AMF-combined.csv` | Full union, including every FLUXNET half-hour |
+| `AMF-combined-dendro-only.csv` | Rows with dendrometer data |
+| `AMF-combined-dendro-only-varsubset.csv` | Selected columns from those rows |
+| `alignment_coverage.csv`, `merge_run_metadata.csv` | Overlap, settings, and input checksums |
+
+The merged tables retain both interval boundaries and leave gaps empty.
+Input and overlap checks run before final outputs are replaced.
+
+Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing
+`project_tz`. Changing only the interval anchor requires rerunning `05_`.
+
+```{r run-python-merge}
+# The Python entry point resolves paths from the project root.
+if (is.null(fluxnet_input_file) || length(fluxnet_input_file) != 1L ||
+    !file.exists(fluxnet_input_file)) {
+  stop("Set fluxnet_input_file in 00_project_setup.Rmd to an existing file.")
+}
+if (!is.character(site_id) || length(site_id) != 1L || is.na(site_id) ||
+    !nzchar(trimws(site_id))) {
+  stop("Set site_id in 00_project_setup.Rmd before running 05_.")
+}
+
+Sys.setenv(
+  PD2ENV_SITE_ID = trimws(site_id),
+  PD2ENV_PROJECT_TZ = project_tz,
+  PD2ENV_UTC_OFFSET_MINUTES = as.character(project_utc_offset_minutes),
+  PD2ENV_RESO_MINUTES = as.character(reso),
+  PD2ENV_FLUXNET_ANCHOR = fluxnet_interval_anchor,
+  PD2ENV_FLUXNET_FILE = as.character(fluxnet_input_file),
+  PD2ENV_DENDRO_INPUT_DIR = as.character(agg_dir),
+  PD2ENV_PYTHON_OUTPUT_DIR = as.character(python_output_dir)
+)
+py_run_file(here("python", "combine_amf_dendro.py"))
+```

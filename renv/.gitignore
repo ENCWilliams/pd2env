@@ -1,0 +1,8 @@
+# Installed packages are local build artifacts recreated from renv.lock.
+library/
+local/
+cellar/
+lock/
+python/
+sandbox/
+staging/

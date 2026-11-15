@@ -1,0 +1,900 @@
+---
+title: "Raw QA/QC and Shared Precleaning"
+author: "Emma Williams"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(tidyverse)
+library(lubridate)
+library(data.table)
+library(readr)
+library(pander)
+library(here)         # project-root-relative paths (anchors on .Rproj file)
+
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00_project_setup.Rmd"))
+
+source(here("helpers_raw_data.R"))
+source(here("helpers_precleaning.R"))
+
+source(here("helpers_figures.R"))
+
+theme_set(theme_paper())
+```
+
+## Inputs and reports
+
+Open `pd2env.Rproj` for project-relative paths. Settings come from `00_`.
+
+```{r project-directories}
+full_series_dir <- here("01b_full_series")
+
+out_dir <- here("01c_eda_plots_reports")
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+```
+
+## Read series from the manifest
+
+`01b_` supplies the measurement files and their assigned series identities.
+
+```{r discover-files}
+series_manifest_path <- file.path(full_series_dir, "series_manifest.csv")
+if (!file.exists(series_manifest_path)) {
+  stop("Missing 01b series manifest: ", series_manifest_path,
+       ". Run 01b_merge_full_series.Rmd first.")
+}
+series_manifest <- read_csv(
+  series_manifest_path, show_col_types = FALSE,
+  col_types = cols(series_id = col_character(), site_id = col_character(),
+                   tree_id = col_character(), organ = col_character(), file = col_character())
+)
+stopifnot(
+  "01b series manifest must contain series_id and file columns." =
+    all(c("series_id", "file") %in% names(series_manifest)),
+  "Every series_id must be unique." = !anyDuplicated(series_manifest$series_id),
+  "Every series filename must be unique." = !anyDuplicated(series_manifest$file)
+)
+files <- file.path(full_series_dir, series_manifest$file)
+if (!all(file.exists(files))) {
+  stop("Series manifest references missing file(s): ",
+       paste(basename(files[!file.exists(files)]), collapse = ", "))
+}
+series_for_file <- setNames(series_manifest$series_id, series_manifest$file)
+cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
+```
+
+## Structural checks
+
+The merged CSV has nine semicolon-delimited fields. These checks report issues
+for review.
+
+| Field | Expected value |
+|---|---|
+| `idx` | Sequential zero-based integer |
+| `ts` | `yyyy.mm.dd HH:mm` in UTC |
+| `tz` | Integer quarter-hour label from -48 to 56 |
+| `t1` | Numeric temperature with a comma or dot decimal separator |
+| `t2`, `t3` | -200 in the current profile |
+| `value` | Signed integer dendrometer reading |
+| `ch8` | 206 in the current profile |
+| `errflag` | Integer. Unexpected codes are reported for review. |
+
+```{r preview-csv-files-fn}
+preview_csv_files <- function(files, n = 5) {
+  if (length(files) == 0) {
+    warning("No series files supplied for preview.")
+    return(invisible(NULL))
+  }
+
+  for (f in files) {
+    cat("---- ", basename(f), " ----\n", sep = "")
+    lines <- readLines(f, n = n, warn = FALSE)
+    cat(paste(lines, collapse = "\n"), "\n\n")
+  }
+  invisible(NULL)
+}
+```
+
+```{r parse-flex-numeric-fn}
+# The shared decimal parser lives in helpers_raw_data.R.
+stopifnot(is.function(parse_flex_numeric))
+```
+
+```{r make-issues-fn}
+make_issues <- function(rows, field, values, problem) {
+  if (length(rows) == 0) {
+    return(data.frame(row = integer(0), field = character(0),
+                       value = character(0), problem = character(0),
+                       stringsAsFactors = FALSE))
+  }
+  data.frame(row = rows, field = field, value = as.character(values),
+             problem = problem, stringsAsFactors = FALSE)
+}
+```
+
+```{r check-index-col-fn}
+check_index_col <- function(df, orig_row) {
+  idx <- parse_strict_integer(df$v1)
+  bad_na <- which(is.na(idx))
+  issues_na <- make_issues(orig_row[bad_na], "col1_index", df$v1[bad_na],
+                            "not an integer")
+
+  expected_idx <- seq_len(nrow(df)) - 1L
+  bad_seq <- which(!is.na(idx) & idx != expected_idx)
+  issues_seq <- make_issues(orig_row[bad_seq], "col1_index", idx[bad_seq],
+                             paste0("expected ", expected_idx[bad_seq],
+                                    " (0-based sequential)"))
+
+  rbind(issues_na, issues_seq)
+}
+```
+
+```{r check-datetime-col-fn}
+check_datetime_col <- function(df, orig_row) {
+  dt_pattern <- "^\\d{4}\\.\\d{2}\\.\\d{2} \\d{2}:\\d{2}$"
+  bad_fmt <- which(!grepl(dt_pattern, df$v2))
+  issues_fmt <- make_issues(orig_row[bad_fmt], "col2_datetime", df$v2[bad_fmt],
+                             "does not match 'yyyy.mm.dd HH:mm'")
+
+  ok_fmt <- setdiff(seq_len(nrow(df)), bad_fmt)
+  parsed <- as.POSIXct(df$v2[ok_fmt], format = "%Y.%m.%d %H:%M", tz = "UTC")
+  bad_parse <- ok_fmt[is.na(parsed)]
+  issues_parse <- make_issues(orig_row[bad_parse], "col2_datetime", df$v2[bad_parse],
+                               "matches pattern but is not a valid date/time")
+
+  rbind(issues_fmt, issues_parse)
+}
+```
+
+```{r check-timezone-col-fn}
+check_timezone_col <- function(df, orig_row) {
+  v3 <- parse_strict_integer(df$v3)
+  bad_na <- which(is.na(v3))
+  issues_na <- make_issues(orig_row[bad_na], "col3", df$v3[bad_na],
+                            "not an integer")
+
+  # Odd labels are valid for offsets with 45-minute increments.
+  bad_range <- which(!is.na(v3) &
+    (v3 < tomst_tz_label_range[1] | v3 > tomst_tz_label_range[2]))
+  issues_range <- make_issues(orig_row[bad_range], "col3", v3[bad_range],
+                             paste0("expected a quarter-hour offset in ",
+                                    paste(tomst_tz_label_range, collapse = "..")))
+
+  rbind(issues_na, issues_range)
+}
+```
+
+```{r check-temp-col-fn}
+check_temp_col <- function(df, orig_row) {
+  v4 <- parse_flex_numeric(df$v4)
+  bad_na <- which(is.na(v4))
+  make_issues(orig_row[bad_na], "col4_temp_C", df$v4[bad_na],
+              "could not parse as a number")
+}
+```
+
+```{r check-constant-col-fn}
+check_constant_col <- function(df, orig_row, col, field_label, expected) {
+  v <- suppressWarnings(as.numeric(df[[col]]))
+  bad <- which(is.na(v) | v != expected)
+  make_issues(orig_row[bad], field_label, df[[col]][bad],
+              paste0("expected ", expected))
+}
+```
+
+```{r check-measurement-col-fn}
+check_measurement_col <- function(df, orig_row) {
+  v7 <- parse_strict_integer(df$v7)
+  bad_na <- which(is.na(v7))
+  make_issues(orig_row[bad_na], "col7", df$v7[bad_na], "not an integer")
+}
+```
+
+```{r check-errflag-col-fn}
+check_errflag_col <- function(df, orig_row) {
+  v9 <- parse_strict_integer(df$v9)
+  bad_na <- which(is.na(v9))
+  issues_na <- make_issues(orig_row[bad_na], "col9", df$v9[bad_na],
+                            "not an integer")
+
+  unexpected <- which(!is.na(v9) & !(v9 %in% tomst_recognized_errflags))
+  issues_unexpected <- make_issues(orig_row[unexpected], "col9", v9[unexpected],
+                                    paste0("value not in known set {",
+                                           paste(tomst_recognized_errflags, collapse = ","),
+                                           "} - note only, verify if new/valid"))
+
+  rbind(issues_na, issues_unexpected)
+}
+```
+
+```{r check-csv-file-fn}
+check_csv_file <- function(path) {
+  raw <- readLines(path, warn = FALSE)
+  raw <- raw[nzchar(raw)]  # drop blank lines
+
+  if (length(raw) == 0) {
+    return(list(n_rows = 0, n_cols_mode = NA, ok = FALSE,
+                issues = make_issues(NA_integer_, "file", "", "file is empty")))
+  }
+
+  ncols <- stringr::str_count(raw, ";") + 1L
+  ncol_mode <- as.integer(names(sort(table(ncols), decreasing = TRUE))[1])
+
+  bad_ncol_rows <- which(ncols != tomst_ncol)
+  ncol_issues <- make_issues(bad_ncol_rows, "ncol", ncols[bad_ncol_rows],
+                              paste0("expected ", tomst_ncol, " fields, found ",
+                                     ncols[bad_ncol_rows]))
+
+  # Column checks use the well-formed rows.
+  good_rows <- which(ncols == tomst_ncol)
+  if (length(good_rows) == 0) {
+    return(list(n_rows = length(raw), n_cols_mode = ncol_mode, ok = FALSE,
+                issues = ncol_issues))
+  }
+
+  df <- read.table(text = raw[good_rows], sep = ";", header = FALSE,
+                    colClasses = "character", quote = "", comment.char = "",
+                    strip.white = FALSE)
+  names(df) <- paste0("v", seq_len(tomst_ncol))
+  orig_row <- good_rows  # map back to original line numbers
+
+  issues <- rbind(
+    ncol_issues,
+    check_index_col(df, orig_row),
+    check_datetime_col(df, orig_row),
+    check_timezone_col(df, orig_row),
+    check_temp_col(df, orig_row),
+    check_constant_col(df, orig_row, "v5", "col5", tomst_constant_fields[["t2"]]),
+    check_constant_col(df, orig_row, "v6", "col6", tomst_constant_fields[["t3"]]),
+    check_measurement_col(df, orig_row),
+    check_constant_col(df, orig_row, "v8", "col8", tomst_constant_fields[["ch8"]]),
+    check_errflag_col(df, orig_row)
+  )
+
+  list(n_rows = length(raw), n_cols_mode = ncol_mode,
+       ok = nrow(issues) == 0, issues = issues)
+}
+```
+
+```{r batch-check-csv-fn}
+batch_check_csv <- function(files) {
+  if (length(files) == 0) {
+    warning("No series files supplied for structural QC.")
+    return(invisible(NULL))
+  }
+
+  results <- lapply(files, function(f) {
+    tryCatch(check_csv_file(f), error = function(e) {
+      list(n_rows = NA, n_cols_mode = NA, ok = FALSE,
+           issues = data.frame(row = NA_integer_, field = "file",
+                                value = "", problem = conditionMessage(e),
+                                stringsAsFactors = FALSE))
+    })
+  })
+
+  rows <- Map(function(f, res) {
+    data.frame(
+      file        = basename(f),
+      n_rows      = res$n_rows,
+      n_cols_mode = res$n_cols_mode,
+      ok          = res$ok,
+      n_issues    = nrow(res$issues),
+      stringsAsFactors = FALSE
+    )
+  }, files, results)
+
+  summary_df <- do.call(rbind, rows)
+  summary_df$issues <- lapply(results, function(res) res$issues)
+  summary_df
+}
+```
+
+```{r print-issues-fn}
+print_issues <- function(report, file_name) {
+  i <- match(file_name, report$file)
+  if (is.na(i)) stop("file not found in report: ", file_name)
+  if (nrow(report$issues[[i]]) == 0) {
+    cat(file_name, ": no issues found\n")
+  } else {
+    cat(file_name, ": ", nrow(report$issues[[i]]), " issue(s)\n", sep = "")
+    print(report$issues[[i]])
+  }
+}
+```
+
+```{r longest-consecutive-run-fn}
+longest_consecutive_run <- function(rows) {
+  rows <- sort(unique(rows[!is.na(rows)]))
+  if (length(rows) == 0) return(NA_character_)
+  if (length(rows) == 1) return(as.character(rows))
+
+  run_id <- cumsum(c(1, diff(rows) != 1))
+  run_lengths <- tapply(rows, run_id, length)
+  best_run <- names(run_lengths)[which.max(run_lengths)]
+  run_rows <- rows[run_id == as.integer(best_run)]
+
+  if (length(run_rows) == 1) {
+    as.character(run_rows)
+  } else {
+    paste(min(run_rows), max(run_rows), sep = "-")
+  }
+}
+```
+
+```{r compact-row-ranges-fn}
+compact_row_ranges <- function(rows, max_runs = 10) {
+  rows <- sort(unique(rows[!is.na(rows)]))
+  if (length(rows) == 0) return(NA_character_)
+
+  run_id <- cumsum(c(1, diff(rows) != 1))
+  runs <- split(rows, run_id)
+  run_strs <- vapply(runs, function(r) {
+    if (length(r) == 1) as.character(r) else paste(min(r), max(r), sep = "-")
+  }, character(1))
+
+  if (length(run_strs) > max_runs) {
+    paste0(paste(run_strs[seq_len(max_runs)], collapse = ", "),
+           ", ... (+", length(run_strs) - max_runs, " more)")
+  } else {
+    paste(run_strs, collapse = ", ")
+  }
+}
+```
+
+### Preview input files
+
+```{r preview-raw-format}
+preview_csv_files(files, n = 5)
+```
+
+### Review formatting issues
+
+```{r data-format-check-report}
+report <- batch_check_csv(files)
+
+issues_summary <- report %>%
+  select(file, issues) %>%
+  unnest(issues) %>%
+  as_tibble() %>%
+  group_by(file, field) %>%
+  summarise(
+    n_issues        = n(),
+    example_problem = first(problem),
+    n_rows_affected = n_distinct(row),
+    longest_run     = longest_consecutive_run(row),
+    row_ranges      = compact_row_ranges(row),
+    .groups = "drop"
+  )
+
+if (nrow(issues_summary) == 0) {
+  cat("No structural issues found in any file. No report generated.\n")
+} else {
+  cat("Issue summary by file and field:\n")
+  print(issues_summary, n = Inf)
+  p <- report_path("structural_issues_summary.csv")
+  fwrite(issues_summary, p)
+  cat("Wrote", basename(p), "to", out_dir, "\n")
+}
+```
+
+## Missing values
+
+```{r na-check-report}
+check_na_by_file <- function(f) {
+  tryCatch({
+    raw_lines <- gsub(",", ".", readLines(f, warn = FALSE))  # normalize decimal separator, same as other raw-read chunks
+    df <- read.table(text = raw_lines, header = FALSE, sep = ";", dec = ".") %>%
+      as_tibble(.name_repair = tolower)
+
+    na_counts <- df %>%
+      summarise(across(everything(), ~ sum(is.na(.)))) %>%
+      pivot_longer(everything(), names_to = "column", values_to = "n_na") %>%
+      filter(n_na > 0) %>%  # only keep columns that actually have NAs
+      mutate(file = basename(f))
+
+    na_counts  # tibble with 0 rows if no NAs anywhere
+  }, error = function(e) {
+    message("  Skipped (parse failure): ", basename(f), " - ", e$message)
+    NULL
+  })
+}
+
+na_report <- map_dfr(files, check_na_by_file)
+if (nrow(na_report) == 0) {
+  cat("No NAs found in any file. No report generated.\n")
+} else {
+  cat("Files with NA values:\n")
+  print(na_report, n = Inf)
+  p <- report_path("na_report.csv")
+  fwrite(na_report, p)
+  cat("Wrote", basename(p), "to", out_dir, "\n")
+}
+
+```
+
+## error flags
+
+```{r error-flag-check-report}
+
+check_flags_by_file <- function(f) {
+  tryCatch({
+    raw_lines <- gsub(",", ".", readLines(f, warn = FALSE))  # normalize decimal separator
+    df <- read.table(text = raw_lines, header = FALSE, sep = ";", dec = ".") %>%
+      as_tibble(.name_repair = tolower)
+
+    df %>%
+      count(v9, name = "n") %>%
+      rename(errflag = v9) %>%
+      mutate(file = basename(f))
+  }, error = function(e) {
+    message("  Skipped (raw read): ", basename(f), " - ", e$message)
+    NULL
+  })
+}
+
+flag_report <- map_dfr(files, check_flags_by_file)
+
+if (nrow(flag_report) == 0) {
+  cat("No files could be read for flag check.\n")
+} else {
+  cat("error flag (v9) counts per file:\n")
+  print(flag_report, n = Inf)
+
+  flag_issues <- flag_report %>% filter(errflag != 0)
+
+  if (nrow(flag_issues) == 0) {
+    cat("All rows in all files have errflag == 0. No report generated.\n")
+  } else {
+    p <- report_path("error_flag_report.csv")
+    fwrite(flag_issues, p)
+    cat("Wrote", basename(p), "to", out_dir, "\n")
+  }
+}
+
+```
+
+Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")`.
+Signal plots compare all rows with zero-flag rows. The checkpoint retains
+`r paste(errflag_keep, collapse = ", ")` under the current `errflag_keep` setting.
+Review flagged readings before treating them as usable.
+
+## Logger timezone labels
+
+`01b_` checks the logger's quarter-hour labels against `logger_tz_code`.
+Measurement timestamps stay in UTC until checkpoint formatting.
+
+```{r timezone-qc-report}
+cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
+    "deployment segments were combined into physical series. See 01b_merge_reports/.\n",
+    sep = "")
+```
+
+## Raw signal
+
+Compare the full and zero-flag traces, and use the marked flags to locate
+differences. Review flat runs, shifts, noise, and drift alongside the numeric
+summaries. Each facet has its own y-axis.
+
+```{r raw-signal-qc-plots}
+
+# Keep repeated timestamps so stalls and flag differences remain visible.
+raw_all <- map_dfr(files, function(f) {
+  sid <- unname(series_for_file[[basename(f)]])
+  if (is.null(sid) || is.na(sid)) return(NULL)
+
+  tryCatch({
+    read_raw_file(f, collapse = FALSE) %>%
+      transmute(
+        tree_id = sid,
+        ts      = with_tz(ts, project_tz),   # UTC -> configured project clock
+        value   = value,
+        errflag = errflag   # preserve the code for diagnostic comparisons
+      ) %>%
+      filter(!is.na(value))  # NA check handled separately (see na_report); zeros kept, may be valid readings
+  }, error = function(e) {
+    message("  Skipped (raw read): ", basename(f), " - ", e$message)
+    NULL
+  })
+})
+
+raw_clean <- raw_all %>% filter(errflag == 0)
+
+# Use the shared tree palette. Facet labels identify each series.
+plot_raw <- function(df, title, subtitle, fname) {
+  p <- ggplot(df, aes(ts, value, color = tree_id)) +
+    geom_line(linewidth = 0.2) +
+    facet_wrap(~ tree_id, scales = "free_y") +
+    scale_color_tree(df$tree_id) +
+    labs(title = title, subtitle = subtitle, x = NULL, y = "Raw value (µm)") +
+    legend_compact()
+  ggsave(report_path(fname), plot = p, width = 14, height = 10)
+  cat("Wrote", fname, "to", out_dir, "\n")
+  p
+}
+
+plot_raw(raw_all,
+         "Raw signal by sensor — all rows",
+         "All rows, including errflag != 0",
+         "00_raw_signal_qc_facets_all.png")
+
+plot_raw(raw_clean,
+         "Raw signal by sensor — flagged rows removed",
+         "errflag != 0 rows removed",
+         "00_raw_signal_qc_facets_clean.png")
+
+# Mark flags on the full trace, using each facet's own baseline.
+panel_floor <- raw_all %>%
+  group_by(tree_id) %>%
+  summarise(y_floor = min(value, na.rm = TRUE), .groups = "drop")
+
+flagged_points <- raw_all %>%
+  filter(errflag != 0) %>%
+  left_join(panel_floor, by = "tree_id")
+
+# Open the flag colour scale after drawing the tree traces.
+p_flags <- ggplot(raw_all, aes(ts, value)) +
+  geom_line(aes(color = tree_id), linewidth = 0.2) +
+  scale_color_tree(raw_all$tree_id) +
+
+  new_scale_color() +
+
+  geom_segment(
+    data = flagged_points,
+    aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
+    linewidth = 0.3
+  ) +
+  geom_point(
+    data = flagged_points,
+    aes(x = ts, y = value, color = factor(errflag)),
+    size = 1.2
+  ) +
+  facet_wrap(~ tree_id, scales = "free_y") +
+  scale_color_flag(flagged_points$errflag) +
+  labs(title = "error flag locations",
+       subtitle = "Drop-lines mark errflag != 0 rows, coloured by flag code",
+       x = NULL, y = "Raw value (µm)") +
+  legend_compact()
+
+ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags, width = 14, height = 10)
+cat("Wrote 00_raw_signal_qc_facets_error_flags.png to", out_dir, "\n")
+p_flags
+
+# Draw the zero-flag trace over the full trace.
+raw_compare <- bind_rows(
+  raw_all   %>% mutate(variant = "All rows"),
+  raw_clean %>% mutate(variant = "errflag excluded")
+)
+
+p_compare <- ggplot(raw_compare, aes(ts, value, color = variant)) +
+  geom_line(data = filter(raw_compare, variant == "All rows"), linewidth = 0.5, alpha = 0.8) +
+  geom_line(data = filter(raw_compare, variant == "errflag excluded"), linewidth = 0.25) +
+  facet_wrap(~ tree_id, scales = "free_y") +
+  scale_color_qual(raw_compare$variant, name = NULL) +
+  labs(title = "Effect of dropping flagged readings",
+       subtitle = "All rows vs errflag-excluded, same axis per series",
+       x = NULL, y = "Raw value (µm)") +
+  theme(legend.position = "bottom")
+
+ggsave(report_path("00_raw_signal_qc_facets_compare.png"), plot = p_compare, width = 14, height = 10)
+cat("Wrote 00_raw_signal_qc_facets_compare.png to", out_dir, "\n")
+p_compare
+```
+
+## Gaps between observations
+
+The recovery curve estimates the share of missing `reso` slots covered by
+each interpolation threshold. The gap length plot and timeline show duration
+and timing. `focus_doy_window` adds a view classified by each gap's ending
+timestamp. Use the `01b_` map for missingness across the full deployment,
+including periods before the first or after the last reading.
+
+```{r gap-structure-diagnostics}
+# Deduplicate times before measuring gaps.
+
+# One row per real observation, deduplicated: raw_all is read with
+# collapse = FALSE so repeated timestamps survive, and those would otherwise
+# register as zero-length gaps.
+gaps <- raw_all %>%
+  filter(!is.na(value)) %>%
+  distinct(tree_id, ts) %>%
+  arrange(tree_id, ts) %>%
+  group_by(tree_id) %>%
+  mutate(prev_ts = lag(ts)) %>%
+  ungroup() %>%
+  filter(!is.na(prev_ts)) %>%
+  mutate(
+    gap_min       = as.numeric(difftime(ts, prev_ts, units = "mins")),
+    # Estimate missing processing-grid slots between readings.
+    missing_slots = floor(gap_min / reso) - 1
+  ) %>%
+  filter(missing_slots > 0)
+
+if (nrow(gaps) == 0) {
+  cat("No gaps longer than one", reso, "min slot in any sensor.",
+      "No interpolation diagnostics generated.\n")
+} else {
+
+  # Recovery curve
+  thresholds_h <- c(2, 3, 4, 6, 12, 24, 48, 24 * 7, 24 * 30)
+
+  recovery <- map_dfr(thresholds_h, function(th_h) {
+    gaps %>%
+      group_by(tree_id) %>%
+      summarise(
+        total   = sum(missing_slots),
+        filled  = sum(missing_slots[gap_min <= th_h * 60]),
+        .groups = "drop"
+      ) %>%
+      mutate(share = if_else(total > 0, filled / total, NA_real_),
+             threshold_h = th_h)
+  })
+
+  p_recovery <- ggplot(recovery, aes(threshold_h, share, color = tree_id)) +
+    geom_line(linewidth = 0.8) +
+    geom_point(size = 1.6) +
+    scale_x_log10(breaks = thresholds_h,
+                  labels = c("2h", "3h", "4h", "6h", "12h", "1d", "2d", "1wk", "1mo")) +
+    scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+    scale_color_tree(recovery$tree_id) +
+    labs(title = "Gap recovery by interpolation threshold",
+         subtitle = paste("Share of each sensor's missing", reso,
+                          "minute slots filled at a given interpol"),
+         x = "Maximum gap interpolated", y = "Missing slots recovered") +
+    legend_compact()
+
+  ggsave(report_path("06_gap_recovery_curve.png"), plot = p_recovery,
+         width = 10, height = 6)
+  cat("Wrote 06_gap_recovery_curve.png to", out_dir, "\n")
+  print(p_recovery)
+
+  # Gap lengths
+  p_gaplen <- ggplot(gaps, aes(gap_min / 60, tree_id, color = tree_id)) +
+    geom_vline(xintercept = 2.1 * reso / 60, linetype = "dashed",
+               colour = "grey50", linewidth = 0.4) +
+    geom_point(alpha = 0.5, size = 2) +
+    scale_x_log10() +
+    scale_color_tree(gaps$tree_id, guide = "none") +
+    labs(title = "Gap lengths by sensor",
+         subtitle = "One point per gap; dashed line is proc_L1's 2.1 x reso fill limit",
+         x = "Gap length (hours, log scale)", y = NULL)
+
+  ggsave(report_path("07_gap_lengths.png"), plot = p_gaplen, width = 10, height = 5)
+  cat("Wrote 07_gap_lengths.png to", out_dir, "\n")
+  print(p_gaplen)
+
+  # Expand each gap to all calendar days it spans.
+  missing_days <- gaps %>%
+    transmute(tree_id, start = as_date(prev_ts), end = as_date(ts)) %>%
+    rowwise() %>%
+    mutate(day = list(seq(start, end, by = "day"))) %>%
+    ungroup() %>%
+    unnest(day) %>%
+    distinct(tree_id, day) %>%
+    mutate(year = year(day), doy = yday(day))
+
+  p_missing <- ggplot(missing_days, aes(doy, tree_id)) +
+    geom_tile(fill = "#1A1A1A", height = 0.7) +
+    facet_wrap(~ year, ncol = 1) +
+    scale_x_continuous(limits = c(1, 366), expand = c(0, 0)) +
+    labs(title = "Gaps between observed readings",
+         subtitle = "Processing-grid diagnostic; see 01b_ for complete raw missingness",
+         x = "Day of year", y = NULL)
+
+  ggsave(report_path("08_missingness_timeline.png"), plot = p_missing,
+         width = 12, height = 7)
+  cat("Wrote 08_missingness_timeline.png to", out_dir, "\n")
+  print(p_missing)
+
+  if (!is.null(focus_doy_window)) {
+    p_missing_focus <- p_missing +
+      coord_cartesian(xlim = focus_doy_window, expand = FALSE) +
+      labs(subtitle = paste("Days with at least one missing interval; focus on days",
+                            paste(focus_doy_window, collapse = "-")))
+    ggsave(report_path("08_missingness_timeline_focus.png"), plot = p_missing_focus,
+           width = 12, height = 7)
+    cat("Wrote 08_missingness_timeline_focus.png to", out_dir, "\n")
+    print(p_missing_focus)
+  }
+
+  gap_summary <- gaps %>%
+    group_by(tree_id) %>%
+    summarise(
+      n_gaps          = n(),
+      total_missing_slots = sum(missing_slots),
+      median_gap_h    = round(median(gap_min) / 60, 2),
+      longest_gap_h   = round(max(gap_min) / 60, 2),
+      focus_window_missing_slots_estimate = if (is.null(focus_doy_window)) {
+        NA_real_
+      } else {
+        sum(missing_slots[yday(ts) >= focus_doy_window[1] &
+                          yday(ts) <= focus_doy_window[2]])
+      },
+      .groups = "drop"
+    ) %>%
+    rename(missing_slots = total_missing_slots)
+
+  print(as.data.frame(gap_summary))
+  p <- report_path("gap_summary.csv")
+  fwrite(gap_summary, p)
+  cat("Wrote", basename(p), "to", out_dir, "\n")
+}
+```
+
+## Signal QC summary
+
+Review the first matching flag and the underlying metrics. Batch medians
+affect amplitude, range, and noise checks. Correlation depends on how similarly
+co-located trees and organs respond. The flat-run check uses one day's expected
+readings at the instrument cadence. Set exclusions after review.
+
+```{r raw-signal-qc-table}
+# Summarize both the full and zero-flag traces.
+summarize_raw_qc <- function(df) {
+
+  full_day_raw_readings <- 1440 / expected_raw_sampling_interval_minutes
+
+  # Align to the processing grid and retain each series' strongest correlation.
+  cor_tbl <- df %>%
+    mutate(ts_grid = lubridate::floor_date(ts, paste(reso, "minutes"))) %>%
+    group_by(tree_id, ts_grid) %>%
+    summarise(value = mean(value, na.rm = TRUE), .groups = "drop") %>%
+    tidyr::pivot_wider(names_from = tree_id, values_from = value) %>%
+    select(-ts_grid)
+
+  if (ncol(cor_tbl) >= 2) {
+    cm <- cor(cor_tbl, use = "pairwise.complete.obs")
+    diag(cm) <- NA
+    max_cor_tbl <- tibble(
+      tree_id = colnames(cm),
+      max_cor = apply(cm, 2, function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE))
+    )
+  } else {
+    max_cor_tbl <- tibble(tree_id = character(), max_cor = numeric())
+  }
+
+  daily_amp_tbl <- df %>%
+    mutate(day = as.Date(ts)) %>%
+    group_by(tree_id, day) %>%
+    summarise(amp = max(value) - min(value), .groups = "drop") %>%
+    group_by(tree_id) %>%
+    summarise(median_daily_amp = median(amp, na.rm = TRUE), .groups = "drop")
+
+  df %>%
+    arrange(tree_id, ts) %>%
+    group_by(tree_id) %>%
+    summarise(
+      n                = n(),
+      first_val        = first(value),
+      last_val         = last(value),
+      net_change       = last(value) - first(value),
+      range            = max(value) - min(value),
+      noise_sd         = sd(diff(value), na.rm = TRUE),
+      longest_flat_run = max(rle(value)$lengths),
+      .groups          = "drop"
+    ) %>%
+    left_join(daily_amp_tbl, by = "tree_id") %>%
+    left_join(max_cor_tbl,   by = "tree_id") %>%
+    mutate(
+      flag = case_when(
+        net_change < 0                                      ~ "SUSPECT: net shrinkage",
+        median_daily_amp < 0.25 * median(median_daily_amp)  ~ "SUSPECT: low daily amplitude",
+        longest_flat_run > full_day_raw_readings            ~ "SUSPECT: stuck/repeated values",
+        !is.na(max_cor) & max_cor < 0.5                     ~ "SUSPECT: uncorrelated with peers",
+        range < 0.25 * median(range)                        ~ "SUSPECT: flat/low relative range",
+        noise_sd > 2 * median(noise_sd)                     ~ "SUSPECT: high noise",
+        TRUE                                                ~ "ok"
+      )
+    ) %>%
+    arrange(flag, net_change)
+}
+
+raw_qc_all   <- summarize_raw_qc(raw_all)
+raw_qc_clean <- summarize_raw_qc(raw_clean)
+
+cat("Raw-signal QC summary - ALL rows incl. errflag (review SUSPECT sensors before trusting output):\n")
+pander(raw_qc_all)
+
+cat("\nRaw-signal QC summary - errflag rows excluded (review SUSPECT sensors before trusting output):\n")
+pander(raw_qc_clean)
+
+suspect_qc_all <- raw_qc_all %>% filter(flag != "ok")
+if (nrow(suspect_qc_all) == 0) {
+  cat("No suspect sensors found (ALL rows variant). No report generated.\n")
+} else {
+  p <- report_path("raw_signal_suspect_qc_all.csv")
+  fwrite(suspect_qc_all, p)
+  cat("Wrote", basename(p), "to", out_dir, "\n")
+}
+
+suspect_qc_clean <- raw_qc_clean %>% filter(flag != "ok")
+if (nrow(suspect_qc_clean) == 0) {
+  cat("No suspect sensors found (errflag-excluded variant). No report generated.\n")
+} else {
+  p <- report_path("raw_signal_suspect_qc_clean.csv")
+  fwrite(suspect_qc_clean, p)
+  cat("Wrote", basename(p), "to", out_dir, "\n")
+}
+```
+
+## Reviewed series exclusions
+
+Set `series_to_exclude` in `00_` and rerun this chunk. Use exact manifest IDs and
+record the reason for each exclusion. An empty list retains all series.
+
+```{r identify-files-to-exclude-from-treenetproc-step}
+
+source_rmd_chunks(here("00_project_setup.Rmd"), chunks = "series-exclusions")
+
+unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)
+if (length(unknown_exclusions)) {
+  stop("Unknown series_to_exclude IDs: ",
+       paste(shQuote(unknown_exclusions), collapse = ", "),
+       ". Use exact series_id values from series_manifest.csv.", call. = FALSE)
+}
+
+verified_dir <- here("01c_verified_data_files")
+excluded_dir <- here("01c_failed_qc_data_files_not_processed")
+dir.create(verified_dir, showWarnings = FALSE, recursive = TRUE)
+dir.create(excluded_dir, showWarnings = FALSE, recursive = TRUE)
+
+file_series <- unname(series_for_file[basename(files)])
+is_excluded <- file_series %in% series_to_exclude
+
+file.copy(files[!is_excluded], file.path(verified_dir, basename(files[!is_excluded])),
+          overwrite = TRUE)
+
+if (any(is_excluded)) {
+  file.copy(files[is_excluded], file.path(excluded_dir, basename(files[is_excluded])),
+            overwrite = TRUE)
+}
+
+write_csv(series_manifest[!is_excluded, ], file.path(verified_dir, "series_manifest.csv"))
+write_csv(series_manifest[is_excluded, ], file.path(excluded_dir, "series_manifest.csv"))
+
+print(paste(sum(!is_excluded), "file(s) copied to", verified_dir))
+print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
+
+```
+
+## Write the checkpoint
+
+Apply the configured flag and zero policies and retain rows with either
+measurement. Save the observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
+
+```{r save-precleaned-checkpoint}
+verified_manifest <- series_manifest[!is_excluded, ]
+preclean_results <- map(seq_len(nrow(verified_manifest)), function(i) {
+  preclean_series_file(
+    file = file.path(full_series_dir, verified_manifest$file[i]),
+    identity = verified_manifest[i, ], tz = project_tz,
+    errflag_keep = errflag_keep, drop_zero_values = drop_zero_values
+  )
+})
+precleaned <- bind_rows(empty_precleaned_data(project_tz),
+                        map(preclean_results, "data")) %>%
+  arrange(series_id, ts)
+preclean_status <- bind_rows(empty_precleaning_status(),
+                            map(preclean_results, "status"))
+
+dir.create(precleaned_dir, showWarnings = FALSE, recursive = TRUE)
+saveRDS(precleaned, file.path(precleaned_dir, "precleaned_data.rds"))
+precleaned %>%
+  mutate(ts = format_project_iso8601(ts, project_tz)) %>%
+  write_csv(file.path(precleaned_dir, "precleaned_data.csv"))
+write_csv(preclean_status, file.path(precleaned_dir, "precleaning_status.csv"))
+write_csv(verified_manifest, file.path(precleaned_dir, "series_manifest.csv"))
+write_csv(deployments, file.path(precleaned_dir, "deployment_manifest.csv"))
+write_csv(
+  precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values),
+  file.path(precleaned_dir, "precleaning_settings.csv")
+)
+print(preclean_status, n = Inf)
+cat("Precleaned checkpoint:", precleaned_dir, "\n")
+if (nrow(precleaned) == 0L) {
+  stop("No observations remain in the checkpoint; review precleaning_status.csv.")
+}
+```

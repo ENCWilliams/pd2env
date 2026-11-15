@@ -1,0 +1,157 @@
+---
+title: "Format Precleaned Dendrometer Data for R Packages"
+author: "Emma Williams"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+library(lubridate)
+library(here)
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
+```
+
+## Choose package formats
+
+Set `package_outputs` in `00_` and run from the `01c_` checkpoint.
+dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw
+cadence and rejects off-grid timestamps. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+
+```{r package-format-functions}
+format_package_inputs <- function(precleaned, tz,
+                                  outputs = c("treenetproc", "dendRoAnalyst", "dendrometeR"),
+                                  expected_interval_minutes) {
+  if (!length(outputs) || any(!outputs %in% c("treenetproc", "dendRoAnalyst", "dendrometeR"))) {
+    stop("package_outputs must select treenetproc, dendRoAnalyst, and/or dendrometeR.")
+  }
+  stopifnot(nrow(precleaned) > 0L, inherits(precleaned$ts, "POSIXct"),
+            !anyDuplicated(dplyr::select(precleaned, series_id, ts)))
+  precleaned <- arrange(precleaned, series_id, ts)
+  result <- list()
+  if ("treenetproc" %in% outputs) {
+    if (any(precleaned$series_id %in% c("ts", "series")) ||
+        any(grepl("temp|prec", precleaned$series_id, ignore.case = TRUE))) {
+      stop("treenetproc reserves 'ts', 'series', and names containing 'temp' or 'prec'; change the tree ID.")
+    }
+    result$treenetproc <- precleaned %>%
+      group_by(series_id) %>%
+      group_nest() %>%
+      deframe() %>%
+      imap(function(data, id) {
+        ts_text <- format(data$ts, tz = tz, format = "%Y-%m-%d %H:%M:%S")
+        stopifnot(isTRUE(all.equal(
+          as.numeric(as.POSIXct(ts_text, tz = tz, format = "%Y-%m-%d %H:%M:%S")),
+          as.numeric(data$ts)
+        )))
+        data %>%
+          transmute(ts = ts_text, !!id := value, !!paste0(id, "_temp") := temperature) %>%
+          as.data.frame()
+      })
+  }
+
+  if (any(c("dendRoAnalyst", "dendrometeR") %in% outputs)) {
+    if (any(precleaned$series_id %in% c("ts", "Time"))) {
+      stop("A series ID conflicts with a package's timestamp column name.")
+    }
+    dendro_wide <- precleaned %>%
+      select(ts, series_id, value) %>%
+      pivot_wider(names_from = series_id, values_from = value) %>%
+      arrange(ts)
+  }
+  if ("dendRoAnalyst" %in% outputs) {
+    result$dendroanalyst <- dendro_wide %>%
+      mutate(across(-ts, ~ .x / 1000)) %>%
+      rename(Time = ts)
+  }
+  if ("dendrometeR" %in% outputs) {
+    if ("timestamp" %in% precleaned$series_id) {
+      stop("A series ID conflicts with dendrometeR's CSV timestamp column name.")
+    }
+    validate_expected_raw_sampling_interval(expected_interval_minutes)
+    grid <- seq(min(dendro_wide$ts), max(dendro_wide$ts),
+                by = expected_interval_minutes * 60)
+    if (any(!dendro_wide$ts %in% grid)) {
+      stop("dendrometeR timestamps do not fit expected_raw_sampling_interval_minutes from the first retained timestamp; review the cadence and off-grid observations. No timestamps were rounded or dropped.")
+    }
+    result$dendrometer <- dendro_wide %>%
+      complete(ts = grid) %>%
+      mutate(ts = format(ts, tz = tz, format = "%Y-%m-%d %H:%M:%S")) %>%
+      column_to_rownames("ts")
+  }
+
+  result
+}
+```
+
+## Save package inputs
+
+`package_input_dir` contains each selected package's inputs plus shared
+settings, checkpoint checksums, manifests, and coverage.
+
+```{r save-package-inputs}
+input_settings <- precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values)
+precleaned <- read_precleaned_checkpoint(precleaned_dir, input_settings)
+package_inputs <- format_package_inputs(
+  precleaned, project_tz, package_outputs, expected_raw_sampling_interval_minutes
+)
+checkpoint_md5 <- precleaned_checkpoint_checksums(precleaned_dir)
+
+walk(names(package_inputs), function(package) {
+  dir.create(file.path(package_input_dir, package_names[[package]]),
+             recursive = TRUE, showWarnings = FALSE)
+})
+if ("treenetproc" %in% names(package_inputs)) {
+  treenetproc_dir <- file.path(package_input_dir, "treenetproc")
+  saveRDS(list(data = package_inputs$treenetproc, settings = input_settings,
+               format_version = package_input_format_version, checkpoint_md5 = checkpoint_md5),
+          file.path(treenetproc_dir, "inputs.rds"))
+  iwalk(package_inputs$treenetproc, function(data, id) {
+    write_csv(data, file.path(treenetproc_dir, paste0(id, ".csv")))
+  })
+}
+
+if ("dendroanalyst" %in% names(package_inputs)) {
+  saveRDS(package_inputs$dendroanalyst,
+          file.path(package_input_dir, "dendRoAnalyst", "inputs.rds"))
+  package_inputs$dendroanalyst %>%
+    mutate(Time = format(Time, tz = project_tz, format = "%Y-%m-%d %H:%M:%S")) %>%
+    write_csv(file.path(package_input_dir, "dendRoAnalyst", "inputs.csv"))
+}
+if ("dendrometer" %in% names(package_inputs)) {
+  saveRDS(package_inputs$dendrometer,
+          file.path(package_input_dir, "dendrometeR", "inputs.rds"))
+  package_inputs$dendrometer %>%
+    rownames_to_column("timestamp") %>%
+    write_csv(file.path(package_input_dir, "dendrometeR", "inputs.csv"))
+}
+export_settings <- mutate(
+  input_settings, package_input_format_version = package_input_format_version,
+  selected_outputs = paste(unname(package_names[names(package_inputs)]), collapse = ";"),
+  dendrometer_interval_minutes = if ("dendrometer" %in% names(package_inputs)) {
+    expected_raw_sampling_interval_minutes
+  } else NA_real_,
+  treenetproc_value_unit = "um", dendroanalyst_value_unit = "mm",
+  dendrometer_value_unit = "um", temperature_channel = "T1", temperature_unit = "degC"
+)
+write_csv(export_settings, file.path(package_input_dir, "input_settings.csv"))
+write_csv(tibble(file = names(checkpoint_md5), md5 = unname(checkpoint_md5)),
+          file.path(package_input_dir, "checkpoint_checksums.csv"))
+metadata_files <- c("series_manifest.csv", "deployment_manifest.csv", "precleaning_status.csv")
+file.copy(file.path(precleaned_dir, metadata_files), package_input_dir, overwrite = TRUE)
+coverage <- precleaned %>%
+  group_by(series_id) %>%
+  summarise(dendrometer_observations = sum(!is.na(value)),
+            temperature_observations = sum(!is.na(temperature)),
+            first_ts = format_project_iso8601(min(ts), project_tz),
+            last_ts = format_project_iso8601(max(ts), project_tz), .groups = "drop")
+read_csv(file.path(precleaned_dir, "precleaning_status.csv"),
+         col_types = cols(series_id = col_character())) %>%
+  left_join(coverage, by = "series_id") %>%
+  mutate(across(c(dendrometer_observations, temperature_observations), ~ replace_na(.x, 0L))) %>%
+  write_csv(file.path(package_input_dir, "export_coverage.csv"))
+cat("Package inputs written to", package_input_dir, "\n")
+```

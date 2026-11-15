@@ -1,0 +1,75 @@
+# Private correction records and personal project notes
+/dendro_corrections.csv
+/AGENTS.md
+/PROJECT_LOG.md
+/todo_pd2env.md
+/PROMPTS.md
+
+# R and RStudio session state
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# Project-local R package library and transient renv state
+/renv/library/
+/renv/staging/
+/renv/cellar/
+
+# Generic private inputs
+/data/
+/raw_data/
+/environmental_data/
+
+# Pipeline-generated data and reports
+/01a_same_date_resolved/
+/01a_resolution_reports/
+/01b_full_series/
+/01b_merge_reports/
+/01c_eda_plots_reports/
+/01c_verified_data_files/
+/01c_precleaned/
+/01c_failed_qc_data_files_not_processed/
+/02_package_inputs/
+/03a_L1_output/
+/03b_L2_output/
+/03c_L2_corrected/
+/03d_dendro_output/
+/03_dendrometeR_output/
+/03_dendRoAnalyst_output/
+/04_growth_comparison/
+/05_environmental_output/
+
+# Legacy generated folders remain private after the stage renumbering.
+/03_growth_comparison/
+/04_environmental_output/
+/00b_same_date_resolved/
+/00b_resolution_reports/
+/00c_full_series/
+/00c_merge_reports/
+/01a_eda_plots_reports/
+/01a_verified_data_files/
+/01a_precleaned/
+/01a_failed_qc_data_files_not_processed/
+/01b_L1_output/
+/01c_L2_output/
+/01d_L2_corrected/
+/01e_dendro_output/
+/python/output/
+/output/
+/outputs/
+/reports/
+
+# Rendered documents and supporting folders
+*_files/
+*.html
+*.pdf
+Rplots.pdf
+
+# Python, logs, and temporary files
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

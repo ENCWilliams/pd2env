@@ -1,0 +1,48 @@
+---
+title: "Batch native outputs with dendrometeR"
+output: html_document
+---
+
+Export `dendrometeR` inputs in `02_`. Set `process_period` to one growing
+season in `00_` and review gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
+
+```{r setup, message=FALSE}
+library(here)
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
+source(here("helpers_growth_processing.R"))
+```
+
+```{r native-commands}
+process_dendrometer <- function(x, id, fill_gaps) {
+  dm <- data.frame(value = x$value, row.names = format(x$ts, tz = project_tz,
+                    format = "%Y-%m-%d %H:%M:%S"))
+  names(dm) <- id
+  stopifnot(dendrometeR::is.dendro(dm))
+  if (anyNA(dm) && !fill_gaps) stop("Review gaps before enabling fill_package_gaps.")
+  filled <- if (anyNA(dm)) dendrometeR::fill_gaps(dm) else dm
+  phases <- dendrometeR::phase_def(filled)
+  statistics <- dendrometeR::cycle_stats(filled, phases)
+  increments <- dplyr::filter(statistics$cycleStats, phase == 3)
+  curve <- tibble::tibble(ts = as.POSIXct(increments$end), value = increments$magnitude,
+    output = "phase_3_magnitude", unit = "um", kind = "point",
+    quantity = "dendrometeR\nphase-3 magnitude (um)")
+  list(curve = curve, native = list(observed = dm, filled = filled, phases = phases,
+       statistics = statistics), method = "dendrometeR: stem cycle")
+}
+```
+
+```{r process}
+run <- run_growth_tracks(list(dendrometer = process_dendrometer))
+out_dir <- here("03_dendrometeR_output")
+save_growth_run(run, out_dir)
+print(run$status)
+```
+
+The plot shows native phase-3 increments in micrometres at phase ends. Saved
+results include the input, phases, and cycle statistics. Check `processing_status.csv`.
+
+```{r plot, fig.width=11, fig.height=7}
+plot_growth_comparison(run)
+```

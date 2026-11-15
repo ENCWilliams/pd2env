@@ -1,0 +1,58 @@
+---
+title: "Batch native growth outputs with dendRoAnalyst"
+output: html_document
+---
+
+Export `dendRoAnalyst` inputs in `02_`. Set `process_period` to one growing
+season in `00_` and review gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
+
+```{r setup, message=FALSE}
+library(here)
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
+source(here("helpers_growth_processing.R"))
+```
+
+```{r native-commands}
+process_dendroanalyst <- function(x, id, fill_gaps,
+                                approach = c("zero_growth", "stem_cycle")) {
+  approach <- match.arg(approach)
+  observed <- data.frame(Time = x$ts)
+  observed[[id]] <- x$value
+  prepared <- dendRoAnalyst::dm.na.interpolation(observed,
+    resolution = expected_raw_sampling_interval_minutes, fill = fill_gaps)
+  if (anyNA(prepared$data[-1])) stop("Review gaps before enabling fill_package_gaps.")
+  if (approach == "zero_growth") {
+    phases <- dendRoAnalyst::phase.zg(prepared$data, TreeNum = 1)
+    curve <- tibble::tibble(ts = phases$ZG_phase$TIME,
+      value = phases$ZG_phase$GRO, output = "GRO", unit = "mm", kind = "line",
+      quantity = "dendRoAnalyst\nzero-growth GRO (mm)")
+  } else {
+    phases <- dendRoAnalyst::phase.sc(prepared$data, TreeNum = 1, smoothing = NULL)
+    increments <- dplyr::filter(phases$SC_cycle, Phases == 3)
+    curve <- tibble::tibble(ts = increments$End, value = increments$Magnitude,
+      output = "SC_phase_3_magnitude", unit = "mm", kind = "point",
+      quantity = "dendRoAnalyst\nstem-cycle increment (mm)")
+  }
+  list(curve = curve, native = list(observed = observed, prepared = prepared, phases = phases),
+       method = if (approach == "zero_growth") "dendRoAnalyst: zero growth" else
+         "dendRoAnalyst: stem cycle")
+}
+```
+
+```{r process}
+run <- run_growth_tracks(list(dendroanalyst = process_dendroanalyst))
+out_dir <- here("03_dendRoAnalyst_output")
+save_growth_run(run, out_dir)
+print(run$status)
+```
+
+The plot shows native `ZG_phase$GRO` in millimetres. Saved results include
+observed and prepared data, gaps, and phase results. Check `processing_status.csv`.
+This standalone run uses zero-growth. `04_` also calls `phase.sc()` for its
+separate stem-cycle comparison with dendrometeR.
+
+```{r plot, fig.width=11, fig.height=7}
+plot_growth_comparison(run)
+```
