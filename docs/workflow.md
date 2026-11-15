@@ -21,7 +21,7 @@ flowchart TD
 
     T --> TP["03a–03d: treenetproc<br/>L1, L2, reviewed corrections, export"]
     CORR["Private correction CSV"] --> TP
-    TP -->|combined CSV and metadata in agg_dir| MERGE["05: treenetproc / FLUXNET merge"]
+    TP -->|combined CSV and metadata in agg_dir| MERGE["05: select FLUXNET columns and merge dates<br/>treenetproc / FLUXNET merge"]
     AMF["AmeriFlux FLUXNET<br/>Intended source for all three tracks"] --> MERGE
     MERGE --> END["Time-aligned dendrometer<br/>and environmental dataset"]
 

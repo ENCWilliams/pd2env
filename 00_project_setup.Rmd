@@ -137,6 +137,17 @@ process_period <- NULL  # For example c("2001-05-01 00:00:00", "2001-09-30 23:59
 fill_package_gaps <- FALSE  # Enable only after reviewing short internal gaps.
 ```
 
+## Environmental merge selection
+
+These settings apply only to `05_`. Date bounds are inclusive local timestamps
+in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries
+are always retained. Changing this selection requires rerunning only `05_`.
+
+```{r environmental-merge-settings}
+fluxnet_columns <- NULL  # NULL keeps all columns; for example c("TA_F", "TA_F_QC", "VPD_F").
+merge_period <- NULL  # NULL keeps all dates; otherwise use two local timestamps as above.
+```
+
 ## treenetproc processing
 
 Review these defaults for your data. `03d_` records them in the export metadata.

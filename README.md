@@ -68,6 +68,10 @@ renv::install(c("dendRoAnalyst@2.0.0", "dendrometeR@1.1.1"), lock = FALSE)
 ```
 
 The environmental merge uses Python's standard library.
+Set `fluxnet_columns` and `merge_period` in `00_` to limit environmental columns
+and join dates before loading the merge tables. `NULL` keeps all source columns
+or dates. Both interval boundaries are retained. These settings require rerunning
+only `05_`. [Selection and outputs](05_merge_environmental_data.Rmd#select-columns-and-dates)
 
 ## Reference
 

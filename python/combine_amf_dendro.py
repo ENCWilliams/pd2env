@@ -31,6 +31,9 @@ class AlignmentSettings:
     offset_minutes: int
     reso_minutes: int
     anchor: str
+    fluxnet_columns: tuple[str, ...] | None = None
+    period_start: datetime | None = None
+    period_end: datetime | None = None
 
     def __post_init__(self) -> None:
         if not self.site_id.strip() or not self.project_tz.strip():
@@ -41,6 +44,19 @@ class AlignmentSettings:
             raise ValueError("FLUXNET interval anchor must be 'start' or 'end'.")
         if not -1440 < self.offset_minutes < 1440:
             raise ValueError("Project UTC offset must be less than 24 hours.")
+        if self.fluxnet_columns is not None and (
+            not self.fluxnet_columns or any(not c.strip() for c in self.fluxnet_columns)
+            or len(set(self.fluxnet_columns)) != len(self.fluxnet_columns)
+        ):
+            raise ValueError("FLUXNET columns must be unique, nonempty source column names.")
+        if (self.period_start is None) != (self.period_end is None):
+            raise ValueError("Configure both merge-period bounds or leave both unset.")
+        if self.period_start is not None:
+            if any(bound.utcoffset() != timedelta(minutes=self.offset_minutes)
+                   for bound in (self.period_start, self.period_end)):
+                raise ValueError("Merge-period bounds must carry the configured UTC offset.")
+            if self.period_start >= self.period_end:
+                raise ValueError("Merge period needs increasing start/end timestamps.")
 
     @property
     def zone(self) -> timezone:
@@ -49,6 +65,9 @@ class AlignmentSettings:
     @property
     def anchor_column(self) -> str:
         return AMF_START if self.anchor == "start" else AMF_END
+
+    def in_period(self, timestamp: datetime) -> bool:
+        return self.period_start is None or self.period_start <= timestamp <= self.period_end
 
 
 def required_env(name: str) -> str:
@@ -109,8 +128,12 @@ def normalize_amf(source: Path, output: Path, settings: AlignmentSettings) -> in
         "w", newline="", encoding="utf-8"
     ) as dst:
         reader = csv.DictReader(src)
-        header = check_header(reader.fieldnames, [AMF_START, AMF_END], source)
-        writer = csv.DictWriter(dst, fieldnames=header)
+        required = [AMF_START, AMF_END, *(settings.fluxnet_columns or ())]
+        header = check_header(reader.fieldnames, required, source)
+        if settings.fluxnet_columns is not None:
+            header = list(dict.fromkeys(required))
+        writer = csv.DictWriter(dst, fieldnames=header,
+                                extrasaction="raise" if settings.fluxnet_columns is None else "ignore")
         writer.writeheader()
         for row in reader:
             start = datetime.strptime(row[AMF_START], "%Y%m%d%H%M").replace(tzinfo=settings.zone)
@@ -122,12 +145,15 @@ def normalize_amf(source: Path, output: Path, settings: AlignmentSettings) -> in
             if previous is not None and start <= previous:
                 raise ValueError(f"Duplicate or unsorted FLUXNET interval: {row[AMF_START]}")
             previous = start
+            anchor = start if settings.anchor == "start" else end
+            if not settings.in_period(anchor):
+                continue
             row[AMF_START] = start.isoformat(timespec="seconds")
             row[AMF_END] = end.isoformat(timespec="seconds")
             writer.writerow(row)
             count += 1
     if not count:
-        raise ValueError("FLUXNET input has no data rows.")
+        raise ValueError("FLUXNET input has no data rows in the selected merge period.")
     return count
 
 
@@ -158,12 +184,14 @@ def load_dendro(path: Path, settings: AlignmentSettings):
                 raise ValueError(f"Invalid processing-series ID: {series!r}")
             timestamp = parse_timestamp(row[TIMESTAMP_COLUMN], settings)
             check_grid(timestamp, settings.reso_minutes)
+            if not settings.in_period(timestamp):
+                continue
             history = by_series.setdefault(series, {})
             if timestamp in history:
                 raise ValueError(f"Duplicate dendrometer row for {series} at {timestamp}")
             history[timestamp] = [row[column] for column in data_columns]
     if not by_series:
-        raise ValueError("Dendrometer input has no data rows.")
+        raise ValueError("Dendrometer input has no data rows in the selected merge period.")
     return data_columns, by_series
 
 
@@ -301,7 +329,9 @@ def run_merge(amf_source: Path, dendro_source: Path, output_dir: Path,
         amf_rows = normalize_amf(amf_source, staging / "AMF-aligned.csv", settings)
         amf_columns, amf = load_amf(staging / "AMF-aligned.csv", settings)
         coverage = alignment_coverage(amf, dendro)
-        subset = [TIMESTAMP_COLUMN, AMF_START, AMF_END] + AMF_COLUMNS_FOR_FEWER_OUTPUT
+        subset_amf_columns = (AMF_COLUMNS_FOR_FEWER_OUTPUT if settings.fluxnet_columns is None
+                              else list(settings.fluxnet_columns))
+        subset = list(dict.fromkeys([TIMESTAMP_COLUMN, AMF_START, AMF_END] + subset_amf_columns))
         subset += [
             f"{series}_{column}" for series in dendro for column in data_columns
             if column not in EXCLUDED_DENDRO_COLUMNS
@@ -332,6 +362,11 @@ def run_merge(amf_source: Path, dendro_source: Path, output_dir: Path,
             "fluxnet_interval_minutes": 30,
             "fluxnet_anchor": settings.anchor,
             "join_column": settings.anchor_column,
+            "fluxnet_columns_requested": ("all" if settings.fluxnet_columns is None
+                                           else ";".join(settings.fluxnet_columns)),
+            "fluxnet_columns_retained": ";".join(amf_columns),
+            "merge_start": settings.period_start.isoformat() if settings.period_start is not None else "",
+            "merge_end": settings.period_end.isoformat() if settings.period_end is not None else "",
             "amf_source": str(amf_source.resolve()),
             "amf_sha256": sha256(amf_source),
             "dendro_source": str(dendro_source.resolve()),
@@ -360,12 +395,18 @@ def run_merge(amf_source: Path, dendro_source: Path, output_dir: Path,
 def main() -> None:
     start = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd().resolve()
     root = find_project_root(start)
+    columns = os.environ.get("PD2ENV_FLUXNET_COLUMNS", "").strip()
+    period_start = os.environ.get("PD2ENV_MERGE_START", "").strip()
+    period_end = os.environ.get("PD2ENV_MERGE_END", "").strip()
     settings = AlignmentSettings(
         site_id=required_env("PD2ENV_SITE_ID"),
         project_tz=required_env("PD2ENV_PROJECT_TZ"),
         offset_minutes=int(required_env("PD2ENV_UTC_OFFSET_MINUTES")),
         reso_minutes=int(required_env("PD2ENV_RESO_MINUTES")),
         anchor=required_env("PD2ENV_FLUXNET_ANCHOR"),
+        fluxnet_columns=tuple(columns.split(";")) if columns else None,
+        period_start=datetime.fromisoformat(period_start) if period_start else None,
+        period_end=datetime.fromisoformat(period_end) if period_end else None,
     )
     run_merge(
         root / required_env("PD2ENV_FLUXNET_FILE"),
