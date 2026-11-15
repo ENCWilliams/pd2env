@@ -23,6 +23,7 @@ library(here)
 
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
 source(here("helpers_dendro_review.R"))
 ```
 
@@ -32,7 +33,7 @@ source(here("helpers_dendro_review.R"))
 in_dir  <- l1_dir    # L1 output written by 03a_
 out_dir <- l2_dir
 
-l1_files <- list.files(in_dir, pattern = "_L1[.]rds$", full.names = TRUE)
+l1_files <- treenetproc_stage_files(in_dir, "_L1.rds")
 tree_ids <- str_remove(basename(l1_files), "_L1[.]rds$")
 
 print(paste("Found", length(l1_files), "L1 file(s) in", in_dir))

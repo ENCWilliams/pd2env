@@ -21,19 +21,23 @@ source(here("helpers_precleaning.R"))
 
 ## Read treenetproc inputs
 
-Use the `02_` treenetproc bundle. Its saved settings and checksums must match
-the current checkpoint. [Input format](docs/precleaned_data.md#package-formatting)
+Use the `02_` treenetproc bundle, limited by `process_series` and `process_period`.
+Its saved settings, selection and checksums must match the current configuration
+and checkpoint. [Input format](docs/precleaned_data.md#package-formatting)
 
 ```{r setup-directories-define-names}
 input_path <- file.path(package_input_dir, "treenetproc", "inputs.rds")
 if (!file.exists(input_path)) stop("Missing treenetproc inputs; run 02_format_package_inputs.Rmd.")
 inputs <- readRDS(input_path)
-current_settings <- precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values)
+current_settings <- bind_cols(
+  precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values),
+  package_input_selection(process_series, process_period, project_tz)$settings
+)
 current_checksums <- precleaned_checkpoint_checksums(precleaned_dir)
 if (!identical(inputs$format_version, package_input_format_version) ||
     !identical(inputs$settings, current_settings) ||
     !identical(inputs$checkpoint_md5, current_checksums)) {
-  stop("Package inputs are stale; re-run 01c_ if settings changed, then 02_.")
+  stop("Package inputs are stale; rerun 02_ after selection changes, or 01c_/02_ after precleaning changes.")
 }
 l0_data <- inputs$data
 if (!length(l0_data)) stop("No treenetproc inputs; review the 01c_ precleaning status.")

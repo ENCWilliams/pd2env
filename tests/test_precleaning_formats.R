@@ -86,6 +86,8 @@ check_formats <- function() {
       env$precleaned_dir <- file.path(work, "01c_precleaned")
       env$package_input_dir <- file.path(work, "02_package_inputs")
       env$package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
+      env$process_series <- NULL
+      env$process_period <- NULL
       env$expected_raw_sampling_interval_minutes <- interval
       env$l1_dir <- file.path(work, "03a_L1_output")
       env$series_manifest <- mutate(identity, file = basename(file))

@@ -13,7 +13,7 @@ flowchart TD
     REVIEW --> RESOLVE["Copy selections under their reviewed sensor labels<br/>Keep unconfirmed labels explicit; preserve originals<br/>Write reports and complete the manifest when decisions are settled"]
     RESOLVE --> SHARED["01b–01c: merge manifest-listed histories<br/>Assign deployments, review QA/QC, preclean"]
     SHARED --> CHECK["Shared checkpoint<br/>Observed timestamps; dendrometer µm and T1 °C"]
-    CHECK --> SELECT{"02: package_outputs"}
+    CHECK --> SELECT{"02: select series and dates before widening/gridding<br/>package_outputs"}
 
     SELECT -->|treenetproc| T["µm and T1 °C<br/>Per-series tables; character timestamps"]
     SELECT -->|dendRoAnalyst| A["mm; wide table<br/>POSIXct Time; observed timestamps"]

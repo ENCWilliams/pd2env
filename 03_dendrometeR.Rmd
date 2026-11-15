@@ -3,8 +3,9 @@ title: "Batch native outputs with dendrometeR"
 output: html_document
 ---
 
-Export `dendrometeR` inputs in `02_`. Set `process_period` to one growing
-season in `00_` and review gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
+Set `process_period` to one growing season in `00_` before exporting
+`dendrometeR` inputs in `02_`. Review gaps before enabling filling.
+[Installation](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)

@@ -17,7 +17,9 @@ source(here("helpers_precleaning.R"))
 
 ## Choose package formats
 
-Set `package_outputs` in `00_` and run from the `01c_` checkpoint.
+Set `package_outputs`, `process_series`, and `process_period` in `00_` and run
+from the `01c_` checkpoint. Selection happens before widening and gridding;
+`NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete.
 dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw
 cadence and rejects off-grid timestamps. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
@@ -94,7 +96,25 @@ settings, checkpoint checksums, manifests, and coverage.
 
 ```{r save-package-inputs}
 input_settings <- precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values)
+input_selection <- package_input_selection(process_series, process_period, project_tz)
 precleaned <- read_precleaned_checkpoint(precleaned_dir, input_settings)
+unknown_series <- setdiff(input_selection$series_ids, unique(precleaned$series_id))
+if (length(unknown_series)) {
+  stop("process_series has no checkpoint observations: ", paste(unknown_series, collapse = ", "))
+}
+if (!is.null(input_selection$series_ids)) {
+  precleaned <- filter(precleaned, series_id %in% input_selection$series_ids)
+}
+if (!is.null(input_selection$bounds)) {
+  precleaned <- filter(precleaned, ts >= input_selection$bounds[1], ts <= input_selection$bounds[2])
+}
+if (!nrow(precleaned)) stop("No observations remain in the selected package-input window.")
+precleaned <- select(precleaned, series_id, ts, value, temperature)
+precleaned %>%
+  group_by(series_id) %>%
+  summarise(observations = n(), first_ts = min(ts), last_ts = max(ts), .groups = "drop") %>%
+  print(n = Inf)
+input_settings <- bind_cols(input_settings, input_selection$settings)
 package_inputs <- format_package_inputs(
   precleaned, project_tz, package_outputs, expected_raw_sampling_interval_minutes
 )
@@ -151,6 +171,8 @@ coverage <- precleaned %>%
 read_csv(file.path(precleaned_dir, "precleaning_status.csv"),
          col_types = cols(series_id = col_character())) %>%
   left_join(coverage, by = "series_id") %>%
+  mutate(selected_for_export = is.null(input_selection$series_ids) |
+           series_id %in% input_selection$series_ids) %>%
   mutate(across(c(dendrometer_observations, temperature_observations), ~ replace_na(.x, 0L))) %>%
   write_csv(file.path(package_input_dir, "export_coverage.csv"))
 cat("Package inputs written to", package_input_dir, "\n")

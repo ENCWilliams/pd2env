@@ -1,10 +1,36 @@
 # Build the shared package-independent checkpoint.
 
-package_input_format_version <- "4"
+package_input_format_version <- "5"
 
 # Lowercase workflow keys map to the installed package names.
 package_names <- c(treenetproc = "treenetproc", dendroanalyst = "dendRoAnalyst",
                    dendrometer = "dendrometeR")
+
+package_input_selection <- function(series_ids, period, tz) {
+  if (!is.null(series_ids)) {
+    if (!is.character(series_ids) || !length(series_ids) ||
+        anyNA(series_ids) || any(!nzchar(series_ids))) {
+      stop("process_series must be NULL or nonempty series IDs.")
+    }
+    series_ids <- sort(unique(series_ids))
+  }
+  bounds <- NULL
+  if (!is.null(period)) {
+    if (length(period) != 2L) stop("process_period must be NULL or two timestamps.")
+    bounds <- as.POSIXct(period, tz = tz)
+    if (anyNA(bounds) || bounds[1] >= bounds[2]) {
+      stop("process_period needs increasing start/end timestamps.")
+    }
+  }
+  list(
+    series_ids = series_ids, bounds = bounds,
+    settings = tibble::tibble(
+      process_series = if (is.null(series_ids)) NA_character_ else paste(series_ids, collapse = ";"),
+      process_start = if (is.null(bounds)) NA_character_ else format(bounds[1], tz = tz, format = "%Y-%m-%d %H:%M:%S"),
+      process_end = if (is.null(bounds)) NA_character_ else format(bounds[2], tz = tz, format = "%Y-%m-%d %H:%M:%S")
+    )
+  )
+}
 
 precleaned_checkpoint_checksums <- function(directory) {
   files <- c("precleaned_data.rds", "precleaning_settings.csv",
@@ -15,6 +41,48 @@ precleaned_checkpoint_checksums <- function(directory) {
          paste(files[!file.exists(paths)], collapse = ", "), call. = FALSE)
   }
   stats::setNames(unname(tools::md5sum(paths)), files)
+}
+
+read_package_input_settings <- function(packages) {
+  settings <- readr::read_csv(file.path(package_input_dir, "input_settings.csv"),
+    col_types = readr::cols(.default = readr::col_character()))
+  current <- dplyr::bind_cols(
+    precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values),
+    package_input_selection(process_series, process_period, project_tz)$settings
+  )
+  selected <- strsplit(settings$selected_outputs, ";", fixed = TRUE)[[1]]
+  if (!all(packages %in% selected) ||
+      settings$package_input_format_version != package_input_format_version ||
+      !all(vapply(names(current), function(n) identical(settings[[n]], current[[n]]), logical(1)))) {
+    stop("Package inputs are stale or unselected; rerun 02_ after selection changes, or 01c_/02_ after precleaning changes.")
+  }
+  checksums <- readr::read_csv(file.path(package_input_dir, "checkpoint_checksums.csv"),
+    col_types = readr::cols(.default = readr::col_character()))
+  if (!identical(stats::setNames(checksums$md5, checksums$file),
+                 precleaned_checkpoint_checksums(precleaned_dir))) {
+    stop("The checkpoint changed; rerun 02_ before processing.")
+  }
+  if ("dendrometeR" %in% packages &&
+      settings$dendrometer_interval_minutes != as.character(expected_raw_sampling_interval_minutes)) {
+    stop("Raw cadence changed; rerun 02_ for dendrometeR.")
+  }
+  settings
+}
+
+treenetproc_stage_files <- function(directory, suffix) {
+  read_package_input_settings("treenetproc")
+  coverage <- readr::read_csv(file.path(package_input_dir, "export_coverage.csv"),
+    col_types = readr::cols(series_id = readr::col_character()))
+  ids <- coverage |>
+    dplyr::filter(selected_for_export, dendrometer_observations > 0 | temperature_observations > 0) |>
+    dplyr::pull(series_id)
+  if (!length(ids)) stop("No selected treenetproc inputs; review 02_ export coverage.")
+  paths <- file.path(directory, paste0(ids, suffix))
+  if (any(!file.exists(paths))) {
+    stop("Missing selected stage files; rerun the preceding treenetproc stage: ",
+         paste(basename(paths[!file.exists(paths)]), collapse = ", "))
+  }
+  paths
 }
 
 empty_precleaned_data <- function(tz) {

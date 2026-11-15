@@ -17,6 +17,7 @@ library(here)
 
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
 
 source(here("helpers_figures.R"))
 
@@ -32,7 +33,7 @@ in_dir  <- l2_corr_dir   # corrected L2 written by 03c_
 out_dir <- agg_dir
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-corr_files <- list.files(in_dir, pattern = "_L2corr[.]rds$", full.names = TRUE)
+corr_files <- treenetproc_stage_files(in_dir, "_L2corr.rds")
 tree_ids   <- str_remove(basename(corr_files), "_L2corr[.]rds$")
 
 if (length(corr_files) == 0) {
@@ -46,6 +47,7 @@ if (is.null(deployments)) {
   stop("deployment_metadata_file must be configured before aggregation.")
 }
 expected <- sort(unique(deployments$series_id))
+if (!is.null(process_series)) expected <- intersect(expected, process_series)
 missing  <- setdiff(expected, tree_ids)
 if (length(missing) > 0) {
   warning("Deployment series with no corrected L2 file: ",

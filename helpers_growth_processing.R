@@ -1,25 +1,7 @@
 # Shared input selection, batching, saving, and display; package commands live in Rmds.
 
 read_growth_inputs <- function(packages) {
-  settings <- readr::read_csv(file.path(package_input_dir, "input_settings.csv"),
-    col_types = readr::cols(.default = readr::col_character()))
-  current <- precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values)
-  selected <- strsplit(settings$selected_outputs, ";", fixed = TRUE)[[1]]
-  if (!all(packages %in% selected) ||
-      settings$package_input_format_version != package_input_format_version ||
-      !all(vapply(names(current), function(n) identical(settings[[n]], current[[n]]), logical(1)))) {
-    stop("Package inputs are stale or unselected; review 00_ and rerun 01c_/02_ as needed.")
-  }
-  checksums <- readr::read_csv(file.path(package_input_dir, "checkpoint_checksums.csv"),
-    col_types = readr::cols(.default = readr::col_character()))
-  if (!identical(stats::setNames(checksums$md5, checksums$file),
-                 precleaned_checkpoint_checksums(precleaned_dir))) {
-    stop("The checkpoint changed; rerun 02_ before processing.")
-  }
-  if ("dendrometeR" %in% packages &&
-      settings$dendrometer_interval_minutes != as.character(expected_raw_sampling_interval_minutes)) {
-    stop("Raw cadence changed; rerun 02_ for dendrometeR.")
-  }
+  read_package_input_settings(packages)
   inputs <- stats::setNames(lapply(packages, function(package) {
     readRDS(file.path(package_input_dir, package, "inputs.rds"))
   }), tolower(packages))

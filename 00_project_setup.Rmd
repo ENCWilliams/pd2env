@@ -124,12 +124,15 @@ After reviewing `01c_`, list exact `series_id` values to exclude and record the 
 series_to_exclude <- character()
 ```
 
-## Package processing window
+## Package input selection and processing window
 
-Choose one growing season for the standalone packages or comparison.
+Set these before `02_` to limit package inputs before widening and gridding.
+The bounds are inclusive local timestamps in `project_tz`. Leave both `NULL`
+for full-record exports. The standalone packages and comparison require one
+growing season. Changing either selection requires rerunning `02_` onward.
 
 ```{r package-processing-settings}
-process_series <- NULL  # NULL processes every exported tree/organ series.
+process_series <- NULL  # NULL exports every retained tree/organ series.
 process_period <- NULL  # For example c("2001-05-01 00:00:00", "2001-09-30 23:59:59").
 fill_package_gaps <- FALSE  # Enable only after reviewing short internal gaps.
 ```

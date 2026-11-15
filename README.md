@@ -55,9 +55,10 @@ other dates; its identity basis stays explicit.
 - **FLUXNET merge.** Run [05 Merge environmental data](05_merge_environmental_data.Rmd)
   after `03d_` for the treenetproc route. Other package integrations are planned.
 
-Set `package_outputs` before `02_`. For the single-package and comparison runs, also set
-`process_period` to one growing season and use `process_series` to select series if needed.
-Review gaps before enabling filling.
+Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date
+selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates;
+the single-package and comparison runs require one growing season. Rerun `02_` onward after
+changing the selection. Review gaps before enabling filling.
 
 Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.1. Install
 the latter two in the active project library for their routes:

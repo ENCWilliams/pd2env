@@ -35,7 +35,11 @@ package input names stay fixed.
 
 ## Package formatting
 
-Set `package_outputs` in `00_`, then run `02_`. All three formats are selected by default.
+Set `package_outputs`, `process_series`, and `process_period` in `00_`, then run `02_`.
+All three formats and the full record are selected by default. `02_` reads the shared
+checkpoint once, then selects series, dates, and the measurement columns before widening
+or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved
+inputs and later processing loads while keeping the raw stages and checkpoint complete.
 The workflow can create these exports using its shared R dependencies. Outputs go to
 `package_input_dir` (default `02_package_inputs/`).
 
@@ -50,10 +54,13 @@ observed timestamps. dendRoAnalyst keeps the union of observed timestamps. dendr
 inserts `NA` rows at the configured raw cadence from the first to last retained timestamp
 across series. Off-grid timestamps stop that export. Only treenetproc receives temperature.
 
-Exports preserve measurement gaps and the full retained period. Empty or failed series
-remain in manifests and coverage reports. `input_settings.csv` identifies the current export
-selection. Use `export_coverage.csv` to identify current nonempty treenetproc CSVs, since
-earlier files may still exist. Coverage counts describe retained data.
+Exports preserve measurement gaps within the selected period. Empty, failed, and unselected
+series remain in manifests and coverage reports. `input_settings.csv` records the package
+selection plus `process_series`, `process_start`, and `process_end`; missing selection values
+mean all series or dates. Use `export_coverage.csv` to identify current nonempty treenetproc
+CSVs, since earlier files may still exist. Its `selected_for_export` field identifies the
+chosen series; counts and spans describe observations within the selected period. The copied
+precleaning status still describes the complete checkpoint.
 
 ### Reading the exports
 
@@ -84,20 +91,25 @@ dm[] <- lapply(dm, as.numeric)
 ## Reruns
 
 Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses
-format version 2; package inputs use format version 4. Rerun `01c_` and `02_`
-before processing checkpoints or package inputs made with earlier versions.
+format version 2; package inputs with selection metadata use format version 5.
+Rerun `01c_` for checkpoints older than version 2, then `02_`. Package inputs
+older than version 5 need only `02_` when the checkpoint is already current.
 Native package names and fields such as dendRoAnalyst's `Time` retain their
 required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`,
 and `dendrometer`; the shared mapping preserves package names and subfolders.
 
 `02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both
 manifests and checkpoint status. The processing notebooks reject stale inputs.
+`03b_`–`03d_` read only series with current export observations listed in `export_coverage.csv`;
+older files for unselected series are left in place and ignored. Rerun the chosen route in
+order after changing selection, and review any treenetproc correction registry for the new record.
 
 | Change | Rerun |
 |---|---|
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
 | Flag, zero, or series exclusion policy | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
+| `process_series` or `process_period` | `02_` and the chosen processing route |
 | Raw sampling interval | `01b_` for raw coverage and `02_` for the dendrometeR grid |
 | `reso` | `03a_` onward for the reviewed treenetproc route |
 

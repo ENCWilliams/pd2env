@@ -17,6 +17,7 @@ library(here)
 
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
 ```
 
 ## Choose a correction
@@ -42,6 +43,9 @@ Use the ignored `corrections_csv` from `00_`. Add one approved action per row.
 Use exact lowercase series IDs and record the evidence in `reason`.
 [Header-only template](templates/dendro_corrections.csv)
 
+For a subset run, use a registry limited to the selected series and period.
+Corrections reference the current processed record and must be reviewed after changing it.
+
 Write timestamps as `YYYY-MM-DD HH:MM:SS` in `r project_tz` on the
 `r reso`-minute grid. A `delete` includes both endpoints. To delete a full day,
 use `00:00:00` through `r sprintf("%02d:%02d:00", (1440 - reso) %/% 60, (1440 - reso) %% 60)`.
@@ -64,7 +68,7 @@ l2_dir  <- l2_dir
 out_dir <- l2_corr_dir
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
-l2_files <- list.files(l2_dir, pattern = "_L2[.]rds$", full.names = TRUE)
+l2_files <- treenetproc_stage_files(l2_dir, "_L2.rds")
 tree_ids <- str_remove(basename(l2_files), "_L2[.]rds$")
 
 if (length(l2_files) == 0) {
