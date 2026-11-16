@@ -16,6 +16,8 @@ growth_input_series <- function(input, package, id, bounds) {
                     value = x[[id]], temperature = x[[paste0(id, "_temp")]])
   } else if (package == "dendRoAnalyst") {
     x <- data.frame(ts = input$Time, value = input[[id]])
+    # The wide table also contains timestamps observed only by other series.
+    x <- x[!is.na(x$value), , drop = FALSE]
   } else {
     x <- data.frame(ts = as.POSIXct(rownames(input), tz = project_tz), value = input[[id]])
   }
@@ -42,11 +44,9 @@ run_growth_tracks <- function(processors, series_ids = process_series,
   Sys.setenv(TZ = project_tz)
   on.exit(if (is.na(old_tz)) Sys.unsetenv("TZ") else Sys.setenv(TZ = old_tz), add = TRUE)
   inputs <- read_growth_inputs(packages)
-  available <- lapply(packages, function(package) {
-    if (package == "treenetproc") names(inputs[[tolower(package)]]) else
-      setdiff(names(inputs[[tolower(package)]]), "Time")
-  })
-  all_ids <- sort(unique(unlist(available)))
+  format_status <- readr::read_csv(file.path(package_input_dir, "format_status.csv"),
+    col_types = readr::cols(.default = readr::col_character()))
+  all_ids <- sort(unique(format_status$series_id[format_status$package %in% packages]))
   if (is.null(series_ids)) series_ids <- all_ids
   if (!length(series_ids) || any(!series_ids %in% all_ids)) stop("process_series contains no usable or unknown series IDs.")
   versions <- stats::setNames(vapply(packages, function(p) as.character(utils::packageVersion(p)), ""), packages)
@@ -56,6 +56,9 @@ run_growth_tracks <- function(processors, series_ids = process_series,
   for (id in series_ids) for (package in packages) {
     key <- paste(id, package, sep = "/")
     result <- tryCatch({
+      issue <- format_status[format_status$series_id == id & format_status$package == package &
+                               format_status$status != "ok", , drop = FALSE]
+      if (nrow(issue)) stop("pd2env input formatting: ", issue$message[1], call. = FALSE)
       x <- growth_input_series(inputs[[tolower(package)]], package, id, bounds)
       processors[[tolower(package)]](x, id, fill_gaps)
     }, error = function(e) e)

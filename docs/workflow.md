@@ -17,7 +17,7 @@ flowchart TD
 
     SELECT -->|treenetproc| T["µm and T1 °C<br/>Per-series tables; character timestamps"]
     SELECT -->|dendRoAnalyst| A["mm; wide table<br/>POSIXct Time; observed timestamps"]
-    SELECT -->|dendrometeR| D["µm; regular raw-cadence grid<br/>Missing measurements NA; no interpolation"]
+    SELECT -->|dendrometeR| D["µm; regular raw-cadence grid<br/>Missing measurements NA; no interpolation<br/>Incompatible series reported in format_status.csv"]
 
     T --> TP["03a–03d: treenetproc<br/>L1, L2, reviewed corrections, export"]
     CORR["Private correction CSV"] --> TP

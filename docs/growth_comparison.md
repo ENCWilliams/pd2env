@@ -13,6 +13,8 @@ Select all three `package_outputs` and one growing season in `process_period` in
 
 Each series is trimmed to its observed endpoints within the selected period. Coverage can differ by series. The batch checks export settings and checkpoint hashes.
 
+Review `02_package_inputs/format_status.csv` for package-specific input blocks. A blocked input stays in `processing_status.csv` with a `pd2env input formatting` message; it is not passed to the native function. Formatting failure for one series/package does not prevent other combinations from running. The current comparison figure still includes only paired successes.
+
 ## Commands and outputs
 
 | Track | Native commands | Quantity shown |
