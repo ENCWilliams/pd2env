@@ -9,11 +9,25 @@ Read each figure by tree/organ series across columns and native quantity across 
 
 ## Run
 
-Select all three `package_outputs` and one growing season in `process_period` in `settings_local.R`. Use `process_series` to limit the series if needed. Run through `02_`, then `04_`. Check `processing_status.csv` and the native results before reading the figure. [Run order](../README.md#start-here)
+Select all three `package_outputs` and the comparison window in `process_period` in `settings_local.R`. Use `process_series` to limit the series if needed. Run through `02_`, then `04_`. The date check does not enforce a growing season; review the native functions' assumptions, especially before gap filling. Check `processing_status.csv` and the native results before reading the figure. [Run order](../README.md#start-here)
 
 Each series is trimmed to its observed endpoints within the selected period. Coverage can differ by series. The batch checks export settings and checkpoint hashes.
 
-Review `02_package_inputs/format_status.csv` for package-specific input blocks. A blocked input stays in `processing_status.csv` with a `pd2env input formatting` message; it is not passed to the native function. Formatting failure for one series/package does not prevent other combinations from running. The current comparison figure still includes only paired successes.
+Review `02_package_inputs/format_status.csv` for package-specific input blocks. A blocked input stays in `processing_status.csv` with a `pd2env input formatting` message; it is not passed to the native function. Formatting failure for one series/package does not prevent other combinations from running. Figures retain all selected series and available native values, with unavailable outputs annotated in their panels.
+
+## Processing outcomes
+
+`processing_status.csv` keeps the existing `status` (`ok` or `failed`) and adds `outcome`, `step`, `n_output`, and `warnings`. `n_output` counts finite displayed native values; it is not a growth estimate. Warnings are saved per series/package, including warnings emitted before an error. Full error text remains in `message`.
+
+| Outcome | Meaning |
+|---|---|
+| `completed` | Processing returned finite native output values; scientific QC is still required |
+| `no_output` | Processing returned without error but no relevant finite output values |
+| `workflow_blocked` | An explicit pd2env input, cadence, gap or review check stopped the route |
+| `native_error` | A wrapped native package call raised an error; `step` identifies the call |
+| `workflow_error` | Other pd2env preparation or output-handling code raised an error |
+
+An input block is not evidence that a native function rejected the data. Declared quantity labels identify the intended output in empty panels; they do not supply missing values. Shared quantity labels are passed to `run_growth_tracks()` through its optional `quantities` argument. Rerun processing once to record these outcomes and labels; later plot-only changes can read the saved `results.rds`.
 
 ## Commands and outputs
 
@@ -37,11 +51,11 @@ Gap filling is opt-in for dendRoAnalyst and dendrometeR. dendrometeR 1.1.1 raise
 | File | Contents |
 |---|---|
 | `results.rds` | Native results, settings, package versions, checkpoint hashes, and display tables |
-| `processing_status.csv` | Result and message for each series/package |
+| `processing_status.csv` | Status, outcome, step, finite-output count, warnings and message for each series/package |
 | `growth.csv` | Native values with series, method, time, output, unit, kind, and quantity labels |
-| `comparison.csv`, `growth_comparison.png` | Native values and figure for series where both packages succeeded |
+| `comparison.csv`, `growth_comparison.png` | All available native values and a figure retaining every selected series |
 
-Reruns replace the batch outputs. Other series continue if one series/package fails. A phase method with no phase-3 increments contributes no events. Standalone runners save to `03_dendRoAnalyst_output/` (zero-growth) and `03_dendrometeR_output/` (stem-cycle).
+Reruns replace the batch outputs. Other series continue if one series/package fails. A phase method with no phase-3 increments contributes no events and receives a `no_output` annotation. Figures use the requested window even when a series has shorter observed coverage. Standalone runners save to `03_dendRoAnalyst_output/` (zero-growth) and `03_dendrometeR_output/` (stem-cycle).
 
 ## Environmental inputs
 

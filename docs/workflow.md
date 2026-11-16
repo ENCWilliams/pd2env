@@ -33,7 +33,7 @@ flowchart TD
     T --> COMP["04_compare_growth<br/>Zero-growth: treenetproc / dendRoAnalyst phase.zg<br/>Stem-cycle: dendrometeR / dendRoAnalyst phase.sc"]
     A --> COMP
     D --> COMP
-    COMP --> PLOT["Two comparisons saved separately<br/>Native quantities in separate rows"]
+    COMP --> PLOT["Two comparisons saved separately<br/>All selected series; native quantities in separate rows<br/>Workflow blocks, native errors, no-output outcomes and warnings retained"]
     AP -.-> FUTURE["Planned environmental integration<br/>Architecture undecided"]
     DP -.-> FUTURE
 ```

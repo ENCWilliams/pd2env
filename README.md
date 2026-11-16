@@ -35,7 +35,7 @@ Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `r
 - **Method comparisons.** Export all three formats in `02_` and run [04 Compare zero-growth and stem-cycle outputs](04_compare_growth.Rmd). Zero-growth pairs treenetproc with dendRoAnalyst; stem-cycle pairs dendrometeR with dendRoAnalyst. Each comparison uses separate rows for native units and baselines.
 - **FLUXNET merge.** Run [05 Merge environmental data](05_merge_environmental_data.Rmd) after `03d_` for the treenetproc route. Other package integrations are planned.
 
-Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates; the single-package and comparison runs require one growing season. Rerun `02_` onward after changing the selection. Review gaps before enabling filling.
+Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates; processing requires an explicit window suited to the native functions. Rerun `02_` onward after changing the selection. Review gaps and seasonal assumptions before enabling filling. Comparison figures keep every selected series visible, with workflow blocks, native errors and warnings recorded in `processing_status.csv`.
 
 Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.1. Install the latter two in the active project library for their routes:
 

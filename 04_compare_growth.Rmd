@@ -3,7 +3,7 @@ title: "Compare zero-growth and stem-cycle outputs"
 output: html_document
 ---
 
-Export all three formats in `02_` and set one growing season in `process_period`. Use `process_series` to limit the batch. Review gaps before enabling filling. [Tested versions and installation](README.md#choose-what-to-run-next)
+Export all three formats in `02_` and set the comparison window in `process_period`. Use `process_series` to limit the batch. Review the suitability of native gap filling for the selected period before enabling it. [Tested versions and installation](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)
@@ -23,18 +23,18 @@ process_treenetproc <- function(x, id, fill_gaps) {
   raw <- data.frame(ts = format(x$ts, tz = project_tz, format = "%Y-%m-%d %H:%M:%S"))
   raw[[id]] <- x$value
   raw[[paste0(id, "_temp")]] <- x$temperature
-  l1 <- treenetproc::proc_L1(raw, reso = reso, input = "wide", tz = project_tz)
+  l1 <- call_growth_native(treenetproc::proc_L1(raw, reso = reso, input = "wide", tz = project_tz))
   if (!all(c(id, paste0(id, "_temp")) %in% l1$series)) {
-    stop("L1 dropped dendrometer or temperature data; review missing/constant channels.")
+    stop_growth_workflow("L1 dropped dendrometer or temperature data; review missing/constant channels.", "L1 channel review")
   }
-  l2 <- treenetproc::proc_dendro_L2(l1, tol_out = tol_out, tol_jump = tol_jump,
+  l2 <- call_growth_native(treenetproc::proc_dendro_L2(l1, tol_out = tol_out, tol_jump = tol_jump,
     lowtemp = lowtemp, frost_thr = frost_thr, interpol = interpol,
-    plot = FALSE, plot_export = FALSE, tz = project_tz)
+    plot = FALSE, plot_export = FALSE, tz = project_tz))
   valid <- which(!is.na(l2$max) & !is.na(l2$value))
-  if (!length(valid)) stop("No retained L2 measurements.")
+  if (!length(valid)) stop_growth_workflow("No retained L2 measurements.", "L2 output review")
   curve <- tibble::tibble(ts = l2$ts, value = l2$gro_yr,
     output = "gro_yr", unit = "um", kind = "line",
-    quantity = "treenetproc\ngro_yr (um)")
+    quantity = growth_quantities[["treenetproc"]])
   list(curve = curve, native = list(observed = x, l1 = l1, l2 = l2),
        method = "treenetproc: native gro_yr")
 }
@@ -48,8 +48,10 @@ stem_cycle_processors <- list(dendrometer = process_dendrometer,
 ```
 
 ```{r process}
-zero_growth <- run_growth_tracks(zero_growth_processors)
-stem_cycle <- run_growth_tracks(stem_cycle_processors)
+zero_growth <- run_growth_tracks(zero_growth_processors,
+  quantities = growth_quantities[c("treenetproc", "dendroanalyst_zero_growth")])
+stem_cycle <- run_growth_tracks(stem_cycle_processors,
+  quantities = growth_quantities[c("dendrometer", "dendroanalyst_stem_cycle")])
 out_dir <- here("04_growth_comparison")
 save_growth_run(zero_growth, file.path(out_dir, "zero_growth"))
 save_growth_run(stem_cycle, file.path(out_dir, "stem_cycle"))
@@ -57,7 +59,7 @@ print(zero_growth$status)
 print(stem_cycle$status)
 ```
 
-Read each row in its native units and baseline. The zero-growth plot shows growth lines; the stem-cycle plot shows native phase-3 increment magnitudes. Cycle boundaries can differ between packages. [Native output definitions](docs/growth_comparison.md)
+Read each row in its native units and baseline. Every selected series stays visible, including workflow blocks, native errors, and absent events. Warnings and complete error messages are saved with the outcomes. The zero-growth plot shows growth lines; the stem-cycle plot shows native phase-3 increment magnitudes. Cycle boundaries can differ between packages. [Native output definitions](docs/growth_comparison.md)
 
 ```{r compare-zero-growth, fig.width=12, fig.height=6}
 p_zero <- plot_growth_comparison(zero_growth)
@@ -73,4 +75,4 @@ ggplot2::ggsave(file.path(out_dir, "stem_cycle", "growth_comparison.png"), p_ste
                width = 12, height = 6, dpi = 150)
 ```
 
-Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` for series where both packages succeeded. These plots retain native values; an equivalent three-package cumulative-growth overlay remains unsupported.
+Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` with all available native output values. Panel annotations identify unavailable outputs; another method's failure does not hide successful results. These plots retain native values; an equivalent three-package cumulative-growth overlay remains unsupported.
