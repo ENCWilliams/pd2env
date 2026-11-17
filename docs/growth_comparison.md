@@ -42,7 +42,11 @@ The zero-growth pair shows growth lines. The stem-cycle pair shows per-phase inc
 
 The comparison uses automatic treenetproc L1/L2 and requires the actual TOMST T1 channel to survive L1. Use `03a_`–`03d_` for reviewed corrections and the export consumed by `05_`.
 
+The treenetproc route passes observed timestamps directly to native L1 alignment, including irregular raw times. Its output grid is `reso`; the expected raw cadence remains a QA setting. The other comparison adapters retain their configured raw-grid checks. Raw off-grid findings still require review, and a completed native alignment does not establish scientific validity.
+
 Gap filling is opt-in for dendRoAnalyst and dendrometeR. dendrometeR 1.1.1 raised a difftime error in `fill_gaps()` during a synthetic check. The batch records that failure. Use a gap-free window or address it through the package version. treenetproc uses its native L1 behavior and configured L2 `interpol`.
+
+In dendrometeR 1.1.1 under R 4.5.2, `phase_def()` can also raise a logical-coercion error when multiple candidate maxima reach an internal scalar condition. This occurred on regular, gap-free inputs and is recorded as `native_error`. Support for the affected inputs remains unresolved; retain the native error rather than changing detection parameters solely to avoid it or patching package code.
 
 ## Saved files
 

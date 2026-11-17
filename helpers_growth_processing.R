@@ -48,8 +48,10 @@ growth_input_series <- function(input, package, id, bounds) {
   observed <- which(!is.na(x$value))
   if (length(observed) < 2L) stop_growth_workflow("Fewer than two observed measurements in the selected window.", "input coverage")
   x <- x[seq(min(observed), max(observed)), , drop = FALSE]
-  grid <- seq(x$ts[1], x$ts[nrow(x)], by = expected_raw_sampling_interval_minutes * 60)
-  if (any(!x$ts %in% grid)) stop_growth_workflow("Timestamps do not fit the configured raw cadence.", "raw cadence")
+  if (package != "treenetproc") {
+    grid <- seq(x$ts[1], x$ts[nrow(x)], by = expected_raw_sampling_interval_minutes * 60)
+    if (any(!x$ts %in% grid)) stop_growth_workflow("Timestamps do not fit the configured raw cadence.", "raw cadence")
+  }
   x
 }
 

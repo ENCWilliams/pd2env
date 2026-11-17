@@ -24,15 +24,18 @@ project_tz <- "UTC"
 ## Shared settings
 
 ```{r shared-pipeline-settings}
+
+# Indicate the site name or id, which will be used to name output files and appear on plots.
 site_id <- NULL
 
-# Point to the original private inputs.
+# Point to the original private inputs, two folders: one with the raw TOMST dendrometer files (all prefixes and savelog should be included), and the other with the raw FLUXNET product files.
 raw_dendro_dir     <- NULL
 fluxnet_input_file <- NULL
 
 # Optional provenance evidence. Review stays in R; these folders are read-only.
 provenance_evidence_dirs <- character()
 provenance_reference_dirs <- character()
+
 # NULL uses deployment sensors when available, otherwise all input sensors.
 provenance_output_sns <- NULL
 provenance_review_file <- here("01a_resolution_reports", "approved_reviews.rds")

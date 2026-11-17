@@ -42,7 +42,7 @@ Exports preserve measurement gaps within the selected period. Empty, failed, and
 
 ### Reading the exports
 
-- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
+- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. The comparison also lets native L1 alignment handle irregular observed times, without the other adapters' raw-grid check; raw cadence findings remain part of QA review. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
 - **dendRoAnalyst 2.0.0.** Prefer the RDS, which preserves typed `Time` and numeric columns. For CSV, read `Time` as text and parse it in `project_tz`. The package reader can interpret local clock strings as UTC during type inference.
 - **dendrometeR 1.1.1.** Keep numeric columns, regular spacing, and timestamp row names. The row labels represent the fixed local clock. The package treats them as GMT for interval calculations. `phase_def()` needs gap-free or filled data.
 
