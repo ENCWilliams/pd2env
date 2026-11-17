@@ -16,7 +16,7 @@ library(pander)
 library(here)         # project-root-relative paths (anchors on .Rproj file)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"))
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 
 source(here("helpers_raw_data.R"))
 source(here("helpers_precleaning.R"))
@@ -28,7 +28,7 @@ theme_set(theme_paper())
 
 ## Inputs and reports
 
-Open `pd2env.Rproj` for project-relative paths. Settings come from `00_`.
+Open `pd2env.Rproj` for project-relative paths. `00b_` loads your saved `00a_` settings.
 
 ```{r project-directories}
 full_series_dir <- here("01b_full_series")
@@ -470,12 +470,12 @@ cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
 
 ## Raw signal
 
-Compare the full and zero-flag traces, and use the marked flags to locate differences. Review flat runs, shifts, noise, and drift alongside the numeric summaries. Each facet has its own y-axis.
+One faceted overview shows all nonmissing readings, with coloured points and drop-lines marking nonzero error flags when present. Review flat runs, shifts, variability and drift alongside the descriptive summaries below. Each facet has its own y-axis. This replaces the separate all-row, zero-flag and overlaid faceted plots.
 
 ```{r raw-signal-qc-plots}
 
-# Keep repeated timestamps so stalls and flag differences remain visible.
-raw_all <- map_dfr(files, function(f) {
+# Keep repeated timestamps and missing readings for signal and timestamp reviews.
+raw_readings <- map_dfr(files, function(f) {
   sid <- unname(series_for_file[[basename(f)]])
   if (is.null(sid) || is.na(sid)) return(NULL)
 
@@ -486,95 +486,187 @@ raw_all <- map_dfr(files, function(f) {
         ts      = with_tz(ts, project_tz),   # UTC -> configured project clock
         value   = value,
         errflag = errflag   # preserve the code for diagnostic comparisons
-      ) %>%
-      filter(!is.na(value))  # NA check handled separately (see na_report); zeros kept, may be valid readings
+      )
   }, error = function(e) {
     message("  Skipped (raw read): ", basename(f), " - ", e$message)
     NULL
   })
 })
 
+# Signal plots use available values; timestamp review retains every parsed row.
+raw_all <- raw_readings %>% filter(!is.na(value))
 raw_clean <- raw_all %>% filter(errflag == 0)
 
-# Use the shared tree palette. Facet labels identify each series.
-plot_raw <- function(df, title, subtitle, fname) {
-  p <- ggplot(df, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.2) +
-    facet_wrap(~ tree_id, scales = "free_y") +
-    scale_color_tree(df$tree_id) +
-    labs(title = title, subtitle = subtitle, x = NULL, y = "Raw value (µm)") +
-    legend_compact()
-  ggsave(report_path(fname), plot = p, width = 14, height = 10)
-  cat("Wrote", fname, "to", out_dir, "\n")
-  p
-}
-
-plot_raw(raw_all,
-         "Raw signal by sensor — all rows",
-         "All rows, including errflag != 0",
-         "00_raw_signal_qc_facets_all.png")
-
-plot_raw(raw_clean,
-         "Raw signal by sensor — flagged rows removed",
-         "errflag != 0 rows removed",
-         "00_raw_signal_qc_facets_clean.png")
-
-# Mark flags on the full trace, using each facet's own baseline.
-panel_floor <- raw_all %>%
-  group_by(tree_id) %>%
-  summarise(y_floor = min(value, na.rm = TRUE), .groups = "drop")
-
-flagged_points <- raw_all %>%
-  filter(errflag != 0) %>%
-  left_join(panel_floor, by = "tree_id")
-
-# Open the flag colour scale after drawing the tree traces.
+# Show the full trace; facet labels identify each series without a second legend.
 p_flags <- ggplot(raw_all, aes(ts, value)) +
   geom_line(aes(color = tree_id), linewidth = 0.2) +
-  scale_color_tree(raw_all$tree_id) +
-
-  new_scale_color() +
-
-  geom_segment(
-    data = flagged_points,
-    aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
-    linewidth = 0.3
-  ) +
-  geom_point(
-    data = flagged_points,
-    aes(x = ts, y = value, color = factor(errflag)),
-    size = 1.2
-  ) +
+  scale_color_tree(raw_all$tree_id, guide = "none") +
   facet_wrap(~ tree_id, scales = "free_y") +
-  scale_color_flag(flagged_points$errflag) +
-  labs(title = "error flag locations",
-       subtitle = "Drop-lines mark errflag != 0 rows, coloured by flag code",
-       x = NULL, y = "Raw value (µm)") +
+  scale_x_datetime(timezone = project_tz) +
+  labs(title = "Raw signal with flagged readings",
+       subtitle = "All nonmissing readings; points and drop-lines mark nonzero error flags",
+       x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)") +
   legend_compact()
 
-ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags, width = 14, height = 10)
-cat("Wrote 00_raw_signal_qc_facets_error_flags.png to", out_dir, "\n")
-p_flags
+# Add the flag colour scale only when there are flagged readings to display.
+flagged_points <- raw_all %>% filter(errflag != 0)
+if (nrow(flagged_points) > 0) {
+  panel_floor <- raw_all %>%
+    group_by(tree_id) %>%
+    summarise(y_floor = min(value), .groups = "drop")
+  flagged_points <- flagged_points %>% left_join(panel_floor, by = "tree_id")
 
-# Draw the zero-flag trace over the full trace.
-raw_compare <- bind_rows(
-  raw_all   %>% mutate(variant = "All rows"),
-  raw_clean %>% mutate(variant = "errflag excluded")
-)
+  p_flags <- p_flags +
+    new_scale_color() +
+    geom_segment(
+      data = flagged_points,
+      aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
+      linewidth = 0.3
+    ) +
+    geom_point(
+      data = flagged_points,
+      aes(x = ts, y = value, color = factor(errflag)),
+      size = 1.2
+    ) +
+    scale_color_flag(flagged_points$errflag)
+}
 
-p_compare <- ggplot(raw_compare, aes(ts, value, color = variant)) +
-  geom_line(data = filter(raw_compare, variant == "All rows"), linewidth = 0.5, alpha = 0.8) +
-  geom_line(data = filter(raw_compare, variant == "errflag excluded"), linewidth = 0.25) +
-  facet_wrap(~ tree_id, scales = "free_y") +
-  scale_color_qual(raw_compare$variant, name = NULL) +
-  labs(title = "Effect of dropping flagged readings",
-       subtitle = "All rows vs errflag-excluded, same axis per series",
-       x = NULL, y = "Raw value (µm)") +
-  theme(legend.position = "bottom")
+ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags,
+       width = 14, height = 10, dpi = 300)
+print(p_flags)
+```
 
-ggsave(report_path("00_raw_signal_qc_facets_compare.png"), plot = p_compare, width = 14, height = 10)
-cat("Wrote 00_raw_signal_qc_facets_compare.png to", out_dir, "\n")
-p_compare
+### All series on a shared scale, by year
+
+Overlay all series on one y-axis for each local calendar year to compare magnitudes and timing. Original sensor baselines are retained, so vertical position does not measure tree size or annual growth. Each year's y-axis range is chosen independently.
+
+```{r raw-signal-qc-by-year, fig.width=14, fig.height=6}
+# Use a shared scale to compare recorded signals directly within each year.
+for (plot_year in sort(unique(year(raw_all$ts)))) {
+  year_data <- raw_all %>% filter(year(ts) == plot_year)
+
+  p_year <- plot_raw_overlay(year_data, tz = project_tz) +
+    labs(title = paste("Raw recorded values -", plot_year),
+         subtitle = "All series on one y-axis; original sensor baselines retained",
+         caption = "All nonmissing raw readings; black crosses mark nonzero error flags",
+         y = "Raw value (µm)")
+
+  year_filename <- paste0("00_raw_signal_qc_shared_scale_", plot_year, ".png")
+  ggsave(report_path(year_filename), plot = p_year,
+         width = 14, height = 6, dpi = 300)
+  print(p_year)
+}
+```
+
+### Change from each series' starting reading
+
+Subtract each series' first available reading to compare signed changes in micrometres on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
+
+```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
+change_periods <- c(as.character(sort(unique(year(raw_all$ts)))), "full_record")
+
+for (change_period in change_periods) {
+  change_data <- raw_all
+  if (change_period != "full_record") {
+    change_data <- change_data %>% filter(year(ts) == as.integer(change_period))
+  }
+
+  # Start each series at zero within this period, preserving its signed movements.
+  change_data <- change_data %>%
+    arrange(tree_id, ts) %>%
+    group_by(tree_id) %>%
+    mutate(value = value - first(value)) %>%
+    ungroup()
+
+  change_label <- if (change_period == "full_record") "full record" else change_period
+  p_change <- plot_raw_overlay(change_data, tz = project_tz, date_labels = "%b %Y") +
+    geom_hline(yintercept = 0, color = "grey65", linewidth = 0.3) +
+    labs(title = paste("Change from each series' first reading -", change_label),
+         subtitle = "Each series starts at 0 at its first available reading in this period",
+         caption = "Signed changes in raw readings; black crosses mark nonzero error flags; retained steps remain",
+         y = "Change from starting reading (µm)")
+
+  change_filename <- paste0("00_raw_signal_qc_change_from_start_", change_period, ".png")
+  ggsave(report_path(change_filename), plot = p_change,
+         width = 14, height = 6, dpi = 300)
+  print(p_change)
+}
+```
+
+## Missing timestamps at the instrument cadence
+
+Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. Off-grid timestamps are marked and counted separately; timestamps are not rounded. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
+
+Run lengths count absent grid slots, rather than the entire time between neighbouring observations. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `raw-signal-qc-plots` first to refresh `raw_readings`.
+
+```{r native-timestamp-gaps, fig.width=14, fig.height=5}
+raw_interval_minutes <- expected_raw_sampling_interval_minutes
+native_timestamps <- raw_readings %>% distinct(tree_id, ts)
+native_coverage <- native_timestamps %>%
+  group_by(tree_id) %>%
+  summarise(first_ts = min(ts), last_ts = max(ts), .groups = "drop")
+
+# Anchor the grid to local midnight, then restrict it to each recorded span.
+native_grid <- native_coverage %>%
+  mutate(ts = map2(first_ts, last_ts,
+                  ~ seq(floor_date(.x, "day"), .y,
+                        by = paste(raw_interval_minutes, "mins")))) %>%
+  unnest(ts) %>%
+  filter(ts >= first_ts) %>%
+  select(tree_id, ts)
+
+# Count consecutive absent slots across the full record, including year boundaries.
+missing_native <- native_grid %>%
+  anti_join(native_timestamps, by = c("tree_id", "ts")) %>%
+  group_by(tree_id) %>%
+  arrange(ts, .by_group = TRUE) %>%
+  mutate(gap_id = cumsum(coalesce(
+    as.numeric(difftime(ts, lag(ts), units = "mins")) != raw_interval_minutes,
+    TRUE
+  ))) %>%
+  ungroup()
+
+native_gap_runs <- missing_native %>% count(tree_id, gap_id, name = "run_length_rows")
+native_off_grid <- native_timestamps %>%
+  anti_join(native_grid, by = c("tree_id", "ts"))
+
+# Retain every recorded series, including those with no missing timestamps.
+native_gap_summary <- native_coverage %>%
+  select(tree_id) %>%
+  left_join(
+    native_gap_runs %>%
+      group_by(tree_id) %>%
+      summarise(n_gaps = n(), missing_rows = sum(run_length_rows),
+                mean_gap_rows = mean(run_length_rows),
+                longest_gap_rows = max(run_length_rows, 0L), .groups = "drop"),
+    by = "tree_id"
+  ) %>%
+  left_join(count(native_off_grid, tree_id, name = "off_grid_timestamps"),
+            by = "tree_id") %>%
+  mutate(interval_minutes = raw_interval_minutes,
+         across(c(n_gaps, missing_rows, mean_gap_rows, longest_gap_rows,
+                  off_grid_timestamps), ~ replace_na(.x, 0))) %>%
+  arrange(tree_id)
+
+pander(native_gap_summary)
+write_csv(native_gap_summary, report_path("native_gap_summary.csv"))
+
+p_native_gaps <- ggplot(native_coverage, aes(y = tree_id)) +
+  geom_segment(aes(x = first_ts, xend = last_ts, yend = tree_id),
+               color = "grey70", linewidth = 0.7) +
+  geom_point(data = missing_native, aes(x = ts),
+             shape = 4, size = 2, color = "#B4541E") +
+  geom_point(data = native_off_grid, aes(x = ts),
+             shape = 3, size = 1.5, color = "black") +
+  scale_x_datetime(timezone = project_tz, date_labels = "%b\n%Y") +
+  labs(title = "Missing timestamps at the instrument cadence",
+       subtitle = paste(raw_interval_minutes, "minute grid within each recorded span"),
+       caption = "Grey lines show recorded spans; orange crosses mark absent timestamps; black plus signs mark off-grid times",
+       x = paste0("Date (", project_tz, ")"), y = "Series")
+
+ggsave(report_path("missing_native_timestamps.png"), plot = p_native_gaps,
+       width = 14, height = 5, dpi = 300)
+print(p_native_gaps)
 ```
 
 ## Gaps between observations
@@ -713,37 +805,20 @@ if (nrow(gaps) == 0) {
 }
 ```
 
-## Signal QC summary
+## Raw-signal descriptive summary
 
-Review the first matching flag and the underlying metrics. Batch medians affect amplitude, range, and noise checks. Correlation depends on how similarly co-located trees and organs respond. The flat-run check uses one day's expected readings at the instrument cadence. Set exclusions after review.
+These tables describe available readings by series, once using all nonmissing readings and once using only zero-flag readings. Review them with the raw traces and missingness reports before setting exclusions.
+
+Displacement summaries and `diff_sd` use micrometres. `diff_sd` describes variability between successive available readings. `longest_flat_run` counts identical values in successive available rows; consult the gap report for timestamp continuity. Daily amplitudes use each project-local day's available maximum minus minimum, including partial days.
+
+Both complete tables are printed and saved as `raw_signal_qc_all.csv` and `raw_signal_qc_clean.csv`, using the shared report prefix and date suffix. They replace the earlier suspect-only reports.
 
 ```{r raw-signal-qc-table}
-# Summarize both the full and zero-flag traces.
+# Summarize the full and zero-flag traces for manual review.
 summarize_raw_qc <- function(df) {
-
-  full_day_raw_readings <- 1440 / expected_raw_sampling_interval_minutes
-
-  # Align to the processing grid and retain each series' strongest correlation.
-  cor_tbl <- df %>%
-    mutate(ts_grid = lubridate::floor_date(ts, paste(reso, "minutes"))) %>%
-    group_by(tree_id, ts_grid) %>%
-    summarise(value = mean(value, na.rm = TRUE), .groups = "drop") %>%
-    tidyr::pivot_wider(names_from = tree_id, values_from = value) %>%
-    select(-ts_grid)
-
-  if (ncol(cor_tbl) >= 2) {
-    cm <- cor(cor_tbl, use = "pairwise.complete.obs")
-    diag(cm) <- NA
-    max_cor_tbl <- tibble(
-      tree_id = colnames(cm),
-      max_cor = apply(cm, 2, function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE))
-    )
-  } else {
-    max_cor_tbl <- tibble(tree_id = character(), max_cor = numeric())
-  }
-
+  # Use the site's calendar day for daily amplitudes.
   daily_amp_tbl <- df %>%
-    mutate(day = as.Date(ts)) %>%
+    mutate(day = as.Date(ts, tz = project_tz)) %>%
     group_by(tree_id, day) %>%
     summarise(amp = max(value) - min(value), .groups = "drop") %>%
     group_by(tree_id) %>%
@@ -758,61 +833,35 @@ summarize_raw_qc <- function(df) {
       last_val         = last(value),
       net_change       = last(value) - first(value),
       range            = max(value) - min(value),
-      noise_sd         = sd(diff(value), na.rm = TRUE),
+      diff_sd          = sd(diff(value), na.rm = TRUE),
       longest_flat_run = max(rle(value)$lengths),
       .groups          = "drop"
     ) %>%
     left_join(daily_amp_tbl, by = "tree_id") %>%
-    left_join(max_cor_tbl,   by = "tree_id") %>%
-    mutate(
-      flag = case_when(
-        net_change < 0                                      ~ "SUSPECT: net shrinkage",
-        median_daily_amp < 0.25 * median(median_daily_amp)  ~ "SUSPECT: low daily amplitude",
-        longest_flat_run > full_day_raw_readings            ~ "SUSPECT: stuck/repeated values",
-        !is.na(max_cor) & max_cor < 0.5                     ~ "SUSPECT: uncorrelated with peers",
-        range < 0.25 * median(range)                        ~ "SUSPECT: flat/low relative range",
-        noise_sd > 2 * median(noise_sd)                     ~ "SUSPECT: high noise",
-        TRUE                                                ~ "ok"
-      )
-    ) %>%
-    arrange(flag, net_change)
+    arrange(tree_id)
 }
 
 raw_qc_all   <- summarize_raw_qc(raw_all)
 raw_qc_clean <- summarize_raw_qc(raw_clean)
 
-cat("Raw-signal QC summary - ALL rows incl. errflag (review SUSPECT sensors before trusting output):\n")
+cat("Raw-signal descriptive summary - all nonmissing readings:\n")
 pander(raw_qc_all)
 
-cat("\nRaw-signal QC summary - errflag rows excluded (review SUSPECT sensors before trusting output):\n")
+cat("\nRaw-signal descriptive summary - zero-flag readings:\n")
 pander(raw_qc_clean)
 
-suspect_qc_all <- raw_qc_all %>% filter(flag != "ok")
-if (nrow(suspect_qc_all) == 0) {
-  cat("No suspect sensors found (ALL rows variant). No report generated.\n")
-} else {
-  p <- report_path("raw_signal_suspect_qc_all.csv")
-  fwrite(suspect_qc_all, p)
-  cat("Wrote", basename(p), "to", out_dir, "\n")
-}
-
-suspect_qc_clean <- raw_qc_clean %>% filter(flag != "ok")
-if (nrow(suspect_qc_clean) == 0) {
-  cat("No suspect sensors found (errflag-excluded variant). No report generated.\n")
-} else {
-  p <- report_path("raw_signal_suspect_qc_clean.csv")
-  fwrite(suspect_qc_clean, p)
-  cat("Wrote", basename(p), "to", out_dir, "\n")
-}
+# Keep a complete record of both review tables.
+write_csv(raw_qc_all, report_path("raw_signal_qc_all.csv"))
+write_csv(raw_qc_clean, report_path("raw_signal_qc_clean.csv"))
+cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 ```
 
 ## Reviewed series exclusions
 
-Set `series_to_exclude` in `settings_local.R` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
+Set `series_to_exclude` in `00a_edit_settings.Rmd` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
 
 ```{r identify-files-to-exclude-from-treenetproc-step}
 
-source_rmd_chunks(here("00_project_setup.Rmd"), chunks = "series-exclusions")
 load_local_settings(settings = "series_to_exclude")
 
 unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)

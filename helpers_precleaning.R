@@ -1,6 +1,6 @@
 # Build the shared package-independent checkpoint.
 
-package_input_format_version <- "5"
+package_input_format_version <- "6"
 
 # Lowercase workflow keys map to the installed package names.
 package_names <- c(treenetproc = "treenetproc", dendroanalyst = "dendRoAnalyst",

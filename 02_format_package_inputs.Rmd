@@ -11,13 +11,13 @@ library(tidyverse)
 library(lubridate)
 library(here)
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 
 ## Choose package formats
 
-Set `package_outputs`, `process_series`, and `process_period` in `settings_local.R` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence and rejects off-grid timestamps. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
 ```{r package-format-functions}
 format_package_inputs <- function(precleaned, tz,
@@ -30,6 +30,8 @@ format_package_inputs <- function(precleaned, tz,
             !anyDuplicated(dplyr::select(precleaned, series_id, ts)))
   precleaned <- arrange(precleaned, series_id, ts)
   result <- list()
+  format_status <- tidyr::expand_grid(series_id = unique(precleaned$series_id), package = outputs) %>%
+    mutate(status = "ok", message = NA_character_)
   if ("treenetproc" %in% outputs) {
     if (any(precleaned$series_id %in% c("ts", "series")) ||
         any(grepl("temp|prec", precleaned$series_id, ignore.case = TRUE))) {
@@ -72,22 +74,30 @@ format_package_inputs <- function(precleaned, tz,
     validate_expected_raw_sampling_interval(expected_interval_minutes)
     grid <- seq(min(dendro_wide$ts), max(dendro_wide$ts),
                 by = expected_interval_minutes * 60)
-    if (any(!dendro_wide$ts %in% grid)) {
-      stop("dendrometeR timestamps do not fit expected_raw_sampling_interval_minutes from the first retained timestamp; review the cadence and off-grid observations. No timestamps were rounded or dropped.")
-    }
+    off_grid_series <- precleaned %>%
+      filter(!ts %in% grid, !is.na(value)) %>%
+      distinct(series_id) %>%
+      pull(series_id)
+    blocked <- format_status$package == "dendrometeR" & format_status$series_id %in% off_grid_series
+    format_status$status[blocked] <- "blocked"
+    format_status$message[blocked] <- "Off-grid observations prevent regular dendrometeR input formatting. Review cadence; shared observations were not rounded or removed."
+    compatible_series <- setdiff(names(dendro_wide)[-1], off_grid_series)
     result$dendrometer <- dendro_wide %>%
+      select(ts, all_of(compatible_series)) %>%
+      filter(ts %in% grid) %>%
       complete(ts = grid) %>%
       mutate(ts = format(ts, tz = tz, format = "%Y-%m-%d %H:%M:%S")) %>%
       column_to_rownames("ts")
   }
 
+  attr(result, "format_status") <- format_status
   result
 }
 ```
 
 ## Save package inputs
 
-`package_input_dir` contains each selected package's inputs plus shared settings, checkpoint checksums, manifests, and coverage.
+`package_input_dir` contains each selected package's inputs plus shared settings, checkpoint checksums, manifests, coverage, and `format_status.csv`. Review blocked entries before processing. An incompatible series is omitted only from the affected package's input; the shared observations and other package formats remain available.
 
 ```{r save-package-inputs}
 input_settings <- precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values)
@@ -152,6 +162,8 @@ export_settings <- mutate(
   treenetproc_value_unit = "um", dendroanalyst_value_unit = "mm",
   dendrometer_value_unit = "um", temperature_channel = "T1", temperature_unit = "degC"
 )
+write_csv(attr(package_inputs, "format_status"), file.path(package_input_dir, "format_status.csv"))
+print(attr(package_inputs, "format_status") %>% filter(status != "ok"), n = Inf)
 write_csv(export_settings, file.path(package_input_dir, "input_settings.csv"))
 write_csv(tibble(file = names(checkpoint_md5), md5 = unname(checkpoint_md5)),
           file.path(package_input_dir, "checkpoint_checksums.csv"))

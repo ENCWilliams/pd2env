@@ -16,7 +16,7 @@ library(readr)
 library(here)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 
@@ -35,7 +35,7 @@ For `force`, choose a search start just before the step. The package selects the
 
 ## Corrections registry
 
-Use the ignored `corrections_csv` from `00_`. Add one approved action per row. Use exact lowercase series IDs and record the evidence in `reason`. [Header-only template](templates/dendro_corrections.csv)
+Use the ignored `corrections_csv` configured in `00a_`. Add one approved action per row. Use exact lowercase series IDs and record the evidence in `reason`. [Header-only template](templates/dendro_corrections.csv)
 
 For a subset run, use a registry limited to the selected series and period. Corrections reference the current processed record and must be reviewed after changing it.
 

@@ -1,0 +1,193 @@
+---
+title: "Edit Settings"
+author: "Emma Williams"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+## Edit Your Settings
+
+**Edit the project-root `00a_edit_settings.Rmd` to set your site details, input file locations, and processing choices.** Each run uses one site. Opening `pd2env.Rproj` creates this private copy if it is missing and preserves an existing file. The project-root copy is ignored by Git; `templates/00a_edit_settings.Rmd` is the public starter.
+
+Save your edits, then run `00b_load_and_check_settings.Rmd`. It reads the saved R chunks and checks the settings; you do not need to knit this notebook. After changing settings, rerun setup and the affected stages. For private inputs under the ignored `data/` folder, build paths with `here::here("data", ...)`.
+
+## Required site settings
+
+Replace the `NULL` placeholders with values required by the stages you will run. These inputs have no usable defaults. Leave the FLUXNET file as `NULL` for dendrometer-only runs.
+
+### Site identifier
+
+`site_id` is a label you choose for the site represented by this run, for example `site_a`. **Required for deployment metadata and `05_`; no default.** Use the same label for later runs at that site.
+
+Setup adds it to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in precleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03d_`) and merge metadata (`05_`). Later processing compares the saved site ID with the current setting. This keeps outputs traceable to a site and helps catch reuse of saved inputs with a different site ID.
+
+```{r site-identifier}
+site_id <- NULL
+```
+
+### Input locations
+
+`here::here()` builds a path starting at the project folder containing `pd2env.Rproj`. Put each subfolder name in separate quotes, separated by commas, followed by the filename.
+
+For example, if you saved the deployment CSV directly in the project's `data/` folder, use:
+
+```r
+deployment_metadata_file <- here::here("data", "deployments.csv")
+```
+
+This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. This setting points to an existing file; it does not create the CSV.
+
+**Keep the raw TOMST data and supporting download documents under the same overall folder, and point `raw_dendro_dir` at that folder.** Supporting files include available command/binary records and download logs. The data and supporting files may be in separate subfolders; `01a_` searches all subfolders automatically.
+
+```{r required-site-settings}
+# Required for 01a_: folder containing original TOMST downloads and available evidence.
+raw_dendro_dir <- NULL
+
+# Required for 01b_: CSV linking loggers to dated tree/organ deployments.
+deployment_metadata_file <- NULL
+
+# Required only for 05_: existing FLUXNET CSV; leave NULL for dendrometer-only runs.
+fluxnet_input_file <- NULL
+```
+
+Before running `03_dendRoAnalyst.Rmd`, `03_dendrometeR.Rmd` or `04_compare_growth.Rmd`, also set an explicit `process_period` in this notebook. Its default below keeps all dates in `02_` exports.
+
+## Optional Settings with Defaults
+
+The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Review their suitability, especially the site clock, instrument recording interval and scientific processing controls.
+
+TOMST timestamps are read as UTC. `project_tz` sets the site's fixed standard-time clock for local timestamps and deployment dates. Use `UTC` or an `Etc/GMT...` identifier from the [IANA fixed-offset timezone list](https://data.iana.org/time-zones/tzdb/etcetera), copying the name after `Zone`.
+
+The signs are reversed in these names: `Etc/GMT+8` means UTC−8, while `Etc/GMT-2` means UTC+2. This workflow supports fixed whole-hour offsets; regional names such as `America/Los_Angeles` are not accepted.
+
+```{r shared-pipeline-settings}
+# Default: UTC. Change if the site's fixed standard-time zone differs.
+project_tz <- "UTC"
+
+```
+
+### Other pipeline defaults
+
+```{r other-pipeline-defaults}
+# Defaults: standard deployment headers, ISO dates and DBH in centimetres.
+deployment_column_map <- c(
+  sensor_sn    = "sensor_sn",
+  tree_id      = "tree_id",
+  organ        = "organ",
+  install_date = "install_date",
+  removal_date = "removal_date",
+  use_from     = "use_from",
+  dbh          = "dbh",
+  dbh_date     = "dbh_date"
+)
+deployment_date_format <- "%Y-%m-%d"
+dbh_unit <- "cm"
+# Default: use the private correction registry in the project folder.
+corrections_csv <- here::here("dendro_corrections.csv")
+
+# Default output folders; their producing stages create them.
+python_output_dir <- here::here("05_environmental_output")
+precleaned_dir <- here::here("01c_precleaned")
+package_input_dir <- here::here("02_package_inputs")
+l1_dir      <- here::here("03a_L1_output")
+l2_dir      <- here::here("03b_L2_output")
+l2_corr_dir <- here::here("03c_L2_corrected")
+agg_dir     <- here::here("03d_dendro_output")
+# Default: write all three package formats in 02_.
+package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
+
+# Default: 30-minute treenetproc grid. The FLUXNET merge supports 30 or 60 minutes.
+reso <- 30
+
+# Default: 15-minute recording interval. Change if the instrument records differently.
+expected_raw_sampling_interval_minutes <- 15
+
+# Provisional default start: pair 12:00 with 12:00–12:30; end uses 11:30–12:00.
+fluxnet_interval_anchor <- "start"
+
+# Default: start using readings one day after installation.
+floor_offset_days <- 1
+
+# Default NULL: no additional day-of-year focus window for QA/summary figures.
+focus_doy_window <- NULL
+
+# Defaults: no report prefix; append today's date to report/plot filenames.
+report_prefix   <- ""
+add_date_suffix <- TRUE
+```
+
+### Precleaning
+
+These defaults apply to every package export. `01c_` records them with the checkpoint.
+
+```{r raw-precleaning-settings}
+# Default: retain flags 0, 34 and 151. Review flagged values in 01c_.
+errflag_keep <- c(0, 34, 151)
+
+# Default FALSE: retain zeros, which can be valid readings. Review flat runs in 01c_.
+drop_zero_values <- FALSE
+
+```
+
+The default excludes no series. After reviewing `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
+
+```{r series-exclusions}
+series_to_exclude <- character()
+```
+
+### Package input selection and processing window
+
+Set `process_series` and `process_period` in this notebook before `02_` to limit package inputs before widening and gridding. The bounds are inclusive local timestamps in `project_tz`. Their `NULL` defaults retain the full record for export. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
+
+```{r package-processing-settings}
+process_series <- NULL  # Default: export every retained tree/organ series.
+process_period <- NULL  # Default: all export dates; required override for standalone processing or 04_.
+fill_package_gaps <- FALSE  # Default: optional filling off; enable only after reviewing short internal gaps.
+```
+
+### Environmental merge selection
+
+These settings apply only to `05_`. Date bounds are inclusive local timestamps in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries are always retained. Changing this selection requires rerunning only `05_`.
+
+```{r environmental-merge-settings}
+fluxnet_columns <- NULL  # Default: all columns; for example c("TA_F", "TA_F_QC", "VPD_F").
+merge_period <- NULL  # Default: all dates; otherwise use two inclusive local timestamps.
+```
+
+### treenetproc processing
+
+These are the current processing defaults, not site-validated recommendations. Review their suitability for your data. `03d_` records them in the export metadata.
+
+```{r treenetproc-settings}
+tol_jump  <- 50   # Default: jump multiplier.
+tol_out   <- 10   # Default: outlier multiplier.
+lowtemp   <- 5    # Default: temperature threshold in degC for frost handling.
+frost_thr <- 5    # Default: frost outlier multiplier, not a jump multiplier, in 0.1.4.
+interpol  <- 0    # Default: no gap interpolation at L2.
+
+# Provisional default tolerance for the native growing-season summary.
+grow_seas_tol <- 0.20
+```
+
+### treenetproc review and figures
+
+Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots in `03a_`. The default `TRUE` keeps them visible. This controls display only; alignment and saved L1 data are unchanged.
+
+```{r treenetproc-l1-plot-settings}
+# Default TRUE: display the separate L1 diagnostics.
+plot_l1_diagnostics <- TRUE
+```
+
+The defaults select no detail plots in `03b_`. To request them, set a series ID, local year and any months to review in this notebook.
+
+```{r treenetproc-review-settings}
+review_tree <- NULL
+review_year <- NULL
+review_months <- integer()
+```
+
+```{r treenetproc-figure-settings}
+# Default NULL: plot all available years. Exports keep the full record.
+plot_years <- NULL
+```
+

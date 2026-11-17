@@ -1,6 +1,6 @@
 # Deployment metadata
 
-A deployment links one logger to one tree and organ for a dated interval. Each run uses one site. In `settings_local.R`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Setup notebook](../00_project_setup.Rmd)
+A deployment links one logger to one tree and organ for a dated interval. Each run uses one site. In `00a_edit_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Load and check settings](../00b_load_and_check_settings.Rmd)
 
 ## CSV contract
 
@@ -43,7 +43,7 @@ A series ID combines the filename-safe tree ID and the first lowercase letter of
 
 ## TOMST download layout
 
-`01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit logger serial, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files provide download evidence. Set `provenance_evidence_dirs` or `provenance_reference_dirs` for additional folders; their files support the checks but are not output candidates.
+`01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit logger serial, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
 
 The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. The `tz` field is a logger label used for QC. The pipeline expects dendrometer values in micrometres and T1 in degrees Celsius.
 
@@ -61,11 +61,11 @@ These rules start in `01b_`; `01a_` keeps every source occurrence unchanged. Use
 4. Missing positive confirmation alone does not require review. For an unconfirmed file, find positively confirmed exports for the same sensor on other dates, then check ordered containment in both directions using times and measurements. Complete target containment supports its identity. Reverse containment confirms the shared history; unmatched extensions remain unconfirmed. If no confirmed reference exists, retain the unconfirmed label without blocking selection.
 5. Select a file when every same-date alternative is explained and there is no conflicting identity evidence. Unconfirmed files keep their filename sensor label for output; they are not reported as independently confirmed. Equivalent acceptable files prefer direct verification, then numeric suffix and filename order. No largest-file or disagreement-score fallback is used. Conflicting identities, sensor reassignment, and unresolved whole-file choices remain for review; flags and reading-level conflicts are handled later.
 
-Use `review_provenance(result)` and its R review functions; CSV files are never edited to supply decisions. Suggested reasons are generated. Overrides require a short reason. `provenance_review_file` stores the decision history as an RDS file; changed inputs or selection rules invalidate earlier approvals.
+Use `review_provenance(result)` and its R review functions; CSV files are never edited to supply decisions. Suggested reasons are generated. Overrides require a short reason. Decisions are saved automatically in `01a_resolution_reports/approved_reviews.rds`; changed inputs or selection rules invalidate earlier approvals.
 
 For a suspected filename mix-up, use `check_provenance_identity(result, file_id, sensor_sn)` with the candidate from downloaded headers or supporting records. It compares positively confirmed histories for that candidate and reports full containment separately from agreement at shared times. The Markdown report and CSV tables include this evidence and the proposed output name. After reviewing it in R, call `correct_provenance_identity()` with your reason. The output step copies the file under its reviewed sensor label; originals are unchanged.
 
-`provenance_output_sns` optionally restricts output sensors. Its default uses deployment sensors when metadata is available; otherwise all input sensors are eligible. Every input export is still checked. Supporting-only files do not block output decisions.
+Output sensors come from deployment metadata when available; otherwise all input sensors are eligible. Every input export is still checked. Supporting-only files do not block output decisions.
 
 Clear selections are copied unchanged and hash-verified even when other groups remain open. The existing three-column `resolved_file_manifest.csv` stays empty until required output decisions are settled. `01b_` uses only that completed inventory, so old or partial output files cannot re-enter.
 

@@ -1,0 +1,10 @@
+# Scan public workflow sources and the settings starter; exclude private settings and generated outputs. Extend this allowlist when adding another source location.
+/*
+!/[0-9][0-9]*.Rmd
+!/helpers_*.R
+!/.Rprofile
+!/templates/
+/templates/*
+!/templates/00a_edit_settings.Rmd
+/00a_edit_settings.Rmd
+/00a_project_settings.Rmd

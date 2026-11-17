@@ -17,7 +17,7 @@ library(stringr)
 library(here)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"))
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 
 source(here("helpers_raw_data.R"))
 ```
@@ -65,7 +65,7 @@ file_info <- tibble(
   filter(!is.na(download_date))
 
 if (is.null(deployments)) {
-  stop("Set deployment_metadata_file in settings_local.R before running 01b_.")
+  stop("Set deployment_metadata_file in 00a_edit_settings.Rmd before running 01b_.")
 }
 
 known_serials <- unique(deployments$sensor_sn)

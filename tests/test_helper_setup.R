@@ -30,7 +30,10 @@ check_setup_loading <- function() {
   }
   stopifnot(identical(caller(), 5L))
 
-  source_rmd_chunks("00_project_setup.Rmd", envir = target)
+  source_rmd_chunks("00b_load_and_check_settings.Rmd", envir = target, chunks = "setup")
+  source_rmd_chunks("templates/00a_edit_settings.Rmd", envir = target)
+  source_rmd_chunks("00b_load_and_check_settings.Rmd", envir = target,
+                    chunks = c("validate-project-settings", "deployment-metadata"))
   expected <- list(tol_jump = 50, tol_out = 10, lowtemp = 5, frost_thr = 5,
                    interpol = 0, grow_seas_tol = 0.20)
   unset <- c("site_id", "raw_dendro_dir", "deployment_metadata_file",
@@ -47,8 +50,8 @@ check_setup_loading <- function() {
             identical(target$drop_zero_values, FALSE),
             !exists("read_stage_rds", envir = target, inherits = FALSE))
 
-  # Settings remain user-adjustable in 00_, without a later helper resetting them.
-  setup <- readLines("00_project_setup.Rmd", warn = FALSE)
+  # Settings remain user-adjustable in 00a_, without setup declaring them again.
+  setup <- readLines("templates/00a_edit_settings.Rmd", warn = FALSE)
   setup <- sub("tol_jump  <- 50", "tol_jump  <- 75", setup, fixed = TRUE)
   writeLines(setup, path)
   source_rmd_chunks(path, envir = target)

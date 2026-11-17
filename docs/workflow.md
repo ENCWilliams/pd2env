@@ -1,11 +1,14 @@
 # Workflow diagram
 
-Solid arrows show implemented routes. Dashed arrows show planned work. [Shared settings](../00_project_setup.Rmd)
+Solid arrows show implemented routes. Dashed arrows show planned work. [Settings starter](../templates/00a_edit_settings.Rmd) · [Load and check settings](../00b_load_and_check_settings.Rmd)
 
 ```mermaid
 flowchart TD
-    RAW["Raw TOMST data_ and command_ downloads"] --> SETUP["00: shared defaults, local overrides<br/>Settings and deployment validation"]
-    LOCAL["Private settings_local.R<br/>Ignored by Git"] --> SETUP
+    RAW["Raw TOMST data_ and command_ downloads"] --> SETUP["00b: load settings and validate deployments"]
+    OPEN["Open pd2env.Rproj<br/>Startup creates missing private settings"] --> LOCAL["00a: edit site and run settings<br/>Project-root notebook ignored by Git"]
+    STARTER["Public templates/00a_edit_settings.Rmd<br/>Defaults and setting explanations"] -->|copied on first open| LOCAL
+    STARTER -->|defaults for newly added settings| SETUP
+    LOCAL --> SETUP
     SETUP --> SCREEN["01a: list inputs and empty exports<br/>Match each nonempty CSV to downloaded readings"]
     SCREEN --> CONTENT["01a: skip exact and padding-only copies<br/>Explain same-date ordered containment"]
     CONTENT --> HISTORY["Unconfirmed file: find a confirmed same-sensor export on another date<br/>Check ordered containment in both directions"]
@@ -17,7 +20,7 @@ flowchart TD
 
     SELECT -->|treenetproc| T["µm and T1 °C<br/>Per-series tables; character timestamps"]
     SELECT -->|dendRoAnalyst| A["mm; wide table<br/>POSIXct Time; observed timestamps"]
-    SELECT -->|dendrometeR| D["µm; regular raw-cadence grid<br/>Missing measurements NA; no interpolation"]
+    SELECT -->|dendrometeR| D["µm; regular raw-cadence grid<br/>Missing measurements NA; no interpolation<br/>Incompatible series reported in format_status.csv"]
 
     T --> TP["03a–03d: treenetproc<br/>L1, L2, reviewed corrections, export"]
     CORR["Private correction CSV"] --> TP
@@ -33,7 +36,7 @@ flowchart TD
     T --> COMP["04_compare_growth<br/>Zero-growth: treenetproc / dendRoAnalyst phase.zg<br/>Stem-cycle: dendrometeR / dendRoAnalyst phase.sc"]
     A --> COMP
     D --> COMP
-    COMP --> PLOT["Two comparisons saved separately<br/>Native quantities in separate rows"]
+    COMP --> PLOT["Two comparisons saved separately<br/>All selected series; native quantities in separate rows<br/>Workflow blocks, native errors, no-output outcomes and warnings retained"]
     AP -.-> FUTURE["Planned environmental integration<br/>Architecture undecided"]
     DP -.-> FUTURE
 ```

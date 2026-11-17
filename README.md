@@ -6,14 +6,38 @@ It is designed to support reproducible processing. The workflow ends at the merg
 
 ## Start here
 
-1. Open `pd2env.Rproj` with R 4.5.2 and run `renv::restore()`.
-2. Copy [templates/settings_local.R](templates/settings_local.R) to `settings_local.R` in the project root. Put your site ID, input paths and any other overrides there. Shared defaults and their explanations remain in [Setup](00_project_setup.Rmd).
-3. Supply original TOMST `data_` files and available command/binary evidence. Additional evidence and reference folders are optional. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
+The project disables workspace restoration and saving to avoid reusing objects from earlier runs. Start each full run in a fresh R session.
+
+1. Open `pd2env.Rproj` in RStudio with R 4.5.2. Project startup creates `00a_edit_settings.Rmd` from the [public starter](templates/00a_edit_settings.Rmd) if it is missing and preserves an existing file. Follow the [package environment instructions](#r-package-environment).
+2. Edit the private `00a_edit_settings.Rmd` using the explanations beside each setting, save it, then run [00b Load and Check Settings](00b_load_and_check_settings.Rmd) to load and check your choices. You do not need to knit `00a_`.
+3. Keep original TOMST `data_` files and supporting download documents, including available command/binary records and download logs, under the same overall folder selected by `raw_dendro_dir`. They may be in separate subfolders; all subfolders are searched automatically. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
 4. Run the stages below in order and review each stage's reports. Stop after `02_` if you only need package inputs.
 
-Keep private inputs under ignored `data/` or outside the repository. The default output folders and correction registry are ignored. Keep site settings out of shared source files.
+Keep private inputs under ignored `data/` or outside the repository. The default output folders and correction registry are ignored. `00a_edit_settings.Rmd` keeps site-specific paths and choices outside normal code commits, so workflow updates can preserve your configuration and the same code can serve other sites.
 
-`00_` loads shared defaults, applies `settings_local.R` if present, then validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing local settings, rerun setup and the affected stages.
+For new downloads in an existing project, follow the [later-download procedure](docs/precleaned_data.md#later-downloads).
+
+`00a_` holds your editable settings and their explanations. Its project-root copy is ignored by Git; only the generic starter under `templates/` is shared. `00b_` loads the starter defaults, reads your saved choices, validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing settings, rerun `00b_` and the affected stages.
+
+## R package environment
+
+On first use or after pulling a changed `renv.lock`, allow renv to bootstrap when the project opens. `.Rprofile` activates the project library. Run these commands in the project's RStudio Console:
+
+```r
+# Restore recorded package versions, then report environment differences.
+renv::restore()
+renv::status()
+```
+
+Inspect reported differences, then restart R before processing. New measurements use the same package environment; change package versions deliberately and review the lockfile changes. Use the lockfile to restore dependencies in each checkout. Clean-environment restoration and full workflow validation remain pending.
+
+R and RStudio are installed separately. HTML reports need Pandoc; RStudio includes it, and `rmarkdown::pandoc_available()` checks availability. On Windows, Rtools45 may be needed to compile packages from source for R 4.5.x. Stage `05_` runs Python through reticulate; its script uses Python's standard library. External tools need their own setup alongside the restored R packages.
+
+[`.renvignore`](.renvignore) tells renv which files to examine for package requirements, using filename and location rules. It includes public root-level R Markdown notebooks whose names start with two digits, `helpers_*.R` files in the project root, `.Rprofile`, and the settings starter under `templates/`. The private project-root `00a_edit_settings.Rmd` is explicitly excluded.
+
+It does not recognize personal scripts. For example, `scratch_plots.R` is excluded because its name does not match, while `helpers_experiment.R` would still be included.
+
+Files outside those patterns do not contribute package requirements when you run `renv::snapshot()`. Keep those naming patterns reserved for workflow code, extend the allowlist when needed, and review the generated lockfile changes before committing.
 
 Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `ragg`. Notebook figures use the `ragg_png` device; `ggsave()` selects ragg for PNGs when it is installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**. [Font rendering](https://systemfonts.r-lib.org/articles/systemfonts.html)
 
@@ -30,20 +54,20 @@ Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `r
 
 `01a_` checks every nonempty export before comparing copies and shorter records. It writes a Markdown explanation and detailed CSV tables; approvals stay in R and are saved automatically. Open output decisions keep `01b_` blocked while clear selections are copied unchanged. No flags or repeated readings are removed. Missing confirmation alone does not require review. An unconfirmed file is checked for ordered containment against positively confirmed same-sensor exports from other dates; its identity basis stays explicit.
 
-- **Reviewed treenetproc route.** Run [03a Align](03a_treenetproc_L1.Rmd), [03b Clean and review](03b_treenetproc_L2.Rmd), [03c Apply corrections](03c_treenetproc_corrections.Rmd), and [03d Export](03d_treenetproc_export.Rmd). Select a tree and year in `settings_local.R` for detail plots.
+- **Reviewed treenetproc route.** Run [03a Align](03a_treenetproc_L1.Rmd), [03b Clean and review](03b_treenetproc_L2.Rmd), [03c Apply corrections](03c_treenetproc_corrections.Rmd), and [03d Export](03d_treenetproc_export.Rmd). Select a tree and year in `00a_edit_settings.Rmd` for detail plots.
 - **Single-package run.** Choose [dendRoAnalyst](03_dendRoAnalyst.Rmd) or [dendrometeR](03_dendrometeR.Rmd). Results go to the corresponding `03_<package>_output/` folder.
 - **Method comparisons.** Export all three formats in `02_` and run [04 Compare zero-growth and stem-cycle outputs](04_compare_growth.Rmd). Zero-growth pairs treenetproc with dendRoAnalyst; stem-cycle pairs dendrometeR with dendRoAnalyst. Each comparison uses separate rows for native units and baselines.
 - **FLUXNET merge.** Run [05 Merge environmental data](05_merge_environmental_data.Rmd) after `03d_` for the treenetproc route. Other package integrations are planned.
 
-Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates; the single-package and comparison runs require one growing season. Rerun `02_` onward after changing the selection. Review gaps before enabling filling.
+Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates; processing requires an explicit window suited to the native functions. Rerun `02_` onward after changing the selection. Review gaps and seasonal assumptions before enabling filling. Comparison figures keep every selected series visible, with workflow blocks, native errors and warnings recorded in `processing_status.csv`.
 
-Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.1. Install the latter two in the active project library for their routes:
+Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.1. The latter two are not yet recorded in `renv.lock`; install them in a freshly restored project library when using their routes:
 
 ```r
 renv::install(c("dendRoAnalyst@2.0.0", "dendrometeR@1.1.1"), lock = FALSE)
 ```
 
-The environmental merge uses Python's standard library. Set `fluxnet_columns` and `merge_period` in `settings_local.R` to limit environmental columns and join dates before loading the merge tables. `NULL` keeps all source columns or dates. Both interval boundaries are retained. These settings require rerunning only `05_`. [Selection and outputs](05_merge_environmental_data.Rmd#select-columns-and-dates)
+The environmental merge uses Python's standard library. Set `fluxnet_columns` and `merge_period` in `00a_edit_settings.Rmd` to limit environmental columns and join dates before loading the merge tables. `NULL` keeps all source columns or dates. Both interval boundaries are retained. These settings require rerunning only `05_`. [Selection and outputs](05_merge_environmental_data.Rmd#select-columns-and-dates)
 
 ## Reference
 

@@ -1,0 +1,75 @@
+---
+title: "Load and Check Settings"
+author: "Emma Williams"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+**Edit and save `00a_edit_settings.Rmd`, then run this notebook to load and check those settings.** Opening `pd2env.Rproj` creates the private settings notebook if it is missing and preserves an existing copy. Later stages also load this setup.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(tidyverse)
+library(here)
+source(here("helpers_setup.R"))
+```
+
+## Load settings
+
+Read the saved settings from `00a_`. The public starter supplies defaults for any settings added after your private copy was created. Values in your private notebook take precedence.
+
+```{r local-settings}
+load_local_settings()
+```
+
+## Validate settings
+
+Check the selected clock and recording intervals, then derive timezone values used by later stages.
+
+```{r validate-project-settings}
+source(here("helpers_time_alignment.R"))
+source(here("helpers_raw_completeness.R"))
+project_utc_offset_minutes <- fixed_timezone_offset_minutes(project_tz)
+logger_tz_code <- project_utc_offset_minutes / 15  # QC label in quarter-hours
+validate_expected_raw_sampling_interval(expected_raw_sampling_interval_minutes)
+validate_time_alignment(reso, fluxnet_interval_anchor)
+
+if (!is.null(focus_doy_window) &&
+    (!is.numeric(focus_doy_window) || length(focus_doy_window) != 2L ||
+     any(!is.finite(focus_doy_window)) ||
+     focus_doy_window[1] < 1 || focus_doy_window[2] > 366 ||
+     focus_doy_window[1] >= focus_doy_window[2])) {
+  stop("focus_doy_window must be NULL or two increasing day-of-year values from 1 to 366.")
+}
+
+stopifnot(
+  "errflag_keep must contain unique numeric codes." =
+    is.numeric(errflag_keep) && length(errflag_keep) > 0L &&
+    all(is.finite(errflag_keep)) && !anyDuplicated(errflag_keep),
+  "drop_zero_values must be TRUE or FALSE." =
+    is.logical(drop_zero_values) && length(drop_zero_values) == 1L &&
+    !is.na(drop_zero_values)
+)
+```
+
+## Deployment metadata
+
+Load and validate one CSV row per physical deployment. `01b_` uses these records to assign observations to tree and organ series. [Fields and date rules](docs/deployment_metadata.md)
+
+```{r deployment-metadata}
+source(here("helpers_deployment.R"))
+
+deployments <- if (is.null(deployment_metadata_file)) {
+  NULL
+} else {
+  load_deployment_metadata(
+    deployment_metadata_file,
+    site_id = site_id,
+    column_map = deployment_column_map,
+    offset_days = floor_offset_days,
+    dbh_unit = dbh_unit,
+    date_format = deployment_date_format
+  )
+}
+```
