@@ -120,6 +120,19 @@ legend_compact <- function() {
   )
 }
 
+# Draw raw-signal overlays consistently, including flags, colours and the project clock.
+plot_raw_overlay <- function(data, tz, date_labels = "%b") {
+  ggplot(data, aes(ts, value, color = tree_id)) +
+    geom_line(linewidth = 0.3) +
+    geom_point(data = filter(data, errflag != 0),
+               shape = 4, color = "black", size = 1.2) +
+    scale_color_tree(data$tree_id) +
+    scale_x_datetime(timezone = tz, date_breaks = "1 month",
+                     date_labels = date_labels) +
+    labs(x = paste0("Date (", tz, ")")) +
+    legend_compact()
+}
+
 # Use a white plot background so saved figures stay legible in dark-mode viewers.
 plot_bg <- element_rect(fill = "white", colour = NA)
 

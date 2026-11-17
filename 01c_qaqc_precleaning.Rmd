@@ -586,23 +586,51 @@ Overlay all series on one y-axis for each local calendar year to compare magnitu
 for (plot_year in sort(unique(year(raw_all$ts)))) {
   year_data <- raw_all %>% filter(year(ts) == plot_year)
 
-  p_year <- ggplot(year_data, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.3) +
-    geom_point(data = filter(year_data, errflag != 0),
-               shape = 4, color = "black", size = 1.2) +
-    scale_color_tree(year_data$tree_id) +
-    scale_x_datetime(timezone = project_tz, date_breaks = "1 month",
-                     date_labels = "%b") +
+  p_year <- plot_raw_overlay(year_data, tz = project_tz) +
     labs(title = paste("Raw recorded values -", plot_year),
          subtitle = "All series on one y-axis; original sensor baselines retained",
          caption = "All nonmissing raw readings; black crosses mark nonzero error flags",
-         x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)") +
-    legend_compact()
+         y = "Raw value (µm)")
 
   year_filename <- paste0("00_raw_signal_qc_shared_scale_", plot_year, ".png")
   ggsave(report_path(year_filename), plot = p_year,
          width = 14, height = 6, dpi = 300)
   print(p_year)
+}
+```
+
+### Change from each series' starting reading
+
+Subtract each series' first available reading to compare signed changes in micrometres on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
+
+```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
+change_periods <- c(as.character(sort(unique(year(raw_all$ts)))), "full_record")
+
+for (change_period in change_periods) {
+  change_data <- raw_all
+  if (change_period != "full_record") {
+    change_data <- change_data %>% filter(year(ts) == as.integer(change_period))
+  }
+
+  # Start each series at zero within this period, preserving its signed movements.
+  change_data <- change_data %>%
+    arrange(tree_id, ts) %>%
+    group_by(tree_id) %>%
+    mutate(value = value - first(value)) %>%
+    ungroup()
+
+  change_label <- if (change_period == "full_record") "full record" else change_period
+  p_change <- plot_raw_overlay(change_data, tz = project_tz, date_labels = "%b %Y") +
+    geom_hline(yintercept = 0, color = "grey65", linewidth = 0.3) +
+    labs(title = paste("Change from each series' first reading -", change_label),
+         subtitle = "Each series starts at 0 at its first available reading in this period",
+         caption = "Signed changes in raw readings; black crosses mark nonzero error flags; retained steps remain",
+         y = "Change from starting reading (µm)")
+
+  change_filename <- paste0("00_raw_signal_qc_change_from_start_", change_period, ".png")
+  ggsave(report_path(change_filename), plot = p_change,
+         width = 14, height = 6, dpi = 300)
+  print(p_change)
 }
 ```
 
