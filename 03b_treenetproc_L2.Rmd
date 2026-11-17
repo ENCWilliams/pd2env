@@ -22,7 +22,7 @@ library(readr)
 library(here)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00b_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_dendro_review.R"))
 ```
@@ -119,13 +119,13 @@ for (id in tree_ids) {
 
 ## 5. Load review settings
 
-Set `review_tree` and `review_year` in `00a_project_settings.Rmd` for detail plots. Leave them blank for full-record screening only.
+Set `review_tree` and `review_year` in `00a_edit_settings.Rmd` for detail plots. Leave them blank for full-record screening only.
 
 ```{r review-settings}
 load_local_settings(settings = c("review_tree", "review_year", "review_months"))
 review_selected <- !is.null(review_tree) && !is.null(review_year)
 if (!review_selected) {
-  message("Set review_tree and review_year in 00a_project_settings.Rmd for a detailed review.")
+  message("Set review_tree and review_year in 00a_edit_settings.Rmd for a detailed review.")
 }
 ```
 
@@ -151,7 +151,7 @@ if (review_selected) {
 
 ## 8. Review selected months
 
-Set `review_months` in `00a_project_settings.Rmd` and rerun steps 5 and 8. For a new tree or year, rerun steps 5–7 first.
+Set `review_months` in `00a_edit_settings.Rmd` and rerun steps 5 and 8. For a new tree or year, rerun steps 5–7 first.
 
 ```{r monthly-review, fig.width=11, fig.height=10, fig.keep="high"}
 if (review_selected && length(review_months)) {

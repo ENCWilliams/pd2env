@@ -1,5 +1,5 @@
 ---
-title: "Project Settings"
+title: "Edit Settings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output: html_document
@@ -7,9 +7,9 @@ output: html_document
 
 ## Edit Your Settings
 
-**Edit the project-root `00a_project_settings.Rmd` to set your site details, input file locations, and processing choices.** Each run uses one site. Opening `pd2env.Rproj` creates this private copy if it is missing and preserves an existing file. The project-root copy is ignored by Git; `templates/00a_project_settings.Rmd` is the public starter.
+**Edit the project-root `00a_edit_settings.Rmd` to set your site details, input file locations, and processing choices.** Each run uses one site. Opening `pd2env.Rproj` creates this private copy if it is missing and preserves an existing file. The project-root copy is ignored by Git; `templates/00a_edit_settings.Rmd` is the public starter.
 
-Save your edits, then run `00b_project_setup.Rmd`. It reads the saved R chunks and checks the settings; you do not need to knit this notebook. After changing settings, rerun setup and the affected stages. For private inputs under the ignored `data/` folder, build paths with `here::here("data", ...)`.
+Save your edits, then run `00b_load_and_check_settings.Rmd`. It reads the saved R chunks and checks the settings; you do not need to knit this notebook. After changing settings, rerun setup and the affected stages. For private inputs under the ignored `data/` folder, build paths with `here::here("data", ...)`.
 
 ## Required site settings
 

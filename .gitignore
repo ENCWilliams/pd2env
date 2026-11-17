@@ -1,4 +1,5 @@
 # Private settings, correction records and personal project notes
+/00a_edit_settings.Rmd
 /00a_project_settings.Rmd
 /settings_local.R
 /dendro_corrections.csv

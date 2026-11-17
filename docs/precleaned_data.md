@@ -1,6 +1,6 @@
 # Shared precleaned data
 
-`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. Structural findings are for review. To exclude a complete series, enter its exact ID in `series_to_exclude` in `00a_project_settings.Rmd` and rerun `01c_` from **Reviewed series exclusions**. Unknown IDs stop the step before copying or checkpointing.
+`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. Structural findings are for review. To exclude a complete series, enter its exact ID in `series_to_exclude` in `00a_edit_settings.Rmd` and rerun `01c_` from **Reviewed series exclusions**. Unknown IDs stop the step before copying or checkpointing.
 
 ## Checkpoint
 
@@ -24,7 +24,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-Set `package_outputs`, `process_series`, and `process_period` in `00a_project_settings.Rmd`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to `package_input_dir` (default `02_package_inputs/`).
+Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to `package_input_dir` (default `02_package_inputs/`).
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
@@ -62,8 +62,8 @@ dm[] <- lapply(dm, as.numeric)
 
 Reuse the same [package environment](../README.md#r-package-environment) for new measurements. Save the current run's settings, correction CSV and results together before refreshing outputs.
 
-1. Make the later original downloads available under `raw_dendro_dir`, preserving vendor filenames, contents and earlier originals needed for the full history. Discovery is recursive. Keep available command/binary evidence with the downloads or in the configured evidence folders. Use `00a_project_settings.Rmd` to point at existing input locations.
-2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a logger is installed, moved, replaced or removed. Review series/date selections and figure settings in `00a_project_settings.Rmd`; a fixed `process_period` or `merge_period` will continue excluding later dates until updated.
+1. Make the later original downloads available under `raw_dendro_dir`, preserving vendor filenames, contents and earlier originals needed for the full history. Discovery is recursive. Keep available command/binary evidence with the downloads or in the configured evidence folders. Use `00a_edit_settings.Rmd` to point at existing input locations.
+2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a logger is installed, moved, replaced or removed. Review series/date selections and figure settings in `00a_edit_settings.Rmd`; a fixed `process_period` or `merge_period` will continue excluding later dates until updated.
 3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02_` for package-input handoff.
 4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in `03c_`; rerun its registry-reading chunk after editing. Run `03d_` before `05_` and confirm the selected dated export when several are present.
 

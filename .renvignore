@@ -5,5 +5,6 @@
 !/.Rprofile
 !/templates/
 /templates/*
-!/templates/00a_project_settings.Rmd
+!/templates/00a_edit_settings.Rmd
+/00a_edit_settings.Rmd
 /00a_project_settings.Rmd

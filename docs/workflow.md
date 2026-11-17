@@ -1,12 +1,12 @@
 # Workflow diagram
 
-Solid arrows show implemented routes. Dashed arrows show planned work. [Settings starter](../templates/00a_project_settings.Rmd) · [Setup](../00b_project_setup.Rmd)
+Solid arrows show implemented routes. Dashed arrows show planned work. [Settings starter](../templates/00a_edit_settings.Rmd) · [Load and check settings](../00b_load_and_check_settings.Rmd)
 
 ```mermaid
 flowchart TD
     RAW["Raw TOMST data_ and command_ downloads"] --> SETUP["00b: load settings and validate deployments"]
     OPEN["Open pd2env.Rproj<br/>Startup creates missing private settings"] --> LOCAL["00a: edit site and run settings<br/>Project-root notebook ignored by Git"]
-    STARTER["Public templates/00a_project_settings.Rmd<br/>Defaults and setting explanations"] -->|copied on first open| LOCAL
+    STARTER["Public templates/00a_edit_settings.Rmd<br/>Defaults and setting explanations"] -->|copied on first open| LOCAL
     STARTER -->|defaults for newly added settings| SETUP
     LOCAL --> SETUP
     SETUP --> SCREEN["01a: list inputs and empty exports<br/>Match each nonempty CSV to downloaded readings"]

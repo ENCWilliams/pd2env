@@ -16,7 +16,7 @@ library(readr)
 library(here)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00b_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 

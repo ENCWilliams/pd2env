@@ -12,12 +12,12 @@ library(reticulate)   # run the Python merge script from R
 library(here)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00b_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 ```
 
 ## Inputs and alignment
 
-Set `fluxnet_input_file` in `00a_project_settings.Rmd`. The merge also reads the latest dated `combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm the selected export if several runs are present.
+Set `fluxnet_input_file` in `00a_edit_settings.Rmd`. The merge also reads the latest dated `combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm the selected export if several runs are present.
 
 Use a 30- or 60-minute dendrometer grid. Both FLUXNET boundaries receive the fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with `TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the join key without shifting timestamps. The default `start` is provisional.
 
@@ -67,11 +67,11 @@ Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing `
 # The Python entry point resolves paths from the project root.
 if (is.null(fluxnet_input_file) || length(fluxnet_input_file) != 1L ||
     !file.exists(fluxnet_input_file)) {
-  stop("Set fluxnet_input_file in 00a_project_settings.Rmd to an existing file.")
+  stop("Set fluxnet_input_file in 00a_edit_settings.Rmd to an existing file.")
 }
 if (!is.character(site_id) || length(site_id) != 1L || is.na(site_id) ||
     !nzchar(trimws(site_id))) {
-  stop("Set site_id in 00a_project_settings.Rmd before running 05_.")
+  stop("Set site_id in 00a_edit_settings.Rmd before running 05_.")
 }
 
 Sys.setenv(

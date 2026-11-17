@@ -16,7 +16,7 @@ library(pander)
 library(here)         # project-root-relative paths (anchors on .Rproj file)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00b_project_setup.Rmd"))
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 
 source(here("helpers_raw_data.R"))
 source(here("helpers_precleaning.R"))
@@ -858,7 +858,7 @@ cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 
 ## Reviewed series exclusions
 
-Set `series_to_exclude` in `00a_project_settings.Rmd` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
+Set `series_to_exclude` in `00a_edit_settings.Rmd` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
 
 ```{r identify-files-to-exclude-from-treenetproc-step}
 

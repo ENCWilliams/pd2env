@@ -1,11 +1,11 @@
 ---
-title: "Project Setup"
+title: "Load and Check Settings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output: html_document
 ---
 
-**Edit and save `00a_project_settings.Rmd`, then run this notebook to load and check those settings.** Opening `pd2env.Rproj` creates the private settings notebook if it is missing and preserves an existing copy. Later stages also load this setup.
+**Edit and save `00a_edit_settings.Rmd`, then run this notebook to load and check those settings.** Opening `pd2env.Rproj` creates the private settings notebook if it is missing and preserves an existing copy. Later stages also load this setup.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)

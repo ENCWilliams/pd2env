@@ -11,13 +11,13 @@ library(tidyverse)
 library(lubridate)
 library(here)
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00b_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 
 ## Choose package formats
 
-Set `package_outputs`, `process_series`, and `process_period` in `00a_project_settings.Rmd` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
 ```{r package-format-functions}
 format_package_inputs <- function(precleaned, tz,
