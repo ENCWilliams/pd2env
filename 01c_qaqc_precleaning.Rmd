@@ -577,6 +577,35 @@ cat("Wrote 00_raw_signal_qc_facets_compare.png to", out_dir, "\n")
 p_compare
 ```
 
+### All series on a shared scale, by year
+
+Overlay all series on one y-axis for each local calendar year to compare magnitudes and timing. Original sensor baselines are retained, so vertical position does not measure tree size or annual growth. Each year's y-axis range is chosen independently.
+
+```{r raw-signal-qc-by-year, fig.width=14, fig.height=6}
+# Use a shared scale to compare recorded signals directly within each year.
+for (plot_year in sort(unique(year(raw_all$ts)))) {
+  year_data <- raw_all %>% filter(year(ts) == plot_year)
+
+  p_year <- ggplot(year_data, aes(ts, value, color = tree_id)) +
+    geom_line(linewidth = 0.3) +
+    geom_point(data = filter(year_data, errflag != 0),
+               shape = 4, color = "black", size = 1.2) +
+    scale_color_tree(year_data$tree_id) +
+    scale_x_datetime(timezone = project_tz, date_breaks = "1 month",
+                     date_labels = "%b") +
+    labs(title = paste("Raw recorded values -", plot_year),
+         subtitle = "All series on one y-axis; original sensor baselines retained",
+         caption = "All nonmissing raw readings; black crosses mark nonzero error flags",
+         x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)") +
+    legend_compact()
+
+  year_filename <- paste0("00_raw_signal_qc_shared_scale_", plot_year, ".png")
+  ggsave(report_path(year_filename), plot = p_year,
+         width = 14, height = 6, dpi = 300)
+  print(p_year)
+}
+```
+
 ## Gaps between observations
 
 The recovery curve estimates the share of missing `reso` slots covered by each interpolation threshold. The gap length plot and timeline show duration and timing. `focus_doy_window` adds a view classified by each gap's ending timestamp. Use the `01b_` map for missingness across the full deployment, including periods before the first or after the last reading.
