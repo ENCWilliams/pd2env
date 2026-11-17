@@ -17,6 +17,12 @@ Keep private inputs under ignored `data/` or outside the repository. The default
 
 `00_` loads shared defaults, applies `settings_local.R` if present, then validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing local settings, rerun setup and the affected stages.
 
+[`.renvignore`](.renvignore) tells renv which files to examine for package requirements, using filename and location rules. It includes root-level R Markdown notebooks whose names start with two digits, `helpers_*.R` files in the project root, and `.Rprofile`.
+
+It does not recognize personal scripts. For example, `scratch_plots.R` is excluded because its name does not match, while `helpers_experiment.R` would still be included.
+
+Files outside those patterns do not contribute package requirements when you run `renv::snapshot()`. Keep those naming patterns reserved for workflow code, extend the allowlist when needed, and review the generated lockfile changes before committing.
+
 Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `ragg`. Notebook figures use the `ragg_png` device; `ggsave()` selects ragg for PNGs when it is installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**. [Font rendering](https://systemfonts.r-lib.org/articles/systemfonts.html)
 
 ## Shared stages

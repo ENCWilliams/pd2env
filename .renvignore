@@ -1,0 +1,5 @@
+# Scan numbered workflow notebooks and shared R sources so private files and generated outputs do not add dependencies. Extend this allowlist when adding another source location.
+/*
+!/[0-9][0-9]*.Rmd
+!/helpers_*.R
+!/.Rprofile
