@@ -27,6 +27,16 @@ site_id <- NULL
 
 ### Input locations
 
+`here::here()` builds a path starting at the project folder containing `pd2env.Rproj`. Put each subfolder name in separate quotes, separated by commas, followed by the filename.
+
+For example, if you saved the deployment CSV directly in the project's `data/` folder, use:
+
+```r
+deployment_metadata_file <- here::here("data", "deployments.csv")
+```
+
+This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. This setting points to an existing file; it does not create the CSV.
+
 ```{r required-site-settings}
 # Required for 01a_: folder containing original TOMST downloads and available evidence.
 raw_dendro_dir <- NULL
