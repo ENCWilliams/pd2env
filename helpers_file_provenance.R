@@ -502,16 +502,16 @@ provenance_history <- function(result) {
 provenance_empty_decisions <- function() tibble::tibble(signature = character(), file_id = character(),
   action = character(), accepted_sn = character(), reason = character(), reviewed_at = character())
 
-inventory_file_provenance <- function(data_dirs, evidence_dirs = character(), reference_dirs = character(),
+inventory_file_provenance <- function(data_dirs, evidence_dirs = character(),
                                     output_sns = NULL, review_path = NULL, cache_dir = tempfile("provenance-cache-"),
                                     progress = TRUE) {
   needed <- c("digest", "dplyr", "tibble", "stringr", "lubridate")
   missing <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing)) stop("Install required packages: ", paste(missing, collapse = ", "))
   dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+  # Extra supporting files provide evidence; only input exports are output candidates.
   inventory <- dplyr::bind_rows(provenance_inventory(data_dirs, "input"),
-    if (length(evidence_dirs)) provenance_inventory(evidence_dirs, "evidence"),
-    if (length(reference_dirs)) provenance_inventory(reference_dirs, "reference")) |>
+    if (length(evidence_dirs)) provenance_inventory(evidence_dirs, "evidence")) |>
     dplyr::distinct(path, .keep_all = TRUE)
   inputs <- inventory[inventory$kind == "data" & inventory$role == "input", ]
   if (!nrow(inputs)) stop("No data_ CSV exports found in the input folders.")
@@ -541,7 +541,7 @@ inventory_file_provenance <- function(data_dirs, evidence_dirs = character(), re
   }
   result <- list(base_files = inputs, state = state, inventory = inventory, output_sns = output_sns,
     signature = signature, review_path = review_path, decisions = decisions,
-    source_roots = unique(normalizePath(c(data_dirs, evidence_dirs, reference_dirs), winslash = "/", mustWork = TRUE)),
+    source_roots = unique(normalizePath(c(data_dirs, evidence_dirs), winslash = "/", mustWork = TRUE)),
     stale_reviews = decisions[decisions$signature != signature, ],
     matches = tibble::tibble(), examples = tibble::tibble(),
     attempts = tibble::tibble(), history = tibble::tibble(), progress = progress,
@@ -592,10 +592,10 @@ check_file_provenance_identity <- function(result) {
   result
 }
 
-inspect_file_provenance <- function(data_dirs, evidence_dirs = character(), reference_dirs = character(),
+inspect_file_provenance <- function(data_dirs, evidence_dirs = character(),
                                     output_sns = NULL, review_path = NULL, cache_dir = tempfile("provenance-cache-"),
                                     progress = TRUE) {
-  result <- inventory_file_provenance(data_dirs, evidence_dirs, reference_dirs,
+  result <- inventory_file_provenance(data_dirs, evidence_dirs,
     output_sns, review_path, cache_dir, progress)
   result <- check_file_provenance_identity(result)
   result$stages <- c(result$stages, "containment")

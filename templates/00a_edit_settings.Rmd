@@ -37,6 +37,8 @@ deployment_metadata_file <- here::here("data", "deployments.csv")
 
 This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. This setting points to an existing file; it does not create the CSV.
 
+**Keep the raw TOMST data and supporting download documents under the same overall folder, and point `raw_dendro_dir` at that folder.** Supporting files include available command/binary records and download logs. The data and supporting files may be in separate subfolders; `01a_` searches all subfolders automatically.
+
 ```{r required-site-settings}
 # Required for 01a_: folder containing original TOMST downloads and available evidence.
 raw_dendro_dir <- NULL
@@ -62,15 +64,11 @@ The signs are reversed in these names: `Etc/GMT+8` means UTC−8, while `Etc/GMT
 # Default: UTC. Change if the site's fixed standard-time zone differs.
 project_tz <- "UTC"
 
-# Default: no additional evidence/reference folders; these folders are read-only.
-provenance_evidence_dirs <- character()
-provenance_reference_dirs <- character()
+```
 
-# Default NULL: use deployment sensors when available, otherwise all input sensors.
-provenance_output_sns <- NULL
-# Default: save reviewed provenance decisions in the 01a_ report folder.
-provenance_review_file <- here::here("01a_resolution_reports", "approved_reviews.rds")
+### Other pipeline defaults
 
+```{r other-pipeline-defaults}
 # Defaults: standard deployment headers, ISO dates and DBH in centimetres.
 deployment_column_map <- c(
   sensor_sn    = "sensor_sn",

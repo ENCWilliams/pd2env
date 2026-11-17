@@ -10,7 +10,7 @@ The project disables workspace restoration and saving to avoid reusing objects f
 
 1. Open `pd2env.Rproj` in RStudio with R 4.5.2. Project startup creates `00a_edit_settings.Rmd` from the [public starter](templates/00a_edit_settings.Rmd) if it is missing and preserves an existing file. Follow the [package environment instructions](#r-package-environment).
 2. Edit the private `00a_edit_settings.Rmd` using the explanations beside each setting, save it, then run [00b Load and Check Settings](00b_load_and_check_settings.Rmd) to load and check your choices. You do not need to knit `00a_`.
-3. Supply original TOMST `data_` files and available command/binary evidence. Additional evidence and reference folders are optional. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
+3. Keep original TOMST `data_` files and supporting download documents, including available command/binary records and download logs, under the same overall folder selected by `raw_dendro_dir`. They may be in separate subfolders; all subfolders are searched automatically. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
 4. Run the stages below in order and review each stage's reports. Stop after `02_` if you only need package inputs.
 
 Keep private inputs under ignored `data/` or outside the repository. The default output folders and correction registry are ignored. `00a_edit_settings.Rmd` keeps site-specific paths and choices outside normal code commits, so workflow updates can preserve your configuration and the same code can serve other sites.

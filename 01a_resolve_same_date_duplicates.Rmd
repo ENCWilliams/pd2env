@@ -67,17 +67,14 @@ Missing positive confirmation alone does not require review. For an unconfirmed 
 
 ### Inventory
 
+Exports and supporting download records are read from `raw_dendro_dir`, including subfolders. Deployment metadata supplies the output sensors; without it, all input sensors are eligible. Manual review decisions are saved automatically as `approved_reviews.rds` in this stage's report folder.
+
 ```{r inventory-exports}
-output_sns <- provenance_output_sns
-if (is.null(output_sns) && !is.null(deployments)) {
-  output_sns <- unique(deployments$sensor_sn)
-}
+output_sns <- if (is.null(deployments)) NULL else unique(deployments$sensor_sn)
 result <- inventory_file_provenance(
   data_dirs = raw_dendro_dir,
-  evidence_dirs = provenance_evidence_dirs,
-  reference_dirs = provenance_reference_dirs,
   output_sns = output_sns,
-  review_path = provenance_review_file,
+  review_path = file.path(out_dir, "approved_reviews.rds"),
   cache_dir = cache_dir
 )
 inventory <- result$inventory
