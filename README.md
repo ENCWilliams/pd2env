@@ -9,7 +9,7 @@ It is designed to support reproducible processing. The workflow ends at the merg
 The project disables workspace restoration and saving to avoid reusing objects from earlier runs. Start each full run in a fresh R session.
 
 1. Open `pd2env.Rproj` in RStudio with R 4.5.2 and follow the [package environment instructions](#r-package-environment).
-2. Copy [templates/settings_local.R](templates/settings_local.R) to `settings_local.R` in the project root. Put your site ID, input paths and any other overrides there. Shared defaults and their explanations remain in [Setup](00_project_setup.Rmd).
+2. Run [Setup](00_project_setup.Rmd) to create `settings_local.R` beside `pd2env.Rproj` if it is missing. Edit that local file with your site ID, input paths and any other overrides. Setup explains how these replace shared defaults; existing local settings are preserved.
 3. Supply original TOMST `data_` files and available command/binary evidence. Additional evidence and reference folders are optional. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
 4. Run the stages below in order and review each stage's reports. Stop after `02_` if you only need package inputs.
 

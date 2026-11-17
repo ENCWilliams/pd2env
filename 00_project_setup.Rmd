@@ -5,7 +5,7 @@ date: "`r Sys.Date()`"
 output: html_document
 ---
 
-Configure one site per run in the ignored `settings_local.R` file. Copy [the starter template](templates/settings_local.R) to the project root if needed. Keep the shared defaults below in Git; put personal overrides in the local file.
+This workflow processes one site per run. Put your site settings and input paths in `settings_local.R`, in the same folder as `pd2env.Rproj`. The [Personal settings](#personal-settings) section creates that file from [the starter template](templates/settings_local.R) when it is missing. Fill in your local settings and supply the inputs, then rerun setup before processing. The settings below provide the shared defaults.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -28,7 +28,7 @@ project_tz <- "UTC"
 # Indicate the site name or id, which will be used to name output files and appear on plots.
 site_id <- NULL
 
-# Point to the original private inputs, two folders: one with the raw TOMST dendrometer files (all prefixes and savelog should be included), and the other with the raw FLUXNET product files.
+# Original TOMST download folder, including available evidence, and FLUXNET CSV file.
 raw_dendro_dir     <- NULL
 fluxnet_input_file <- NULL
 
@@ -162,7 +162,34 @@ plot_years <- NULL
 
 ## Personal settings
 
-The local file can override any setting above, including column mappings, processing windows and review selections. Use assignments with the same lowercase names. It is optional, stays on disk when switching branches, and is not included in ordinary Git commits. After changing it, rerun setup and the affected stages; the exclusion and detail-review steps reload their own local choices.
+Save your site ID, timezone, input paths and deployment CSV location in `settings_local.R`. You can also add any setting above when you want to override its default, including column mappings, processing windows and plot choices. Use the same lowercase setting names.
+
+| File | Purpose |
+|---|---|
+| `00_project_setup.Rmd` | Shared defaults and explanations |
+| `templates/settings_local.R` | Starter used to create a missing local file |
+| `settings_local.R`, beside `pd2env.Rproj` | Your saved site settings and overrides; ignored by Git |
+
+### Create local settings
+
+Run this chunk to create the local file if it is missing. An existing file is preserved. Edit and save your values in that file, then rerun setup.
+
+```{r prepare-local-settings}
+# Create a starter only when the local settings file is missing.
+if (!file.exists(here("settings_local.R"))) {
+  file.copy(here("templates", "settings_local.R"), here("settings_local.R"),
+            overwrite = FALSE)
+  message("Edit settings_local.R with your site settings, then rerun setup.")
+}
+```
+
+### Load local settings
+
+Setup defines the shared defaults first, loads your local assignments next, and validates the resulting settings afterward. A local assignment replaces the matching default in memory; settings omitted from the local file keep their defaults. The shared defaults remain in this notebook.
+
+For example, the shared default `plot_l1_diagnostics <- TRUE` displays L1 plots. Save `plot_l1_diagnostics <- FALSE` in `settings_local.R` to skip them for your run.
+
+The local file stays on disk when switching branches. After editing it, rerun setup and the affected stages; exclusion and detail-review chunks reload their own local choices.
 
 ```{r local-settings}
 load_local_settings()
