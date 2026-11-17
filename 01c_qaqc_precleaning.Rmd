@@ -770,35 +770,17 @@ if (nrow(gaps) == 0) {
 }
 ```
 
-## Signal QC summary
+## Raw-signal descriptive summary
 
-Review the first matching flag and the underlying metrics. Batch medians affect amplitude, range, and noise checks. Correlation depends on how similarly co-located trees and organs respond. The flat-run check uses one day's expected readings at the instrument cadence. Set exclusions after review.
+These tables describe available readings by series, once using all nonmissing readings and once using only zero-flag readings. Review them with the raw traces and missingness reports before setting exclusions.
+
+Displacement summaries and `diff_sd` use micrometres. `diff_sd` describes variability between successive available readings. `longest_flat_run` counts identical values in successive available rows; consult the gap report for timestamp continuity. Daily amplitudes use each project-local day's available maximum minus minimum, including partial days.
+
+Both complete tables are printed and saved as `raw_signal_qc_all.csv` and `raw_signal_qc_clean.csv`, using the shared report prefix and date suffix. They replace the earlier suspect-only reports.
 
 ```{r raw-signal-qc-table}
-# Summarize both the full and zero-flag traces.
+# Summarize the full and zero-flag traces for manual review.
 summarize_raw_qc <- function(df) {
-
-  full_day_raw_readings <- 1440 / expected_raw_sampling_interval_minutes
-
-  # Align to the processing grid and retain each series' strongest correlation.
-  cor_tbl <- df %>%
-    mutate(ts_grid = lubridate::floor_date(ts, paste(reso, "minutes"))) %>%
-    group_by(tree_id, ts_grid) %>%
-    summarise(value = mean(value, na.rm = TRUE), .groups = "drop") %>%
-    tidyr::pivot_wider(names_from = tree_id, values_from = value) %>%
-    select(-ts_grid)
-
-  if (ncol(cor_tbl) >= 2) {
-    cm <- cor(cor_tbl, use = "pairwise.complete.obs")
-    diag(cm) <- NA
-    max_cor_tbl <- tibble(
-      tree_id = colnames(cm),
-      max_cor = apply(cm, 2, function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE))
-    )
-  } else {
-    max_cor_tbl <- tibble(tree_id = character(), max_cor = numeric())
-  }
-
   # Use the site's calendar day for daily amplitudes.
   daily_amp_tbl <- df %>%
     mutate(day = as.Date(ts, tz = project_tz)) %>%
@@ -816,52 +798,27 @@ summarize_raw_qc <- function(df) {
       last_val         = last(value),
       net_change       = last(value) - first(value),
       range            = max(value) - min(value),
-      noise_sd         = sd(diff(value), na.rm = TRUE),
+      diff_sd          = sd(diff(value), na.rm = TRUE),
       longest_flat_run = max(rle(value)$lengths),
       .groups          = "drop"
     ) %>%
     left_join(daily_amp_tbl, by = "tree_id") %>%
-    left_join(max_cor_tbl,   by = "tree_id") %>%
-    mutate(
-      flag = case_when(
-        net_change < 0                                      ~ "SUSPECT: net shrinkage",
-        median_daily_amp < 0.25 * median(median_daily_amp)  ~ "SUSPECT: low daily amplitude",
-        longest_flat_run > full_day_raw_readings            ~ "SUSPECT: stuck/repeated values",
-        !is.na(max_cor) & max_cor < 0.5                     ~ "SUSPECT: uncorrelated with peers",
-        range < 0.25 * median(range)                        ~ "SUSPECT: flat/low relative range",
-        noise_sd > 2 * median(noise_sd)                     ~ "SUSPECT: high noise",
-        TRUE                                                ~ "ok"
-      )
-    ) %>%
-    arrange(flag, net_change)
+    arrange(tree_id)
 }
 
 raw_qc_all   <- summarize_raw_qc(raw_all)
 raw_qc_clean <- summarize_raw_qc(raw_clean)
 
-cat("Raw-signal QC summary - ALL rows incl. errflag (review SUSPECT sensors before trusting output):\n")
+cat("Raw-signal descriptive summary - all nonmissing readings:\n")
 pander(raw_qc_all)
 
-cat("\nRaw-signal QC summary - errflag rows excluded (review SUSPECT sensors before trusting output):\n")
+cat("\nRaw-signal descriptive summary - zero-flag readings:\n")
 pander(raw_qc_clean)
 
-suspect_qc_all <- raw_qc_all %>% filter(flag != "ok")
-if (nrow(suspect_qc_all) == 0) {
-  cat("No suspect sensors found (ALL rows variant). No report generated.\n")
-} else {
-  p <- report_path("raw_signal_suspect_qc_all.csv")
-  fwrite(suspect_qc_all, p)
-  cat("Wrote", basename(p), "to", out_dir, "\n")
-}
-
-suspect_qc_clean <- raw_qc_clean %>% filter(flag != "ok")
-if (nrow(suspect_qc_clean) == 0) {
-  cat("No suspect sensors found (errflag-excluded variant). No report generated.\n")
-} else {
-  p <- report_path("raw_signal_suspect_qc_clean.csv")
-  fwrite(suspect_qc_clean, p)
-  cat("Wrote", basename(p), "to", out_dir, "\n")
-}
+# Keep a complete record of both review tables.
+write_csv(raw_qc_all, report_path("raw_signal_qc_all.csv"))
+write_csv(raw_qc_clean, report_path("raw_signal_qc_clean.csv"))
+cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 ```
 
 ## Reviewed series exclusions
