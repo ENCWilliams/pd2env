@@ -8,7 +8,7 @@ Export all three formats in `02_` and set the comparison window in `process_peri
 ```{r setup, message=FALSE}
 library(here)
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_project_setup.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```

@@ -11,7 +11,7 @@ Check every export against its download evidence before comparing copies and sho
 knitr::opts_chunk$set(echo = TRUE)
 library(here)
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"))
+source_rmd_chunks(here("00b_project_setup.Rmd"))
 source(here("helpers_provenance_packets.R"))
 source(here("helpers_file_provenance.R"))
 ```
@@ -20,7 +20,7 @@ source(here("helpers_file_provenance.R"))
 
 ```{r directories}
 if (is.null(raw_dendro_dir) || !dir.exists(raw_dendro_dir)) {
-  stop("Set raw_dendro_dir in settings_local.R to an existing folder.")
+  stop("Set raw_dendro_dir in 00a_project_settings.Rmd to an existing folder.")
 }
 resolved_dir <- here("01a_same_date_resolved")
 out_dir <- here("01a_resolution_reports")

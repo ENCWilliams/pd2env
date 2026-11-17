@@ -1,6 +1,6 @@
 # Deployment metadata
 
-A deployment links one logger to one tree and organ for a dated interval. Each run uses one site. In `settings_local.R`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Setup notebook](../00_project_setup.Rmd)
+A deployment links one logger to one tree and organ for a dated interval. Each run uses one site. In `00a_project_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Setup notebook](../00b_project_setup.Rmd)
 
 ## CSV contract
 

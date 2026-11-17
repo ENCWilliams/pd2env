@@ -3,12 +3,12 @@ title: "Batch native outputs with dendrometeR"
 output: html_document
 ---
 
-Set `process_period` in `settings_local.R` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
+Set `process_period` in `00a_project_settings.Rmd` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_project_setup.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```

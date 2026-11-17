@@ -15,7 +15,7 @@ library(readr)
 library(here)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"), envir = globalenv())
+source_rmd_chunks(here("00b_project_setup.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 
@@ -109,11 +109,10 @@ print(paste("Wrote", length(l1_list), "L1 file(s) to", out_dir))
 
 ## Inspect L1
 
-Use the native plots to check gaps and channels before running L2. The plots appear inline or on the active graphics device. Set `plot_l1_diagnostics = FALSE` in `settings_local.R` to skip this display. This chunk reloads the setting, so an existing `l1_list` can be reviewed without repeating alignment.
+Use the native plots to check gaps and channels before running L2. The plots appear inline or on the active graphics device. Set `plot_l1_diagnostics = FALSE` in `00a_project_settings.Rmd` to skip this display. This chunk reloads the setting, so an existing `l1_list` can be reviewed without repeating alignment.
 
 ```{r plot-l1, fig.width=12, fig.height=6}
 # Reload the display choice without rerunning alignment.
-source_rmd_chunks(here("00_project_setup.Rmd"), chunks = "treenetproc-l1-plot-settings")
 load_local_settings(settings = "plot_l1_diagnostics")
 
 if (plot_l1_diagnostics) {

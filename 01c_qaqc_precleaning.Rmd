@@ -16,7 +16,7 @@ library(pander)
 library(here)         # project-root-relative paths (anchors on .Rproj file)
 
 source(here("helpers_setup.R"))
-source_rmd_chunks(here("00_project_setup.Rmd"))
+source_rmd_chunks(here("00b_project_setup.Rmd"))
 
 source(here("helpers_raw_data.R"))
 source(here("helpers_precleaning.R"))
@@ -28,7 +28,7 @@ theme_set(theme_paper())
 
 ## Inputs and reports
 
-Open `pd2env.Rproj` for project-relative paths. Settings come from `00_`.
+Open `pd2env.Rproj` for project-relative paths. `00b_` loads your saved `00a_` settings.
 
 ```{r project-directories}
 full_series_dir <- here("01b_full_series")
@@ -858,11 +858,10 @@ cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 
 ## Reviewed series exclusions
 
-Set `series_to_exclude` in `settings_local.R` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
+Set `series_to_exclude` in `00a_project_settings.Rmd` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
 
 ```{r identify-files-to-exclude-from-treenetproc-step}
 
-source_rmd_chunks(here("00_project_setup.Rmd"), chunks = "series-exclusions")
 load_local_settings(settings = "series_to_exclude")
 
 unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)

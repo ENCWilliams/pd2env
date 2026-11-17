@@ -9,7 +9,7 @@ Read each figure by tree/organ series across columns and native quantity across 
 
 ## Run
 
-Select all three `package_outputs` and the comparison window in `process_period` in `settings_local.R`. Use `process_series` to limit the series if needed. Run through `02_`, then `04_`. The date check does not enforce a growing season; review the native functions' assumptions, especially before gap filling. Check `processing_status.csv` and the native results before reading the figure. [Run order](../README.md#start-here)
+Select all three `package_outputs` and the comparison window in `process_period` in `00a_project_settings.Rmd`. Use `process_series` to limit the series if needed. Run through `02_`, then `04_`. The date check does not enforce a growing season; review the native functions' assumptions, especially before gap filling. Check `processing_status.csv` and the native results before reading the figure. [Run order](../README.md#start-here)
 
 Each series is trimmed to its observed endpoints within the selected period. Coverage can differ by series. The batch checks export settings and checkpoint hashes.
 

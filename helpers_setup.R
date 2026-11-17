@@ -19,13 +19,16 @@ source_rmd_chunks <- function(rmd_path, envir = parent.frame(), chunks = NULL) {
   eval(parse(text = code_lines), envir = envir)
 }
 
-# Apply personal overrides in the caller's environment, optionally for selected settings.
+# Read starter defaults and private settings, optionally copying only selected values.
 load_local_settings <- function(settings = NULL, envir = parent.frame()) {
-  path <- here::here("settings_local.R")
-  if (!file.exists(path)) return(invisible(NULL))
-
+  path <- here::here("00a_project_settings.Rmd")
+  if (!file.exists(path)) {
+    stop("Open pd2env.Rproj in a fresh R session to create 00a_project_settings.Rmd, then edit its settings.")
+  }
   local_settings <- new.env(parent = envir)
-  sys.source(path, envir = local_settings)
+  source_rmd_chunks(here::here("templates", "00a_project_settings.Rmd"),
+                    envir = local_settings)
+  source_rmd_chunks(path, envir = local_settings)
   values <- as.list(local_settings)
   if (!is.null(settings)) {
     values <- values[intersect(settings, names(values))]
@@ -50,7 +53,7 @@ read_stage_rds <- function(path) {
   x
 }
 
-# Default to the caller's output directory; 00_ supplies the naming settings.
+# Default to the caller's output directory; 00a_ supplies the naming settings.
 report_path <- function(filename, dir = NULL) {
   if (is.null(dir)) dir <- get0("out_dir", envir = parent.frame(), inherits = TRUE)
   if (is.null(dir)) {
