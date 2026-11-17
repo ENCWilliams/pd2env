@@ -470,7 +470,7 @@ cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
 
 ## Raw signal
 
-Compare the full and zero-flag traces, and use the marked flags to locate differences. Review flat runs, shifts, noise, and drift alongside the numeric summaries. Each facet has its own y-axis.
+One faceted overview shows all nonmissing readings, with coloured points and drop-lines marking nonzero error flags when present. Review flat runs, shifts, variability and drift alongside the descriptive summaries below. Each facet has its own y-axis. This replaces the separate all-row, zero-flag and overlaid faceted plots.
 
 ```{r raw-signal-qc-plots}
 
@@ -497,85 +497,43 @@ raw_readings <- map_dfr(files, function(f) {
 raw_all <- raw_readings %>% filter(!is.na(value))
 raw_clean <- raw_all %>% filter(errflag == 0)
 
-# Use the shared tree palette. Facet labels identify each series.
-plot_raw <- function(df, title, subtitle, fname) {
-  p <- ggplot(df, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.2) +
-    facet_wrap(~ tree_id, scales = "free_y") +
-    scale_color_tree(df$tree_id) +
-    labs(title = title, subtitle = subtitle, x = NULL, y = "Raw value (µm)") +
-    legend_compact()
-  ggsave(report_path(fname), plot = p, width = 14, height = 10)
-  cat("Wrote", fname, "to", out_dir, "\n")
-  p
-}
-
-plot_raw(raw_all,
-         "Raw signal by sensor — all rows",
-         "All rows, including errflag != 0",
-         "00_raw_signal_qc_facets_all.png")
-
-plot_raw(raw_clean,
-         "Raw signal by sensor — flagged rows removed",
-         "errflag != 0 rows removed",
-         "00_raw_signal_qc_facets_clean.png")
-
-# Mark flags on the full trace, using each facet's own baseline.
-panel_floor <- raw_all %>%
-  group_by(tree_id) %>%
-  summarise(y_floor = min(value, na.rm = TRUE), .groups = "drop")
-
-flagged_points <- raw_all %>%
-  filter(errflag != 0) %>%
-  left_join(panel_floor, by = "tree_id")
-
-# Open the flag colour scale after drawing the tree traces.
+# Show the full trace; facet labels identify each series without a second legend.
 p_flags <- ggplot(raw_all, aes(ts, value)) +
   geom_line(aes(color = tree_id), linewidth = 0.2) +
-  scale_color_tree(raw_all$tree_id) +
-
-  new_scale_color() +
-
-  geom_segment(
-    data = flagged_points,
-    aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
-    linewidth = 0.3
-  ) +
-  geom_point(
-    data = flagged_points,
-    aes(x = ts, y = value, color = factor(errflag)),
-    size = 1.2
-  ) +
+  scale_color_tree(raw_all$tree_id, guide = "none") +
   facet_wrap(~ tree_id, scales = "free_y") +
-  scale_color_flag(flagged_points$errflag) +
-  labs(title = "error flag locations",
-       subtitle = "Drop-lines mark errflag != 0 rows, coloured by flag code",
-       x = NULL, y = "Raw value (µm)") +
+  scale_x_datetime(timezone = project_tz) +
+  labs(title = "Raw signal with flagged readings",
+       subtitle = "All nonmissing readings; points and drop-lines mark nonzero error flags",
+       x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)") +
   legend_compact()
 
-ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags, width = 14, height = 10)
-cat("Wrote 00_raw_signal_qc_facets_error_flags.png to", out_dir, "\n")
-p_flags
+# Add the flag colour scale only when there are flagged readings to display.
+flagged_points <- raw_all %>% filter(errflag != 0)
+if (nrow(flagged_points) > 0) {
+  panel_floor <- raw_all %>%
+    group_by(tree_id) %>%
+    summarise(y_floor = min(value), .groups = "drop")
+  flagged_points <- flagged_points %>% left_join(panel_floor, by = "tree_id")
 
-# Draw the zero-flag trace over the full trace.
-raw_compare <- bind_rows(
-  raw_all   %>% mutate(variant = "All rows"),
-  raw_clean %>% mutate(variant = "errflag excluded")
-)
+  p_flags <- p_flags +
+    new_scale_color() +
+    geom_segment(
+      data = flagged_points,
+      aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
+      linewidth = 0.3
+    ) +
+    geom_point(
+      data = flagged_points,
+      aes(x = ts, y = value, color = factor(errflag)),
+      size = 1.2
+    ) +
+    scale_color_flag(flagged_points$errflag)
+}
 
-p_compare <- ggplot(raw_compare, aes(ts, value, color = variant)) +
-  geom_line(data = filter(raw_compare, variant == "All rows"), linewidth = 0.5, alpha = 0.8) +
-  geom_line(data = filter(raw_compare, variant == "errflag excluded"), linewidth = 0.25) +
-  facet_wrap(~ tree_id, scales = "free_y") +
-  scale_color_qual(raw_compare$variant, name = NULL) +
-  labs(title = "Effect of dropping flagged readings",
-       subtitle = "All rows vs errflag-excluded, same axis per series",
-       x = NULL, y = "Raw value (µm)") +
-  theme(legend.position = "bottom")
-
-ggsave(report_path("00_raw_signal_qc_facets_compare.png"), plot = p_compare, width = 14, height = 10)
-cat("Wrote 00_raw_signal_qc_facets_compare.png to", out_dir, "\n")
-p_compare
+ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags,
+       width = 14, height = 10, dpi = 300)
+print(p_flags)
 ```
 
 ### All series on a shared scale, by year
