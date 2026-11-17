@@ -58,6 +58,17 @@ dm <- read.csv(file.path(package_input_dir, "dendrometeR", "inputs.csv"),
 dm[] <- lapply(dm, as.numeric)
 ```
 
+## Later downloads
+
+Reuse the same [package environment](../README.md#r-package-environment) for new measurements. Save the current run's settings, correction CSV and results together before refreshing outputs.
+
+1. Make the later original downloads available under `raw_dendro_dir`, preserving vendor filenames, contents and earlier originals needed for the full history. Discovery is recursive. Keep available command/binary evidence with the downloads or in the configured evidence folders. Use `settings_local.R` to point at existing input locations.
+2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a logger is installed, moved, replaced or removed. Review series/date selections and figure settings in `settings_local.R`; a fixed `process_period` or `merge_period` will continue excluding later dates until updated.
+3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02_` for package-input handoff.
+4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in `03c_`; rerun its registry-reading chunk after editing. Run `03d_` before `05_` and confirm the selected dated export when several are present.
+
+New downloads can change earlier reconciled or processed values. Review the retained histories used for processing, including earlier readings that affect later running maxima, growth and TWD. Preserve previous correction decisions with their original run and review their applicability to the rebuilt record.
+
 ## Reruns
 
 Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses format version 2; package inputs with per-series formatting status use format version 6. Rerun `01c_` for checkpoints older than version 2, then `02_`. Package inputs older than version 6 need only `02_` when the checkpoint is already current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`; the shared mapping preserves package names and subfolders.
@@ -66,11 +77,17 @@ Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses f
 
 | Change | Rerun |
 |---|---|
+| New/revised TOMST downloads, input location or selected sensor roster | `01a_` onward, reviewing each handoff |
+| Deployment dates or reviewed starts, with the same sensor roster | `01b_` onward |
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
 | Flag, zero, or series exclusion policy | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
 | `process_series` or `process_period` | `02_` and the chosen processing route |
-| Raw sampling interval | `01b_` for raw coverage and `02_` for the dendrometeR grid |
+| Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid |
 | `reso` | `03a_` onward for the reviewed treenetproc route |
+| treenetproc cleaning settings | `03b_` onward; review corrections against the new L2 |
+| Correction CSV | Reload the registry in `03c_`, then rerun corrections, `03d_` and `05_` if used |
+| Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
+| FLUXNET input, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
 
 `focus_doy_window` adds a diagnostic view. The gap estimate assigns each gap to the window containing its ending timestamp.

@@ -8,14 +8,30 @@ It is designed to support reproducible processing. The workflow ends at the merg
 
 The project disables workspace restoration and saving to avoid reusing objects from earlier runs. Start each full run in a fresh R session.
 
-1. Open `pd2env.Rproj` with R 4.5.2 and run `renv::restore()`.
+1. Open `pd2env.Rproj` in RStudio with R 4.5.2 and follow the [package environment instructions](#r-package-environment).
 2. Copy [templates/settings_local.R](templates/settings_local.R) to `settings_local.R` in the project root. Put your site ID, input paths and any other overrides there. Shared defaults and their explanations remain in [Setup](00_project_setup.Rmd).
 3. Supply original TOMST `data_` files and available command/binary evidence. Additional evidence and reference folders are optional. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
 4. Run the stages below in order and review each stage's reports. Stop after `02_` if you only need package inputs.
 
 Keep private inputs under ignored `data/` or outside the repository. The default output folders and correction registry are ignored. Keep site settings out of shared source files.
 
+For new downloads in an existing project, follow the [later-download procedure](docs/precleaned_data.md#later-downloads).
+
 `00_` loads shared defaults, applies `settings_local.R` if present, then validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing local settings, rerun setup and the affected stages.
+
+## R package environment
+
+On first use or after pulling a changed `renv.lock`, allow renv to bootstrap when the project opens. `.Rprofile` activates the project library. Run these commands in the project's RStudio Console:
+
+```r
+# Restore recorded package versions, then report environment differences.
+renv::restore()
+renv::status()
+```
+
+Inspect reported differences, then restart R before processing. New measurements use the same package environment; change package versions deliberately and review the lockfile changes. Use the lockfile to restore dependencies in each checkout. Clean-environment restoration and full workflow validation remain pending.
+
+R and RStudio are installed separately. HTML reports need Pandoc; RStudio includes it, and `rmarkdown::pandoc_available()` checks availability. On Windows, Rtools45 may be needed to compile packages from source for R 4.5.x. Stage `05_` runs Python through reticulate; its script uses Python's standard library. External tools need their own setup alongside the restored R packages.
 
 [`.renvignore`](.renvignore) tells renv which files to examine for package requirements, using filename and location rules. It includes root-level R Markdown notebooks whose names start with two digits, `helpers_*.R` files in the project root, and `.Rprofile`.
 
@@ -45,7 +61,7 @@ Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `r
 
 Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates; processing requires an explicit window suited to the native functions. Rerun `02_` onward after changing the selection. Review gaps and seasonal assumptions before enabling filling. Comparison figures keep every selected series visible, with workflow blocks, native errors and warnings recorded in `processing_status.csv`.
 
-Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.1. Install the latter two in the active project library for their routes:
+Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.1. The latter two are not yet recorded in `renv.lock`; install them in a freshly restored project library when using their routes:
 
 ```r
 renv::install(c("dendRoAnalyst@2.0.0", "dendrometeR@1.1.1"), lock = FALSE)
