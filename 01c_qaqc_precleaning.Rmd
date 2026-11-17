@@ -474,8 +474,8 @@ Compare the full and zero-flag traces, and use the marked flags to locate differ
 
 ```{r raw-signal-qc-plots}
 
-# Keep repeated timestamps so stalls and flag differences remain visible.
-raw_all <- map_dfr(files, function(f) {
+# Keep repeated timestamps and missing readings for signal and timestamp reviews.
+raw_readings <- map_dfr(files, function(f) {
   sid <- unname(series_for_file[[basename(f)]])
   if (is.null(sid) || is.na(sid)) return(NULL)
 
@@ -486,14 +486,15 @@ raw_all <- map_dfr(files, function(f) {
         ts      = with_tz(ts, project_tz),   # UTC -> configured project clock
         value   = value,
         errflag = errflag   # preserve the code for diagnostic comparisons
-      ) %>%
-      filter(!is.na(value))  # NA check handled separately (see na_report); zeros kept, may be valid readings
+      )
   }, error = function(e) {
     message("  Skipped (raw read): ", basename(f), " - ", e$message)
     NULL
   })
 })
 
+# Signal plots use available values; timestamp review retains every parsed row.
+raw_all <- raw_readings %>% filter(!is.na(value))
 raw_clean <- raw_all %>% filter(errflag == 0)
 
 # Use the shared tree palette. Facet labels identify each series.
@@ -632,6 +633,82 @@ for (change_period in change_periods) {
          width = 14, height = 6, dpi = 300)
   print(p_change)
 }
+```
+
+## Missing timestamps at the instrument cadence
+
+Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. Off-grid timestamps are marked and counted separately; timestamps are not rounded. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
+
+Run lengths count absent grid slots, rather than the entire time between neighbouring observations. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `raw-signal-qc-plots` first to refresh `raw_readings`.
+
+```{r native-timestamp-gaps, fig.width=14, fig.height=5}
+raw_interval_minutes <- expected_raw_sampling_interval_minutes
+native_timestamps <- raw_readings %>% distinct(tree_id, ts)
+native_coverage <- native_timestamps %>%
+  group_by(tree_id) %>%
+  summarise(first_ts = min(ts), last_ts = max(ts), .groups = "drop")
+
+# Anchor the grid to local midnight, then restrict it to each recorded span.
+native_grid <- native_coverage %>%
+  mutate(ts = map2(first_ts, last_ts,
+                  ~ seq(floor_date(.x, "day"), .y,
+                        by = paste(raw_interval_minutes, "mins")))) %>%
+  unnest(ts) %>%
+  filter(ts >= first_ts) %>%
+  select(tree_id, ts)
+
+# Count consecutive absent slots across the full record, including year boundaries.
+missing_native <- native_grid %>%
+  anti_join(native_timestamps, by = c("tree_id", "ts")) %>%
+  group_by(tree_id) %>%
+  arrange(ts, .by_group = TRUE) %>%
+  mutate(gap_id = cumsum(coalesce(
+    as.numeric(difftime(ts, lag(ts), units = "mins")) != raw_interval_minutes,
+    TRUE
+  ))) %>%
+  ungroup()
+
+native_gap_runs <- missing_native %>% count(tree_id, gap_id, name = "run_length_rows")
+native_off_grid <- native_timestamps %>%
+  anti_join(native_grid, by = c("tree_id", "ts"))
+
+# Retain every recorded series, including those with no missing timestamps.
+native_gap_summary <- native_coverage %>%
+  select(tree_id) %>%
+  left_join(
+    native_gap_runs %>%
+      group_by(tree_id) %>%
+      summarise(n_gaps = n(), missing_rows = sum(run_length_rows),
+                mean_gap_rows = mean(run_length_rows),
+                longest_gap_rows = max(run_length_rows, 0L), .groups = "drop"),
+    by = "tree_id"
+  ) %>%
+  left_join(count(native_off_grid, tree_id, name = "off_grid_timestamps"),
+            by = "tree_id") %>%
+  mutate(interval_minutes = raw_interval_minutes,
+         across(c(n_gaps, missing_rows, mean_gap_rows, longest_gap_rows,
+                  off_grid_timestamps), ~ replace_na(.x, 0))) %>%
+  arrange(tree_id)
+
+pander(native_gap_summary)
+write_csv(native_gap_summary, report_path("native_gap_summary.csv"))
+
+p_native_gaps <- ggplot(native_coverage, aes(y = tree_id)) +
+  geom_segment(aes(x = first_ts, xend = last_ts, yend = tree_id),
+               color = "grey70", linewidth = 0.7) +
+  geom_point(data = missing_native, aes(x = ts),
+             shape = 4, size = 2, color = "#B4541E") +
+  geom_point(data = native_off_grid, aes(x = ts),
+             shape = 3, size = 1.5, color = "black") +
+  scale_x_datetime(timezone = project_tz, date_labels = "%b\n%Y") +
+  labs(title = "Missing timestamps at the instrument cadence",
+       subtitle = paste(raw_interval_minutes, "minute grid within each recorded span"),
+       caption = "Grey lines show recorded spans; orange crosses mark absent timestamps; black plus signs mark off-grid times",
+       x = paste0("Date (", project_tz, ")"), y = "Series")
+
+ggsave(report_path("missing_native_timestamps.png"), plot = p_native_gaps,
+       width = 14, height = 5, dpi = 300)
+print(p_native_gaps)
 ```
 
 ## Gaps between observations
