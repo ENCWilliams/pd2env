@@ -742,8 +742,9 @@ summarize_raw_qc <- function(df) {
     max_cor_tbl <- tibble(tree_id = character(), max_cor = numeric())
   }
 
+  # Use the site's calendar day for daily amplitudes.
   daily_amp_tbl <- df %>%
-    mutate(day = as.Date(ts)) %>%
+    mutate(day = as.Date(ts, tz = project_tz)) %>%
     group_by(tree_id, day) %>%
     summarise(amp = max(value) - min(value), .groups = "drop") %>%
     group_by(tree_id) %>%
