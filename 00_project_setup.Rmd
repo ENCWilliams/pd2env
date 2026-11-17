@@ -140,6 +140,13 @@ grow_seas_tol <- 0.20
 
 ## treenetproc review and figures
 
+Set `plot_l1_diagnostics = FALSE` in `settings_local.R` to skip the separate L1 plots in `03a_`. The default `TRUE` keeps them visible. This controls display only; alignment and saved L1 data are unchanged.
+
+```{r treenetproc-l1-plot-settings}
+# Control the separate L1 diagnostic display.
+plot_l1_diagnostics <- TRUE
+```
+
 For detail plots in `03b_`, set a series ID, local year, and any months to review.
 
 ```{r treenetproc-review-settings}
