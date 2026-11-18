@@ -18,7 +18,6 @@ check_growth_comparison <- function() {
   env$site_id <- "synthetic"
   env$project_tz <- "Etc/GMT+8"
   env$errflag_keep <- c(0, 34, 151)
-  env$drop_zero_values <- FALSE
   env$expected_raw_sampling_interval_minutes <- 15
   env$reso <- 30
   env$tol_out <- 10
@@ -42,7 +41,7 @@ check_growth_comparison <- function() {
       temperature = 12 + round(2 * sin(2 * pi * x / 96), 1), errflag = 0)
   }))
   env$process_period <- format(range(ts), tz = env$project_tz, format = "%Y-%m-%d %H:%M:%S")
-  write_csv(env$precleaning_settings(env$site_id, env$project_tz, env$errflag_keep, FALSE),
+  write_csv(env$precleaning_settings(env$site_id, env$project_tz, env$errflag_keep),
             file.path(env$precleaned_dir, "precleaning_settings.csv"))
   manifest <- distinct(data, series_id, site_id, tree_id, organ)
   write_csv(manifest, file.path(env$precleaned_dir, "series_manifest.csv"))

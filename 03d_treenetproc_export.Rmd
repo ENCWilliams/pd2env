@@ -2,10 +2,12 @@
 title: "treenetproc Aggregation and Export (corrected L2)"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
 library(tidyverse)
@@ -24,9 +26,22 @@ source(here("helpers_figures.R"))
 theme_set(theme_paper())
 ```
 
+## Settings used here
+
+These `00a_` settings control the export and figures. The Combine series chunk also displays the cleaning settings recorded with the export.
+
+```{r settings-used-here}
+tibble::lst(site_id, deployment_metadata_file, project_tz = project_tz_entered, reso,
+            precleaned_dir, package_input_dir, l2_corr_dir, agg_dir,
+            process_series, process_period, report_prefix, add_date_suffix,
+            grow_seas_tol, plot_years, focus_doy_window)
+```
+
 ## Read corrected L2
 
 Use the reviewed outputs from `03c_`.
+
+Compare the selected series in deployment metadata with the corrected L2 files. A missing or unexpected series matters because the combined export feeds the environmental merge.
 
 ```{r setup-directories}
 in_dir  <- l2_corr_dir   # corrected L2 written by 03c_
@@ -103,6 +118,8 @@ print(as.data.frame(run_meta))
 
 ## Review altered rows
 
+This project table counts the flags stored by treenetproc for each series. Use it to see how often automatic cleaning or manual review affected the exported readings.
+
 ```{r flag-summary}
 flag_summary <- combined_data %>%
   group_by(tree_id) %>%
@@ -126,7 +143,9 @@ cat("Wrote", basename(p), "to", out_dir, "\n")
 
 ## Estimate season timing
 
-`grow_seas()` skips the first year per series and uses years spanning more than 362 days. At `grow_seas_tol = 0.20`, it reports the first day above 20% and last day below 80% of annual `gro_yr`. Review running-maximum excursions before interpreting the estimates.
+treenetproc’s `grow_seas()` skips the first year per series and uses years spanning more than 362 days. At `grow_seas_tol = 0.20`, it reports the first day above 20% and last day below 80% of annual `gro_yr`. Review running-maximum excursions before interpreting the estimates.
+
+A series with too little annual coverage can have exported readings but no season estimate.
 
 ```{r growing-season}
 growing_season <- grow_seas(
@@ -163,6 +182,8 @@ print(paste("Growing-season data exported to:", growing_season_csv))
 ```
 
 ## Plot TWD and growth
+
+These are project figures made with ggplot2 from treenetproc’s `twd` and `gro_yr`. They summarize daily values after the CSV export. The scaled overlay expresses each quantity as a fraction of its own displayed maximum.
 
 | Figure | Shows |
 |---|---|
@@ -250,6 +271,7 @@ write_summary_plots <- function(plot_data, doy_window = NULL, suffix = "") {
       }
 
       ggsave(plot_path(paste0(stem, "_", site)), plot = p, width = 10, height = 6)
+      print(p)
     }
   }
 
@@ -270,6 +292,7 @@ write_summary_plots <- function(plot_data, doy_window = NULL, suffix = "") {
                            "; zero = stem at its running maximum"),
          x = NULL, y = "TWD (μm)")
   ggsave(plot_path("03_twd_boxplot_by_year"), plot = p_twd_box, width = 12, height = 6)
+  print(p_twd_box)
 
   period_growth <- plot_data %>%
     group_by(tree_id, year) %>%
@@ -289,6 +312,7 @@ write_summary_plots <- function(plot_data, doy_window = NULL, suffix = "") {
          x = "Growth (μm)", y = NULL) +
     legend_compact()
   ggsave(plot_path("04_growth_dotplot"), plot = p_growth_dot, width = 9, height = 5)
+  print(p_growth_dot)
 
   for (site in unique(plot_data$tree_id)) {
     p <- plot_data %>%
@@ -307,6 +331,7 @@ write_summary_plots <- function(plot_data, doy_window = NULL, suffix = "") {
            x = NULL, y = "TWD (μm)") +
       guides(fill = "none")
     ggsave(plot_path(paste0("05_twd_range_", site)), plot = p, width = 10, height = 8)
+    print(p)
   }
 
   # Scale each variable by its maximum within the displayed period.
@@ -336,6 +361,7 @@ write_summary_plots <- function(plot_data, doy_window = NULL, suffix = "") {
            x = NULL, y = "Share of series maximum") +
       legend_compact()
     ggsave(plot_path(paste0("06_growth_twd_overlay_", site)), plot = p, width = 10, height = 9)
+    print(p)
   }
 
   cat("Wrote summary figures for the", plot_period_label, "to", out_dir, "\n")

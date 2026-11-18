@@ -2,12 +2,14 @@
 title: "Merge Full Chronological Series"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 Combine `01a_` downloads by logger, assign observations to dated deployments, and write one file per tree and organ. [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
 library(tidyverse)
@@ -22,7 +24,19 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 source(here("helpers_raw_data.R"))
 ```
 
+## Settings used here
+
+These settings come from `00a_`. Setup calculates `logger_tz_code` from the site clock for comparison with the logger labels.
+
+```{r settings-used-here}
+tibble::lst(site_id, deployment_metadata_file, floor_offset_days, dbh_unit,
+            project_tz = project_tz_entered, logger_tz_code, expected_raw_sampling_interval_minutes,
+            report_prefix, add_date_suffix)
+```
+
 ## Directories
+
+Read the copies selected in `01a_`. Write the tree and organ series separately from the reports so `01c_` can find the files listed for this run.
 
 ```{r directories}
 resolved_data_dir <- here("01a_same_date_resolved")
@@ -89,6 +103,8 @@ assert_tz_qc(tz_report, halt = FALSE)
 
 ## Reconcile histories and assign deployments
 
+Downloads from the same logger can repeat a timestamp with different values. This project keeps the complete row with the most support. A tie goes first to the expected timezone label, then to the earliest download. The deployment dates tell us which tree and organ the logger measured at that time.
+
 ```{r merge}
 value_cols <- c("tz", "t1", "t2", "t3", "value", "ch8", "errflag")
 
@@ -101,7 +117,7 @@ source_filter_log <- list()
 for (sn in unique(file_info$serial)) {
   grp <- file_info %>% filter(serial == sn) %>% arrange(download_date)
 
-  # Source order starts with the earliest download. One file can span deployments.
+  # Read the oldest download first to settle ties later. Drop rows dated after their source download and log the counts.
   stacked <- map2_dfr(seq_len(nrow(grp)), grp$path, function(ord, p) {
     rec <- read_raw_file(p, log_exclusions = function(rows) {
       timestamp_exclusions[[p]] <<- rows %>% mutate(serial = sn)
@@ -148,6 +164,7 @@ for (sn in unique(file_info$serial)) {
   merged[, idx := seq_len(.N) - 1L]
   merged <- as_tibble(merged) %>% mutate(serial = sn, .before = 1)
 
+  # Match each chosen reading to the deployment in effect on its local date.
   assigned <- assign_deployments(
     merged, deployments, tz = project_tz, timestamp_col = "ts", serial_col = "serial"
   )
@@ -238,6 +255,8 @@ write_csv(series_manifest, file.path(full_series_dir, "series_manifest.csv"))
 ```
 
 ## Results
+
+Start with the count of disagreements and review any rows marked `fallback_earliest_unconfirmed`. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
 
 ```{r results}
 cat("Wrote", n_written, "full-series file(s) to", full_series_dir, "\n\n")

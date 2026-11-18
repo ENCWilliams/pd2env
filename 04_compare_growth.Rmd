@@ -1,6 +1,8 @@
 ---
 title: "Compare zero-growth and stem-cycle outputs"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 Export all three formats in `02_` and set the comparison window in `process_period`. Use `process_series` to limit the batch. Review the suitability of native gap filling for the selected period before enabling it. [Tested versions and installation](README.md#choose-what-to-run-next)
@@ -12,6 +14,19 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
+
+## Settings used here
+
+Check the common series and dates selected in `00a_`. The last line lists the grid and cleaning settings for the treenetproc comparison.
+
+```{r settings-used-here}
+tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
+            project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
+            process_series, process_period, fill_package_gaps,
+            reso, tol_jump, tol_out, lowtemp, frost_thr, interpol)
+```
+
+## Run the package methods
 
 The comparisons reuse the standalone package commands. Zero-growth pairs automatic treenetproc L1/L2 with dendRoAnalyst's `phase.zg()`. Stem-cycle pairs dendrometeR with dendRoAnalyst's `phase.sc()`.
 
@@ -47,6 +62,8 @@ stem_cycle_processors <- list(dendrometer = process_dendrometer,
   })
 ```
 
+The project runs the two comparisons separately on the selected series and dates. The treenetproc comparison starts from `02_` inputs and uses automatic cleaning, so manual corrections from `03c_` do not enter it.
+
 ```{r process}
 zero_growth <- run_growth_tracks(zero_growth_processors,
   quantities = growth_quantities[c("treenetproc", "dendroanalyst_zero_growth")])
@@ -58,6 +75,10 @@ save_growth_run(stem_cycle, file.path(out_dir, "stem_cycle"))
 print(zero_growth$status)
 print(stem_cycle$status)
 ```
+
+## Read the comparison plots
+
+The project draws both figures using values returned by the packages. A line follows reported growth over time. A point marks the magnitude at the end of a reported increment.
 
 Read each row in its native units and baseline. Every selected series stays visible, including workflow blocks, native errors, and absent events. Warnings and complete error messages are saved with the outcomes. The zero-growth plot shows growth lines; the stem-cycle plot shows native phase-3 increment magnitudes. Cycle boundaries can differ between packages. [Native output definitions](docs/growth_comparison.md)
 

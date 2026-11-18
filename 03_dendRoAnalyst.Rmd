@@ -1,6 +1,8 @@
 ---
 title: "Batch native growth outputs with dendRoAnalyst"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 Set `process_period` in `00a_edit_settings.Rmd` before exporting `dendRoAnalyst` inputs in `02_`. Review the selected period and gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
@@ -12,6 +14,20 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
+
+## Settings used here
+
+Check the series, dates and gap-filling choice loaded from `00a_` before running dendRoAnalyst.
+
+```{r settings-used-here}
+tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
+            project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
+            process_series, process_period, fill_package_gaps)
+```
+
+## Process one series with dendRoAnalyst
+
+`dm.na.interpolation()` prepares one series at the logger interval. The standalone run calls `phase.zg()` for zero-growth phases. The same function can call `phase.sc()` when `04_` requests stem cycles.
 
 ```{r native-commands}
 process_dendroanalyst <- function(x, id, fill_gaps,
@@ -40,6 +56,10 @@ process_dendroanalyst <- function(x, id, fill_gaps,
 }
 ```
 
+## Run the selected series
+
+The project runs the package commands for each selected series and saves the native results. Read the status table for warnings, gaps or errors before interpreting the figure.
+
 ```{r process}
 run <- run_growth_tracks(list(dendroanalyst = process_dendroanalyst),
                          quantities = growth_quantities["dendroanalyst_zero_growth"])
@@ -48,7 +68,7 @@ save_growth_run(run, out_dir)
 print(run$status)
 ```
 
-The plot shows native `ZG_phase$GRO` in millimetres. Saved results include observed and prepared data, gaps, and phase results. Check `processing_status.csv`. This standalone run uses zero-growth. `04_` also calls `phase.sc()` for its separate stem-cycle comparison with dendrometeR.
+The project plot shows dendRoAnalyst’s `ZG_phase$GRO` in millimetres. Saved results include observed and prepared data, gaps, and phase results. Check `processing_status.csv`. This standalone run uses zero-growth. `04_` also calls `phase.sc()` for its separate stem-cycle comparison with dendrometeR.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)

@@ -9,14 +9,14 @@
 | File | Contents |
 |---|---|
 | `precleaned_data.rds`, `precleaned_data.csv` | Long observations with typed R timestamps or explicit fixed-offset CSV timestamps |
-| `precleaning_settings.csv` | Format version, site, timezone, and flag and zero policies |
+| `precleaning_settings.csv` | Format version, site, timezone, retained error flags and the record of zero handling |
 | `precleaning_status.csv` | Row counts and status by series, including empty or failed series |
 | `series_manifest.csv`, `deployment_manifest.csv` | Series identity and deployment metadata |
 
 The observation columns are `series_id`, `site_id`, `tree_id`, `organ`, `ts`, `value`, `temperature`, and `errflag`. `value` is in micrometres and `temperature` is TOMST T1 in degrees Celsius. The RDS represents the original UTC instants in `project_tz`.
 
-- `errflag_keep` defaults to `c(0, 34, 151)`. The diagnostic plot compares all rows with zero-flag rows. Structural QC recognizes `0, 1, 34, 151`. These checks and retention settings serve different purposes.
-- `drop_zero_values` defaults to `FALSE`. When enabled, dendrometer zeros become `NA`. Rows missing both dendrometer and temperature are dropped.
+- `errflag_keep` defaults to `0`. To retain additional flags after review, list them in the private `00a_` notebook, for example `c(0, 34)`. Structural QC still recognizes `0, 1, 34, 151`.
+- A zero measurement stays zero on rows with a retained flag. Rows missing both dendrometer and temperature are dropped. In version 2 checkpoint metadata, `drop_zero_values` records `FALSE`. If an older checkpoint records `TRUE`, rerun `01c_` and `02_` to recover the original zeros.
 - Status counts start after timestamp QC and duplicate collapse. Earlier exclusions and expected raw coverage are in the `01b_` reports.
 - The checkpoint keeps observed times and source units. Package gridding and scientific processing happen later.
 

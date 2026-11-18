@@ -2,10 +2,12 @@
 title: "FLUXNET / Dendrometer Merge and Time Alignment"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
 library(reticulate)   # run the Python merge script from R
@@ -13,6 +15,16 @@ library(here)
 
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
+```
+
+## Settings used here
+
+Check the inputs, clock and FLUXNET selection loaded from `00a_` before running the merge.
+
+```{r settings-used-here}
+tibble::lst(site_id, fluxnet_input_file, agg_dir, python_output_dir,
+            project_tz = project_tz_entered, reso,
+            fluxnet_interval_anchor, fluxnet_columns, merge_period)
 ```
 
 ## Inputs and alignment
@@ -43,8 +55,6 @@ if (!is.null(merge_period)) {
   }
   merge_period_iso <- format_project_iso8601(merge_bounds, project_tz)
 }
-print(list(fluxnet_columns = fluxnet_columns, merge_period = merge_period,
-           interval_anchor = fluxnet_interval_anchor))
 ```
 
 ## Outputs
@@ -62,6 +72,8 @@ Files are written to `python_output_dir`.
 The merged tables retain both interval boundaries and leave gaps empty. Input and overlap checks run before final outputs are replaced. Coverage and row counts describe the selected window; merge metadata records the selection and full source-file checksums. With both settings `NULL`, outputs keep the original columns and complete period. CSV sources are scanned sequentially; unselected values are not retained in the join tables.
 
 Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only the interval anchor or merge selection requires rerunning `05_`.
+
+R passes the saved settings to the project’s Python script. The script matches the environmental interval to each dendrometer timestamp and writes the tables listed above.
 
 ```{r run-python-merge}
 # The Python entry point resolves paths from the project root.
@@ -88,4 +100,13 @@ Sys.setenv(
   PD2ENV_PYTHON_OUTPUT_DIR = as.character(python_output_dir)
 )
 py_run_file(here("python", "combine_amf_dendro.py"))
+```
+
+## Check the overlap
+
+Read `matched_grid_timestamps` for each series to see how many timestamps occur in both datasets. The counts describe time alignment even when an individual measurement is missing.
+
+```{r show-alignment-coverage}
+knitr::kable(readr::read_csv(file.path(python_output_dir, "alignment_coverage.csv"),
+                            col_types = readr::cols(series_id = readr::col_character())))
 ```

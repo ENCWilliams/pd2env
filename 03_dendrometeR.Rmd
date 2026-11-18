@@ -1,6 +1,8 @@
 ---
 title: "Batch native outputs with dendrometeR"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 Set `process_period` in `00a_edit_settings.Rmd` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
@@ -12,6 +14,20 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
+
+## Settings used here
+
+Check the series, dates and gap-filling choice loaded from `00a_` before running dendrometeR.
+
+```{r settings-used-here}
+tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
+            project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
+            process_series, process_period, fill_package_gaps)
+```
+
+## Identify stem cycles with dendrometeR
+
+`is.dendro()` checks the input format. If requested, `fill_gaps()` fills missing values before `phase_def()` identifies cycle phases. `cycle_stats()` supplies the phase magnitudes and end times.
 
 ```{r native-commands}
 process_dendrometer <- function(x, id, fill_gaps) {
@@ -34,6 +50,10 @@ process_dendrometer <- function(x, id, fill_gaps) {
 }
 ```
 
+## Run the selected series
+
+The project runs those commands for each selected series and saves the native results. The status table records where processing stopped if the package could not return an increment.
+
 ```{r process}
 run <- run_growth_tracks(list(dendrometer = process_dendrometer),
                          quantities = growth_quantities["dendrometer"])
@@ -42,7 +62,7 @@ save_growth_run(run, out_dir)
 print(run$status)
 ```
 
-The plot shows native phase-3 increments in micrometres at phase ends. Saved results include the input, phases, and cycle statistics. Check `processing_status.csv`.
+The project plot shows dendrometeR’s phase-3 increments in micrometres at phase ends. Saved results include the input, phases, and cycle statistics. Check `processing_status.csv`.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)

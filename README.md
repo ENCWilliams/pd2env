@@ -13,11 +13,13 @@ The project disables workspace restoration and saving to avoid reusing objects f
 3. Keep original TOMST `data_` files and supporting download documents, including available command/binary records and download logs, under the same overall folder selected by `raw_dendro_dir`. They may be in separate subfolders; all subfolders are searched automatically. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
 4. Run the stages below in order and review each stage's reports. Stop after `02_` if you only need package inputs.
 
+To work through a stage in RStudio, open its `.Rmd` and run the chunks from the top. Choose **Knit to HTML** to run the stage and save a preview beside the notebook. Knitting writes the stage’s usual outputs. Reopen the saved HTML to review it without processing again. In stages `00b_` through `05_`, code starts folded and results stay visible. Use **Code → Show All Code** in the preview, or change `code_folding: hide` to `code_folding: show` at the top of one `.Rmd` to change its default.
+
 Keep private inputs under ignored `data/` or outside the repository. The default output folders and correction registry are ignored. `00a_edit_settings.Rmd` keeps site-specific paths and choices outside normal code commits, so workflow updates can preserve your configuration and the same code can serve other sites.
 
 For new downloads in an existing project, follow the [later-download procedure](docs/precleaned_data.md#later-downloads).
 
-`00a_` holds your editable settings and their explanations. Its project-root copy is ignored by Git; only the generic starter under `templates/` is shared. `00b_` loads the starter defaults, reads your saved choices, validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing settings, rerun `00b_` and the affected stages.
+`00a_` groups editable settings by workflow stage and keeps shared settings such as the site clock together. Each stage shows the values it loaded. For example, `01c_` shows which error flags it will keep. Its project-root copy is ignored by Git; only the generic starter under `templates/` is shared. `00b_` loads the starter defaults, reads your saved choices, validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing settings, rerun `00b_` and the affected stages.
 
 ## R package environment
 

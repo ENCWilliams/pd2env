@@ -46,8 +46,7 @@ check_setup_loading <- function() {
             length(target$series_to_exclude) == 0L,
             length(target$review_months) == 0L,
             target$reso == 30,
-            identical(target$errflag_keep, c(0, 34, 151)),
-            identical(target$drop_zero_values, FALSE),
+            identical(target$errflag_keep, 0),
             !exists("read_stage_rds", envir = target, inherits = FALSE))
 
   # Settings remain user-adjustable in 00a_, without setup declaring them again.

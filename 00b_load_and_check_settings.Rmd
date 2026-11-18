@@ -2,12 +2,14 @@
 title: "Load and Check Settings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 **Edit and save `00a_edit_settings.Rmd`, then run this notebook to load and check those settings.** Opening `pd2env.Rproj` creates the private settings notebook if it is missing and preserves an existing copy. Later stages also load this setup.
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
 library(tidyverse)
@@ -23,14 +25,27 @@ Read the saved settings from `00a_`. The public starter supplies defaults for an
 load_local_settings()
 ```
 
+Check the values loaded from `00a_` before setup converts the site clock for R.
+
+```{r settings-used-here}
+tibble::lst(site_id, project_tz, expected_raw_sampling_interval_minutes, reso,
+            fluxnet_interval_anchor, focus_doy_window, errflag_keep)
+```
+
 ## Validate settings
 
-Check the selected clock and recording intervals, then derive timezone values used by later stages.
+Setup accepts a signed offset in hours (`"UTC-8"`) or hours and minutes (`"UTC+05:45"`) and converts it to minutes. For example, `"UTC+05:45"` gives 345 minutes, so the expected TOMST timezone code is 23 (345 divided by 15). Whole-hour offsets use R’s built-in zones. For a fractional offset, setup adds the zone to a temporary copy of the timezone database for this R session.
+
+Setup also checks the logger interval, analysis grid, FLUXNET interval choice, seasonal plot window and error flags. If a check stops here, correct the named value in `00a_` before running stages that use it.
 
 ```{r validate-project-settings}
 source(here("helpers_time_alignment.R"))
 source(here("helpers_raw_completeness.R"))
+
+# Keep the UTC label as entered for display in the stage notebooks.
+project_tz_entered <- project_tz
 project_utc_offset_minutes <- fixed_timezone_offset_minutes(project_tz)
+project_tz <- project_timezone_name(project_tz, project_utc_offset_minutes)
 logger_tz_code <- project_utc_offset_minutes / 15  # QC label in quarter-hours
 validate_expected_raw_sampling_interval(expected_raw_sampling_interval_minutes)
 validate_time_alignment(reso, fluxnet_interval_anchor)
@@ -46,16 +61,18 @@ if (!is.null(focus_doy_window) &&
 stopifnot(
   "errflag_keep must contain unique numeric codes." =
     is.numeric(errflag_keep) && length(errflag_keep) > 0L &&
-    all(is.finite(errflag_keep)) && !anyDuplicated(errflag_keep),
-  "drop_zero_values must be TRUE or FALSE." =
-    is.logical(drop_zero_values) && length(drop_zero_values) == 1L &&
-    !is.na(drop_zero_values)
+    all(is.finite(errflag_keep)) && !anyDuplicated(errflag_keep)
 )
 ```
 
 ## Deployment metadata
 
 Load and validate one CSV row per physical deployment. `01b_` uses these records to assign observations to tree and organ series. [Fields and date rules](docs/deployment_metadata.md)
+
+```{r deployment-settings-used-here}
+tibble::lst(deployment_metadata_file, deployment_column_map,
+            deployment_date_format, dbh_unit, floor_offset_days)
+```
 
 ```{r deployment-metadata}
 source(here("helpers_deployment.R"))
@@ -73,3 +90,5 @@ deployments <- if (is.null(deployment_metadata_file)) {
   )
 }
 ```
+
+Setup loaded `r NROW(deployments)` deployment rows. If `deployment_metadata_file` is `NULL`, `01a_` can inspect the raw downloads. `01b_` needs the deployment file to assign readings to trees.

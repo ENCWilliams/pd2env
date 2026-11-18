@@ -2,10 +2,14 @@
 title: "Raw QA/QC and Shared Precleaning"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-```{r setup, include=FALSE}
+Use this stage to decide which readings and series are suitable for all three packages. The checks, raw-signal plots and gap summaries are project code. The final chunk writes the shared precleaned data for `02_`.
+
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
 library(tidyverse)
@@ -24,6 +28,16 @@ source(here("helpers_precleaning.R"))
 source(here("helpers_figures.R"))
 
 theme_set(theme_paper())
+```
+
+## Settings used here
+
+Edit QC choices in `00a_`. The series exclusions are shown when you reload them after reviewing the plots.
+
+```{r settings-used-here}
+tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
+            reso, focus_doy_window, errflag_keep, precleaned_dir,
+            report_prefix, add_date_suffix)
 ```
 
 ## Inputs and reports
@@ -81,6 +95,8 @@ The merged CSV has nine semicolon-delimited fields. These checks report issues f
 | `value` | Signed integer dendrometer reading |
 | `ch8` | 206 in the current profile |
 | `errflag` | Integer. Unexpected codes are reported for review. |
+
+The following chunks define the checks listed above. Run them once from the top. The first results appear under **Preview input files**.
 
 ```{r preview-csv-files-fn}
 preview_csv_files <- function(files, n = 5) {
@@ -210,6 +226,8 @@ check_errflag_col <- function(df, orig_row) {
 }
 ```
 
+For each file, count the fields first so a misplaced delimiter cannot shift every column. Rows with nine fields then go through the individual checks.
+
 ```{r check-csv-file-fn}
 check_csv_file <- function(path) {
   raw <- readLines(path, warn = FALSE)
@@ -292,6 +310,8 @@ batch_check_csv <- function(files) {
 }
 ```
 
+For a closer look at one file, `print_issues(report, file_name)` shows its individual problems after the report has run. The next two functions shorten long lists of affected rows for the summary.
+
 ```{r print-issues-fn}
 print_issues <- function(report, file_name) {
   i <- match(file_name, report$file)
@@ -346,11 +366,15 @@ compact_row_ranges <- function(rows, max_runs = 10) {
 
 ### Preview input files
 
+Read the first five lines of each file to check that the timestamps, values and separators look as expected.
+
 ```{r preview-raw-format}
 preview_csv_files(files, n = 5)
 ```
 
 ### Review formatting issues
+
+The summary groups problems by file and field. Use the example and row ranges to locate repeated problems in the series file.
 
 ```{r data-format-check-report}
 report <- batch_check_csv(files)
@@ -381,6 +405,8 @@ if (nrow(issues_summary) == 0) {
 ```
 
 ## Missing values
+
+Count missing fields in each readable file. This catches a missing value in a recorded row. The timestamp check below looks for readings that were never recorded. Check any skipped-file messages before interpreting an empty report.
 
 ```{r na-check-report}
 check_na_by_file <- function(f) {
@@ -415,7 +441,9 @@ if (nrow(na_report) == 0) {
 
 ```
 
-## error flags
+## Error flags
+
+Count the logger flags before filtering. Use the counts and the signal plot to decide which flags to keep in `00a_`.
 
 ```{r error-flag-check-report}
 
@@ -456,7 +484,7 @@ if (nrow(flag_report) == 0) {
 
 ```
 
-Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")`. Signal plots compare all rows with zero-flag rows. The checkpoint retains `r paste(errflag_keep, collapse = ", ")` under the current `errflag_keep` setting. Review flagged readings before treating them as usable.
+Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")`. The raw signal plot marks nonzero flags, and the descriptive tables below compare all available readings with zero-flag readings. The checkpoint retains `r paste(errflag_keep, collapse = ", ")` under the current `errflag_keep` setting. Review flagged readings before treating them as usable.
 
 ## Logger timezone labels
 
@@ -470,7 +498,7 @@ cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
 
 ## Raw signal
 
-One faceted overview shows all nonmissing readings, with coloured points and drop-lines marking nonzero error flags when present. Review flat runs, shifts, variability and drift alongside the descriptive summaries below. Each facet has its own y-axis. This replaces the separate all-row, zero-flag and overlaid faceted plots.
+One faceted overview shows all nonmissing readings, with coloured points and drop-lines marking nonzero error flags when present. Review flat runs, shifts, variability and drift alongside the descriptive summaries below. Each facet has its own y-axis. The yearly and change-from-start plots below give additional views of these same readings.
 
 ```{r raw-signal-qc-plots}
 
@@ -671,7 +699,9 @@ print(p_native_gaps)
 
 ## Gaps between observations
 
-The recovery curve estimates the share of missing `reso` slots covered by each interpolation threshold. The gap length plot and timeline show duration and timing. `focus_doy_window` adds a view classified by each gap's ending timestamp. Use the `01b_` map for missingness across the full deployment, including periods before the first or after the last reading.
+The gap length plot shows how much time passed between readings with a dendrometer value. The timeline shows which days those gaps span. Use the `01b_` map to review coverage before the first or after the last reading.
+
+<!-- TODO: Compare the missing-time-slot view from the earlier QC workflow with the instrument-cadence plot above. -->
 
 ```{r gap-structure-diagnostics}
 # Deduplicate times before measuring gaps.
@@ -695,42 +725,8 @@ gaps <- raw_all %>%
   filter(missing_slots > 0)
 
 if (nrow(gaps) == 0) {
-  cat("No gaps longer than one", reso, "min slot in any sensor.",
-      "No interpolation diagnostics generated.\n")
+  cat("No gaps with missing", reso, "minute slots between observed readings.\n")
 } else {
-
-  # Recovery curve
-  thresholds_h <- c(2, 3, 4, 6, 12, 24, 48, 24 * 7, 24 * 30)
-
-  recovery <- map_dfr(thresholds_h, function(th_h) {
-    gaps %>%
-      group_by(tree_id) %>%
-      summarise(
-        total   = sum(missing_slots),
-        filled  = sum(missing_slots[gap_min <= th_h * 60]),
-        .groups = "drop"
-      ) %>%
-      mutate(share = if_else(total > 0, filled / total, NA_real_),
-             threshold_h = th_h)
-  })
-
-  p_recovery <- ggplot(recovery, aes(threshold_h, share, color = tree_id)) +
-    geom_line(linewidth = 0.8) +
-    geom_point(size = 1.6) +
-    scale_x_log10(breaks = thresholds_h,
-                  labels = c("2h", "3h", "4h", "6h", "12h", "1d", "2d", "1wk", "1mo")) +
-    scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
-    scale_color_tree(recovery$tree_id) +
-    labs(title = "Gap recovery by interpolation threshold",
-         subtitle = paste("Share of each sensor's missing", reso,
-                          "minute slots filled at a given interpol"),
-         x = "Maximum gap interpolated", y = "Missing slots recovered") +
-    legend_compact()
-
-  ggsave(report_path("06_gap_recovery_curve.png"), plot = p_recovery,
-         width = 10, height = 6)
-  cat("Wrote 06_gap_recovery_curve.png to", out_dir, "\n")
-  print(p_recovery)
 
   # Gap lengths
   p_gaplen <- ggplot(gaps, aes(gap_min / 60, tree_id, color = tree_id)) +
@@ -863,6 +859,7 @@ Set `series_to_exclude` in `00a_edit_settings.Rmd` and rerun this chunk. Use exa
 ```{r identify-files-to-exclude-from-treenetproc-step}
 
 load_local_settings(settings = "series_to_exclude")
+tibble::lst(series_to_exclude)
 
 unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)
 if (length(unknown_exclusions)) {
@@ -897,7 +894,7 @@ print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
 
 ## Write the checkpoint
 
-Apply the configured flag and zero policies and retain rows with either measurement. Save the observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
+Keep rows with a selected error flag and at least one measurement. A recorded zero counts as a measurement. Save the observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
 
 ```{r save-precleaned-checkpoint}
 verified_manifest <- series_manifest[!is_excluded, ]
@@ -905,7 +902,7 @@ preclean_results <- map(seq_len(nrow(verified_manifest)), function(i) {
   preclean_series_file(
     file = file.path(full_series_dir, verified_manifest$file[i]),
     identity = verified_manifest[i, ], tz = project_tz,
-    errflag_keep = errflag_keep, drop_zero_values = drop_zero_values
+    errflag_keep = errflag_keep
   )
 })
 precleaned <- bind_rows(empty_precleaned_data(project_tz),
@@ -923,7 +920,7 @@ write_csv(preclean_status, file.path(precleaned_dir, "precleaning_status.csv"))
 write_csv(verified_manifest, file.path(precleaned_dir, "series_manifest.csv"))
 write_csv(deployments, file.path(precleaned_dir, "deployment_manifest.csv"))
 write_csv(
-  precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values),
+  precleaning_settings(site_id, project_tz, errflag_keep),
   file.path(precleaned_dir, "precleaning_settings.csv")
 )
 print(preclean_status, n = Inf)

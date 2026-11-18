@@ -2,10 +2,12 @@
 title: "Format Precleaned Dendrometer Data for R Packages"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
 library(lubridate)
@@ -15,9 +17,21 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 
+## Settings used here
+
+Check the package formats, series and dates selected in `00a_` before writing the inputs.
+
+```{r settings-used-here}
+tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
+            project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
+            package_outputs, process_series, process_period)
+```
+
 ## Choose package formats
 
 Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+
+This project function prepares a separate input for each package. treenetproc gets a table per series with a temperature column. dendRoAnalyst gets one column per series in millimetres. dendrometeR gets regularly spaced rows in micrometres, with missing slots marked `NA`.
 
 ```{r package-format-functions}
 format_package_inputs <- function(precleaned, tz,
@@ -99,8 +113,10 @@ format_package_inputs <- function(precleaned, tz,
 
 `package_input_dir` contains each selected package's inputs plus shared settings, checkpoint checksums, manifests, coverage, and `format_status.csv`. Review blocked entries before processing. An incompatible series is omitted only from the affected package's input; the shared observations and other package formats remain available.
 
+Read the printed series counts and date ranges to confirm your selection. The RDS files can be read directly by the processing notebooks, and the CSVs let you inspect the same input values.
+
 ```{r save-package-inputs}
-input_settings <- precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values)
+input_settings <- precleaning_settings(site_id, project_tz, errflag_keep)
 input_selection <- package_input_selection(process_series, process_period, project_tz)
 precleaned <- read_precleaned_checkpoint(precleaned_dir, input_settings)
 unknown_series <- setdiff(input_selection$series_ids, unique(precleaned$series_id))
@@ -123,6 +139,8 @@ input_settings <- bind_cols(input_settings, input_selection$settings)
 package_inputs <- format_package_inputs(
   precleaned, project_tz, package_outputs, expected_raw_sampling_interval_minutes
 )
+# Record which checkpoint supplied these inputs so later stages can detect an older export.
+
 checkpoint_md5 <- precleaned_checkpoint_checksums(precleaned_dir)
 
 walk(names(package_inputs), function(package) {

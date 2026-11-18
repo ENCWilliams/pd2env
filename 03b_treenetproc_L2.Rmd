@@ -2,7 +2,9 @@
 title: "treenetproc Error Detection and Processing (L1 to L2)"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 # Manual review
@@ -11,7 +13,7 @@ Run L2, screen all series, then choose any detail plots.
 
 ## 1. Load settings
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
 library(tidyverse)
@@ -27,7 +29,18 @@ source(here("helpers_precleaning.R"))
 source(here("helpers_dendro_review.R"))
 ```
 
+Check the cleaning settings loaded from `00a_` before rebuilding L2. The detail plot selections appear when you reload them below.
+
+```{r settings-used-here}
+tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
+            site_id, errflag_keep, process_series, process_period,
+            project_tz = project_tz_entered, reso, tol_jump, tol_out, lowtemp, frost_thr, interpol,
+            report_prefix, add_date_suffix)
+```
+
 ## 2. Find saved L1 files
+
+Use the series listed in the `02_` export to find their saved L1 files. This keeps older series in the same folder out of the current run.
 
 ```{r setup-directories}
 in_dir  <- l1_dir    # L1 output written by 03a_
@@ -47,6 +60,8 @@ if (length(l1_files) == 0) {
 ## 3. Process L2
 
 Rebuild all series after L1 or cleaning settings change. To review saved L2, comment out `rebuild_l2()`.
+
+treenetproc’s `proc_dendro_L2()` detects outliers and jumps and calculates growth and tree water deficit. The project runs it per series and lists how many values the package changed or filled.
 
 ```{r proc-l2}
 rebuild_l2 <- function() {
@@ -109,6 +124,8 @@ rebuild_l2()
 
 Review the full-record L1, L2, automatic changes, and tree water deficit (TWD). Screening PNGs are saved in `l2_dir`.
 
+treenetproc draws these pages with `plot_proc_L2()`. A project helper selects and saves pages from the full record so correction IDs stay consistent when you zoom in.
+
 ```{r screening-overview, fig.width=11, fig.height=10, fig.keep="high"}
 for (id in tree_ids) {
   screening_data <- read_dendro_review(id, in_dir, out_dir)
@@ -123,6 +140,7 @@ Set `review_tree` and `review_year` in `00a_edit_settings.Rmd` for detail plots.
 
 ```{r review-settings}
 load_local_settings(settings = c("review_tree", "review_year", "review_months"))
+tibble::lst(review_tree, review_year, review_months)
 review_selected <- !is.null(review_tree) && !is.null(review_year)
 if (!review_selected) {
   message("Set review_tree and review_year in 00a_edit_settings.Rmd for a detailed review.")
@@ -130,6 +148,8 @@ if (!review_selected) {
 ```
 
 ## 6. Load the selected series
+
+Load the saved L1 and L2 for the chosen series so you can compare the same readings before and after automatic cleaning.
 
 ```{r review-data}
 if (review_selected) {
@@ -141,6 +161,8 @@ if (review_selected) {
 ```
 
 ## 7. Review the selected year
+
+Inspect the year around a possible jump before choosing months for a closer look.
 
 ```{r annual-review, fig.width=11, fig.height=10, fig.keep="last"}
 if (review_selected) {
@@ -162,4 +184,4 @@ if (review_selected && length(review_months)) {
 
 ## Record corrections
 
-Use exact series IDs and timestamps on the `r reso`-minute grid in `r project_tz`. Record approved actions in the registry and keep other review decisions in local notes. [Correction fields and examples](03c_treenetproc_corrections.Rmd)
+Use exact series IDs and timestamps on the `r reso`-minute grid in `r project_tz_entered`. Record approved actions in the registry and keep other review decisions in local notes. [Correction fields and examples](03c_treenetproc_corrections.Rmd)

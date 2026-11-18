@@ -2,12 +2,14 @@
 title: "Verify Download Identity and Select Same-Date Files"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 Check every export against its download evidence before comparing copies and shorter versions. Select one reliable, most complete available file per sensor and download date. Originals and repeated readings stay unchanged. Flags and conflicting readings are handled later.
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 library(here)
 source(here("helpers_setup.R"))
@@ -16,7 +18,17 @@ source(here("helpers_provenance_packets.R"))
 source(here("helpers_file_provenance.R"))
 ```
 
+## Settings used here
+
+The raw folder supplies the downloads. The deployment file identifies the sensors to include when one is supplied. Edit these paths in `00a_`.
+
+```{r settings-used-here}
+tibble::lst(raw_dendro_dir, deployment_metadata_file)
+```
+
 ## Set folders
+
+This project writes selected copies and review evidence to separate folders. It clears the list passed to `01b_` at the start so an interrupted run cannot pass an older selection downstream.
 
 ```{r directories}
 if (is.null(raw_dendro_dir) || !dir.exists(raw_dendro_dir)) {
@@ -83,6 +95,8 @@ print(dplyr::count(inventory, role, kind, name = "files"))
 
 ### Direct identity
 
+Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file.
+
 ```{r check-direct-identity}
 identity_time <- system.time(result <- check_file_provenance_identity(result))
 identity <- result$files
@@ -91,6 +105,8 @@ identity_time
 ```
 
 ### Same-date copies and containment
+
+For files from the same day, the project checks whether their readings match or one file contains the other. The groups table shows where the choice still needs review.
 
 ```{r resolve-same-date}
 result <- provenance_apply_decisions(result)
@@ -102,6 +118,8 @@ print(result$relations, n = Inf)
 
 ### Confirmed histories from other dates
 
+A confirmed download from a different date can help identify a file whose own download record is inconclusive. The history table shows which comparisons support the selection.
+
 ```{r compare-confirmed-histories}
 result <- provenance_history(result)
 result <- provenance_apply_decisions(result)
@@ -112,6 +130,8 @@ print(result$groups, n = Inf)
 ```
 
 ### Report for review
+
+The report collects the evidence for any open decisions before you approve files in R. The final report also appears at the end of this preview.
 
 ```{r write-review-report}
 report <- write_provenance_reports(result, out_dir)
@@ -167,6 +187,6 @@ if (!output$complete) {
 
 The Markdown report and detailed CSV tables are generated from the same R results. They are outputs, not review inputs. Identical exports from different download dates remain separately represented. File size and suffix alone never decide reliability; no reading-level conflict is resolved here.
 
-```{r show-provenance-report, results='asis', echo=FALSE}
+```{r show-provenance-report, results='asis'}
 cat(paste(readLines(output$report, warn = FALSE), collapse = "\n"))
 ```

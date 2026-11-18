@@ -47,7 +47,7 @@ read_package_input_settings <- function(packages) {
   settings <- readr::read_csv(file.path(package_input_dir, "input_settings.csv"),
     col_types = readr::cols(.default = readr::col_character()))
   current <- dplyr::bind_cols(
-    precleaning_settings(site_id, project_tz, errflag_keep, drop_zero_values),
+    precleaning_settings(site_id, project_tz, errflag_keep),
     package_input_selection(process_series, process_period, project_tz)$settings
   )
   selected <- strsplit(settings$selected_outputs, ";", fixed = TRUE)[[1]]
@@ -96,28 +96,28 @@ empty_precleaned_data <- function(tz) {
 empty_precleaning_status <- function() {
   tibble::tibble(
     series_id = character(), file = character(), rows_raw = integer(),
-    rows_flag_excluded = integer(), zero_values_replaced = integer(),
+    rows_flag_excluded = integer(),
     rows_without_measurements = integer(), rows_precleaned = integer(),
     status = character(), message = character()
   )
 }
 
-precleaning_settings <- function(site_id, tz, errflag_keep, drop_zero_values) {
+precleaning_settings <- function(site_id, tz, errflag_keep) {
   tibble::tibble(
     format_version = "2", site_id = as.character(site_id), project_tz = tz,
     errflag_keep = paste(sort(unique(errflag_keep)), collapse = ";"),
-    drop_zero_values = as.character(drop_zero_values)
+    # Keep the version 2 field so older checkpoints that replaced zeros still require a rerun.
+    drop_zero_values = "FALSE"
   )
 }
 
-preclean_series_file <- function(file, identity, tz, errflag_keep,
-                                drop_zero_values = FALSE) {
+preclean_series_file <- function(file, identity, tz, errflag_keep) {
   identity <- dplyr::mutate(
     identity, dplyr::across(dplyr::all_of(c("series_id", "site_id", "tree_id", "organ")), as.character)
   )
   status <- tibble::tibble(
     series_id = identity$series_id, file = basename(file), rows_raw = NA_integer_,
-    rows_flag_excluded = NA_integer_, zero_values_replaced = NA_integer_,
+    rows_flag_excluded = NA_integer_,
     rows_without_measurements = NA_integer_, rows_precleaned = 0L,
     status = "ok", message = NA_character_
   )
@@ -137,13 +137,6 @@ preclean_series_file <- function(file, identity, tz, errflag_keep,
       value = as.numeric(value), temperature = as.numeric(t1),
       errflag = as.numeric(errflag)
     )
-    status$zero_values_replaced <- if (drop_zero_values) {
-      sum(data$value == 0, na.rm = TRUE)
-    } else {
-      0L
-    }
-    if (drop_zero_values) data <- dplyr::mutate(data, value = dplyr::na_if(value, 0))
-
     # Keep rows with either measurement.
     status$rows_without_measurements <- sum(is.na(data$value) & is.na(data$temperature))
     data <- dplyr::filter(data, !is.na(value) | !is.na(temperature))
