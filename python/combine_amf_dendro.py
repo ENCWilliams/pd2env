@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 
 AMF_START = "TIMESTAMP_START"
 AMF_END = "TIMESTAMP_END"
-SERIES_COLUMN = "tree_id"  # 03d_ stores the derived processing-series ID here.
+SERIES_COLUMN = "tree_id"  # 03a_ stores the derived processing-series ID here.
 TIMESTAMP_COLUMN = "ts"
 NA_VALUE = "NA"
 AMF_COLUMNS_FOR_FEWER_OUTPUT = [

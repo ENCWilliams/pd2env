@@ -92,11 +92,11 @@ check_formats <- function() {
   env$deployments <- identity
   eval(read_chunk("01c_qaqc_precleaning.Rmd", "save-precleaned-checkpoint"), envir = env)
   eval(read_chunk("02_format_package_inputs.Rmd", "save-package-inputs"), envir = env)
-  eval(read_chunk("03a_treenetproc_L1.Rmd", "setup-directories-define-names"), envir = env)
+  eval(read_chunk("03a_treenetproc.Rmd", "setup-directories-define-names"), envir = env)
   stopifnot(identical(env$l0_data$`1001t`, old))
   settings_path <- file.path(env$precleaned_dir, "precleaning_settings.csv")
   write_csv(changed, settings_path)
-  stale_settings <- try(eval(read_chunk("03a_treenetproc_L1.Rmd", "setup-directories-define-names"),
+  stale_settings <- try(eval(read_chunk("03a_treenetproc.Rmd", "setup-directories-define-names"),
                              envir = env), silent = TRUE)
   stopifnot(inherits(stale_settings, "try-error"))
   write_csv(settings, settings_path)
@@ -113,7 +113,7 @@ check_formats <- function() {
             exported_settings$dendrometer_interval_minutes == interval)
   saveRDS(empty_precleaned_data(tz),
           file.path(env$precleaned_dir, "precleaned_data.rds"))
-  stale <- try(eval(read_chunk("03a_treenetproc_L1.Rmd", "setup-directories-define-names"),
+  stale <- try(eval(read_chunk("03a_treenetproc.Rmd", "setup-directories-define-names"),
                     envir = env), silent = TRUE)
   stopifnot(inherits(stale, "try-error"))
 

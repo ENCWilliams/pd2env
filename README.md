@@ -41,7 +41,7 @@ It does not recognize personal scripts. For example, `scratch_plots.R` is exclud
 
 Files outside those patterns do not contribute package requirements when you run `renv::snapshot()`. Keep those naming patterns reserved for workflow code, extend the allowlist when needed, and review the generated lockfile changes before committing.
 
-Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `ragg`. Notebook figures use the `ragg_png` device; `ggsave()` selects ragg for PNGs when it is installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**. [Font rendering](https://systemfonts.r-lib.org/articles/systemfonts.html)
+Figures in `01c_` and `03a_` use bundled Lato fonts through `systemfonts` and `ragg`. Notebook figures use the `ragg_png` device; `ggsave()` selects ragg for PNGs when it is installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**. [Font rendering](https://systemfonts.r-lib.org/articles/systemfonts.html)
 
 ## Shared stages
 
@@ -58,10 +58,10 @@ The stages create these output folders as needed. The [generated-folder inventor
 
 `01a_` checks every nonempty export before comparing copies and shorter records. It writes a Markdown explanation and detailed CSV tables; approvals stay in R and are saved automatically. Open output decisions keep `01b_` blocked while clear selections are copied unchanged. No flags or repeated readings are removed. Missing confirmation alone does not require review. An unconfirmed file is checked for ordered containment against positively confirmed same-sensor exports from other dates; its identity basis stays explicit.
 
-- **Reviewed treenetproc route.** Run [03a Align](03a_treenetproc_L1.Rmd), [03b Clean and review](03b_treenetproc_L2.Rmd), [03c Apply corrections](03c_treenetproc_corrections.Rmd), and [03d Export](03d_treenetproc_export.Rmd). Select a tree and year in `00a_edit_settings.Rmd` for detail plots.
-- **Single-package run.** Choose [dendRoAnalyst](03_dendRoAnalyst.Rmd) or [dendrometeR](03_dendrometeR.Rmd). Results go to the corresponding `03_<package>_output/` folder.
+- **03a treenetproc.** Run [03a Process and review](03a_treenetproc.Rmd), working through its alignment, cleaning and review, manual corrections, and export sections in order. Select a tree and year in `00a_edit_settings.Rmd` for detail plots.
+- **03b dendRoAnalyst or 03c dendrometeR.** Choose [03b dendRoAnalyst](03b_dendRoAnalyst.Rmd) or [03c dendrometeR](03c_dendrometeR.Rmd). Results go to the corresponding `03_<package>_output/` folder.
 - **Method comparisons.** Export all three formats in `02_` and run [04 Compare zero-growth and stem-cycle outputs](04_compare_growth.Rmd). Zero-growth pairs treenetproc with dendRoAnalyst; stem-cycle pairs dendrometeR with dendRoAnalyst. Each comparison uses separate rows for native units and baselines.
-- **FLUXNET merge.** Run [05 Merge environmental data](05_merge_environmental_data.Rmd) after `03d_` for the treenetproc route. Other package integrations are planned.
+- **FLUXNET merge.** Run [05 Merge environmental data](05_merge_environmental_data.Rmd) after the export section of `03a_`. Other package integrations are planned.
 
 Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates for export. The standalone dendRoAnalyst and dendrometeR stages and the `04_` comparison require an explicit `process_period`. The reviewed treenetproc route can use the full exported record. Rerun `02_` onward after changing the selection. Review gaps and seasonal assumptions before enabling filling. Comparison figures keep every selected series visible, with workflow blocks, native errors and warnings recorded in `processing_status.csv`.
 

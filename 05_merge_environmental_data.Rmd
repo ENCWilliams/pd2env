@@ -31,7 +31,7 @@ tibble::lst(site_id, fluxnet_input_file, agg_dir, python_output_dir,
 
 Set `fluxnet_input_file` in `00a_edit_settings.Rmd`. The merge also reads the latest dated `combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm the selected export if several runs are present.
 
-Keep the reviewed export at its processing resolution, `reso`. `merge_reso` selects existing dendrometer points for this stage: `30` (the default) keeps `:00` and `:30`; `60` keeps only `:00`. Selected fields are copied unchanged, without averaging, interpolation or timestamp shifts. The full-resolution `03d_` export is read-only. Missing boundary points remain missing; selecting a finer merge grid cannot create observations absent from that export.
+Keep the reviewed export at its processing resolution, `reso`. `merge_reso` selects existing dendrometer points for this stage: `30` (the default) keeps `:00` and `:30`; `60` keeps only `:00`. Selected fields are copied unchanged, without averaging, interpolation or timestamp shifts. The full-resolution `03a_` export is read-only. Missing boundary points remain missing; selecting a finer merge grid cannot create observations absent from that export.
 
 FLUXNET retains its half-hourly rows at either merge setting, so the combined table can include environmental rows without a dendrometer point. Both FLUXNET boundaries receive the fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with `TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the join key without shifting timestamps. The default `start` is provisional.
 
@@ -78,7 +78,7 @@ Files are written to `python_output_dir`.
 
 The merged tables retain both interval boundaries and leave gaps empty. Input and overlap checks run before final outputs are replaced. Coverage and row counts describe the selected boundary points and window; merge metadata records the processing resolution (`reso_min`), selected point spacing (`merge_reso_min`), selection method and full source-file checksums. With `fluxnet_columns` and `merge_period` both `NULL`, outputs keep the original columns and complete period. CSV sources are scanned sequentially; unselected values remain in the original export and are not retained in the join tables.
 
-Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only `merge_reso`, the interval anchor or merge selection requires rerunning `05_`.
+Rerun `03a_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only `merge_reso`, the interval anchor or merge selection requires rerunning `05_`.
 
 R passes the saved settings to the project’s Python script. The script matches the environmental interval to each dendrometer timestamp and writes the tables listed above.
 

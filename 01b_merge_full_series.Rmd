@@ -1,5 +1,5 @@
 ---
-title: "Merge Full Chronological Series"
+title: "Stage 01b: Merge Full Chronological Series from Multiple Download Dates"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:

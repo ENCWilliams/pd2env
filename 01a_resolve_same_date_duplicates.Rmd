@@ -1,5 +1,5 @@
 ---
-title: "Stage 01a: Verify Download Identity and Select Same-Date Files"
+title: "Stage 01a: Verify Download Identity and Select Single File from Same-Date Set"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:
@@ -93,7 +93,7 @@ inventory <- result$inventory
 print(dplyr::count(inventory, role, kind, name = "files"))
 ```
 
-### Direct identity
+### Direct identity confirmation
 
 Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file. The `deployment_note` marks unconfirmed exports whose sensor numbers are absent from deployment metadata; those files need no follow-up. Refresh the table with `show-direct-identity` without repeating the identity check.
 

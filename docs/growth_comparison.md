@@ -40,7 +40,7 @@ An input block is not evidence that a native function rejected the data. Declare
 
 The zero-growth pair shows growth lines. The stem-cycle pair shows per-phase increments; native results also retain contraction and recovery phases, durations, and magnitudes. Cycle detection and boundaries can differ, so events are not matched one-to-one. Separate rows retain native units and baselines. An equivalent three-package cumulative-growth overlay remains unsupported. [dendRoAnalyst manual](https://cran.r-universe.dev/dendRoAnalyst/doc/manual.html) · [dendrometeR manual](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
 
-The comparison uses automatic treenetproc L1/L2 and requires the actual TOMST T1 channel to survive L1. Use `03a_`–`03d_` for reviewed corrections and the export consumed by `05_`.
+The comparison uses automatic treenetproc L1/L2 and requires the actual TOMST T1 channel to survive L1. Use `03a_` for reviewed corrections and the export consumed by `05_`.
 
 The treenetproc route passes observed timestamps directly to native L1 alignment, including irregular raw times. Its output grid is `reso`; the expected raw cadence remains a QA setting. The other comparison adapters retain their configured raw-grid checks. Raw off-grid findings still require review, and a completed native alignment does not establish scientific validity.
 

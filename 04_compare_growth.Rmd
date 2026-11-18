@@ -31,8 +31,8 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 The comparisons reuse the standalone package commands. Zero-growth pairs automatic treenetproc L1/L2 with dendRoAnalyst's `phase.zg()`. Stem-cycle pairs dendrometeR with dendRoAnalyst's `phase.sc()`.
 
 ```{r native-commands}
-source_rmd_chunks(here::here("03_dendrometeR.Rmd"), chunks = "native-commands")
-source_rmd_chunks(here::here("03_dendRoAnalyst.Rmd"), chunks = "native-commands")
+source_rmd_chunks(here::here("03c_dendrometeR.Rmd"), chunks = "native-commands")
+source_rmd_chunks(here::here("03b_dendRoAnalyst.Rmd"), chunks = "native-commands")
 
 process_treenetproc <- function(x, id, fill_gaps) {
   raw <- data.frame(ts = format(x$ts, tz = project_tz, format = "%Y-%m-%d %H:%M:%S"))
@@ -62,7 +62,7 @@ stem_cycle_processors <- list(dendrometer = process_dendrometer,
   })
 ```
 
-The project runs the two comparisons separately on the selected series and dates. The treenetproc comparison starts from `02_` inputs and uses automatic cleaning, so manual corrections from `03c_` do not enter it.
+The project runs the two comparisons separately on the selected series and dates. The treenetproc comparison starts from `02_` inputs and uses automatic cleaning, so manual corrections from `03a_` do not enter it.
 
 ```{r process}
 zero_growth <- run_growth_tracks(zero_growth_processors,

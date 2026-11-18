@@ -42,7 +42,7 @@ Exports preserve measurement gaps within the selected period. Empty, failed, and
 
 ### Reading the exports
 
-- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. The default follows the configured instrument interval (15 minutes in the starter); reviewed outputs keep this grid through `03d_`. `05_` separately selects existing boundary points using `merge_reso` (30 minutes by default), without averaging or changing the original export. The comparison also lets native L1 alignment handle irregular observed times, without the other adapters' raw-grid check; raw cadence findings remain part of QA review. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
+- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. The default follows the configured instrument interval (15 minutes in the starter); reviewed outputs keep this grid through its export section. `05_` separately selects existing boundary points using `merge_reso` (30 minutes by default), without averaging or changing the original export. The comparison also lets native L1 alignment handle irregular observed times, without the other adapters' raw-grid check; raw cadence findings remain part of QA review. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
 - **dendRoAnalyst 2.0.0.** Prefer the RDS, which preserves typed `Time` and numeric columns. For CSV, read `Time` as text and parse it in `project_tz`. The package reader can interpret local clock strings as UTC during type inference.
 - **dendrometeR 1.1.1.** Keep numeric columns, regular spacing, and timestamp row names. The row labels represent the fixed local clock. The package treats them as GMT for interval calculations. `phase_def()` needs gap-free or filled data.
 
@@ -65,7 +65,7 @@ Reuse the same [package environment](../README.md#r-package-environment) for new
 1. Put the later original downloads and available supporting files under the same `raw_dendro_dir` set in `00a_edit_settings.Rmd`. Keep vendor filenames, file contents and earlier originals needed for the full history. Data and supporting files can occupy separate subfolders. `01a_` searches them recursively.
 2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a logger is installed, moved, replaced or removed. Review series/date selections and figure settings in `00a_edit_settings.Rmd`; a fixed `process_period` or `merge_period` will continue excluding later dates until updated.
 3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02_` for package-input handoff.
-4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in `03c_`; rerun its registry-reading chunk after editing. Run `03d_` before `05_` and confirm the selected dated export when several are present.
+4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in the manual-corrections section of `03a_`; rerun its registry-reading chunk after editing. Complete the export section before `05_` and confirm the selected dated export when several are present.
 
 New downloads can change earlier reconciled or processed values. Review the retained histories used for processing, including earlier readings that affect later running maxima, growth and TWD. Preserve previous correction decisions with their original run and review their applicability to the rebuilt record.
 
@@ -73,7 +73,7 @@ New downloads can change earlier reconciled or processed values. Review the reta
 
 Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses format version 2; package inputs with per-series formatting status use format version 6. Rerun `01c_` for checkpoints older than version 2, then `02_`. Package inputs older than version 6 need only `02_` when the checkpoint is already current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`; the shared mapping preserves package names and subfolders.
 
-`02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and checkpoint status. The processing notebooks reject stale inputs. `03b_`–`03d_` read only series with current export observations listed in `export_coverage.csv`; older files for unselected series are left in place and ignored. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
+`02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and checkpoint status. The processing notebooks reject stale inputs. The cleaning, corrections and export sections of `03a_` read only series with current export observations listed in `export_coverage.csv`; older files for unselected series are left in place and ignored. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
 
 | Change | Rerun |
 |---|---|
@@ -85,8 +85,8 @@ Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses f
 | `process_series` or `process_period` | `02_` and the chosen processing route |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Refresh the `01c_` gap diagnostics if used. Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
-| treenetproc L2 cleaning settings | `03b_` onward for reviewed outputs. Recheck corrections against the new L2. Rerun `04_` if using its automatic comparison. |
-| Correction CSV | Reload the registry in `03c_`, then rerun corrections, `03d_` and `05_` if used |
+| treenetproc L2 cleaning settings | The cleaning and review section of `03a_` onward for reviewed outputs. Recheck corrections against the new L2. Rerun `04_` if using its automatic comparison. |
+| Correction CSV | Reload the registry in `03a_`, then rerun its corrections and export sections and `05_` if used |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
 | `merge_reso`, FLUXNET input, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
 

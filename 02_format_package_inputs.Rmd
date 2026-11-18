@@ -1,5 +1,5 @@
 ---
-title: "Format Precleaned Dendrometer Data for R Packages"
+title: "Stage 02: Format Precleaned Dendrometer Data for R Packages"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:

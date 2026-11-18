@@ -21,7 +21,7 @@ Replace the `NULL` placeholders with values required by the stages you will run.
 
 `site_id` is a label you choose for the physical site represented by this run, for example `site_a`. *Your input here is required for deployment metadata and `05_`; there is no default value.* Use the same label for later runs at that site.
 
-Setup adds it to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in precleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03d_`) and merge metadata (`05_`). Later processing compares the saved site ID with the current setting. This keeps outputs traceable to a site and helps catch/avoid reuse of saved inputs with a different site ID.
+Setup adds it to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in precleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03a_`) and merge metadata (`05_`). Later processing compares the saved site ID with the current setting. This keeps outputs traceable to a site and helps catch/avoid reuse of saved inputs with a different site ID.
 
 ```{r site-identifier}
 site_id <- NULL
@@ -84,7 +84,7 @@ deployment_metadata_file <- NULL
 fluxnet_input_file <- NULL
 ```
 
-Before running `03_dendRoAnalyst.Rmd`, `03_dendrometeR.Rmd` or `04_compare_growth.Rmd`, also set an explicit `process_period` in this notebook. Its default setting below keeps all dates in `02_` exports.
+Before running `03b_dendRoAnalyst.Rmd`, `03c_dendrometeR.Rmd` or `04_compare_growth.Rmd`, also set an explicit `process_period` in this notebook. Its default setting below keeps all dates in `02_` exports.
 
 ## Optional Settings with Defaults - User Can Edit
 
@@ -110,11 +110,11 @@ project_tz <- "UTC"
 
 `expected_raw_sampling_interval_minutes` is the time between point dendrometer readings. The default here is 15 minutes. Set it to the interval used by your instrument so the raw coverage and gap reports use the right spacing.
 
-`reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03d_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
+`reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03a_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
 
 treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting below; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
 
-A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_`–`03d_` after changing the processing grid, and rerun `04_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
+A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_` after changing the processing grid, and rerun `04_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
 
 ```{r recording-and-alignment-intervals}
 expected_raw_sampling_interval_minutes <- 15
@@ -132,7 +132,7 @@ report_prefix   <- ""
 add_date_suffix <- TRUE
 ```
 
-Set `focus_doy_window` to two (increasing) day-of-year numbers to add a seasonal view to the QA reports in `01c_` and the summary plots in `03d_`. The default `NULL` skips this extra view. For example, March 1 through October 31 of 2026 would be entered as `c(60, 304)`. Note that leap years will affect DOY values from March 1 onward in those years, so the year is relevant, not just the day and month.
+Set `focus_doy_window` to two (increasing) day-of-year numbers to add a seasonal view to the QA reports in `01c_` and the summary plots in `03a_`. The default `NULL` skips this extra view. For example, March 1 through October 31 of 2026 would be entered as `c(60, 304)`. Note that leap years will affect DOY values from March 1 onward in those years, so the year is relevant, not just the day and month.
 
 ```{r day-of-year-window}
 focus_doy_window <- NULL
@@ -208,7 +208,9 @@ process_period <- NULL  # Default: all export dates; required override for stand
 
 `02_` writes the selected package inputs to `02_package_inputs/` for the processing notebooks.
 
-### `03a_` treenetproc alignment and diagnostic plots
+### `03a_` treenetproc
+
+#### Alignment and diagnostic plots
 
 Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots in `03a_`. The default `TRUE` keeps them visible. This controls display only; alignment and saved L1 data are unchanged.
 
@@ -217,11 +219,11 @@ Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots
 plot_l1_diagnostics <- TRUE
 ```
 
-`03a_` saves aligned L1 data in `03a_L1_output/` for `03b_`.
+The alignment section saves L1 data in `03a_L1_output/` for the cleaning section.
 
-### `03b_` treenetproc cleaning and review
+#### Cleaning and review
 
-Review these cleaning settings for your data. `04_` uses them for the treenetproc comparison and `03d_` records them in the export metadata. The defaults here are `treenetproc` default settings; they may not be the best fit for your specific site.
+Review these cleaning settings for your data. `04_` uses them for the treenetproc comparison and the export section of `03a_` records them in the export metadata. The defaults here are `treenetproc` default settings; they may not be the best fit for your specific site.
 
 ```{r treenetproc-settings}
 tol_jump  <- 50   # Default: jump multiplier.
@@ -231,7 +233,7 @@ frost_thr <- 5    # Default: frost outlier multiplier, not a jump multiplier, in
 interpol  <- 0    # Default: no gap interpolation at L2.
 ```
 
-`03b_` shows a full-record overview for every processed stream. These optional settings add close-up views of one stream's saved results so you can compare readings before and after cleaning and inspect possible problems.
+The cleaning and review section shows a full-record overview for every processed stream. These optional settings add close-up views of one stream's saved results so you can compare readings before and after cleaning and inspect possible problems.
 
 | Setting | What to enter |
 |---|---|
@@ -247,7 +249,7 @@ review_year <- 2025
 review_months <- c(6, 7)
 ```
 
-These settings control plots only. `process_series` still selects which streams are processed, and approved corrections are recorded separately for `03c_`. The defaults below request no additional detail views.
+These settings control plots only. `process_series` still selects which streams are processed, and approved corrections are recorded separately for the manual-corrections section. The defaults below request no additional detail views.
 
 ```{r treenetproc-review-settings}
 review_tree <- NULL
@@ -255,21 +257,21 @@ review_year <- NULL
 review_months <- integer()
 ```
 
-Once the L1 and L2 results have been saved, save your review choices here and rerun steps 5–8 in [03b_](../03b_treenetproc_L2.Rmd). Those review chunks use the saved results, so you can change views without repeating the cleaning. Detail plots appear in RStudio's plot pane or the knitted HTML; they are not saved as separate PNG files by default.
+Once the L1 and L2 results have been saved, save your review choices here and rerun the four detail-review chunks, from Load review settings through Review selected months, in [03a_](../03a_treenetproc.Rmd#load-review-settings). Those review chunks use the saved results, so you can change views without repeating the cleaning. Detail plots appear in RStudio's plot pane or the knitted HTML; they are not saved as separate PNG files by default.
 
-`03b_` saves cleaned L2 data and screening plots in `03b_L2_output/` for review before `03c_`.
+The cleaning section saves L2 data and screening plots in `03b_L2_output/` for review before manual corrections.
 
-### `03c_` manual treenetproc corrections
+#### Manual corrections
 
-`corrections_csv` points to the private CSV where you record approved corrections for `03c_`. The default is `dendro_corrections.csv` in the project root.
+`corrections_csv` points to the private CSV where you record approved corrections in `03a_`. The default is `dendro_corrections.csv` in the project root.
 
 ```{r treenetproc-correction-file}
 corrections_csv <- here::here("dendro_corrections.csv")
 ```
 
-`03c_` saves reviewed L2 data in `03c_L2_corrected/` for `03d_`.
+The manual-corrections section saves reviewed L2 data in `03c_L2_corrected/` for export.
 
-### `03d_` growing season, figures and export
+#### Growing season, figures and export
 
 `grow_seas_tol` sets the fraction of annual growth used to estimate the start and end of the growing season. The provisional default is `0.20`.
 
@@ -282,9 +284,9 @@ grow_seas_tol <- 0.20
 plot_years <- NULL
 ```
 
-`03d_` writes the combined dendrometer export, matching metadata and summary figures to `03d_dendro_output/`. `05_` reads the reviewed export from this folder.
+The export section writes the combined dendrometer export, matching metadata and summary figures to `03d_dendro_output/`. `05_` reads the reviewed export from this folder.
 
-### Standalone `03_` packages and `04_` growth comparison
+### `03b_` dendRoAnalyst, `03c_` dendrometeR and `04_` growth comparison
 
 Both standalone packages and the comparison use the series and period selected for `02_`. Gap filling is optional for dendRoAnalyst and dendrometeR. Review gaps in the selected growing season before enabling it.
 
@@ -294,7 +296,7 @@ fill_package_gaps <- FALSE
 
 ### `05_` environmental merge
 
-`merge_reso` selects dendrometer points from the full-resolution `03d_` export. The default `30` keeps existing points at `:00` and `:30`; `60` keeps only `:00`. Values are copied unchanged, without averaging, interpolation or timestamp shifts. Missing boundary points stay missing, and the original export retains every processing-grid row. FLUXNET keeps its half-hourly rows at either setting. Changing `merge_reso` requires rerunning only `05_`.
+`merge_reso` selects dendrometer points from the full-resolution `03a_` export. The default `30` keeps existing points at `:00` and `:30`; `60` keeps only `:00`. Values are copied unchanged, without averaging, interpolation or timestamp shifts. Missing boundary points stay missing, and the original export retains every processing-grid row. FLUXNET keeps its half-hourly rows at either setting. Changing `merge_reso` requires rerunning only `05_`.
 
 ```{r merge-point-spacing}
 merge_reso <- 30
@@ -311,4 +313,3 @@ merge_period <- NULL  # Default: all dates; otherwise use two inclusive local ti
 ```
 
 `05_` writes the merged tables and alignment reports to `05_environmental_output/`.
-
