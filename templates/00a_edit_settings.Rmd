@@ -68,8 +68,11 @@ project_tz <- "UTC"
 
 ### Other pipeline defaults
 
-```{r other-pipeline-defaults}
-# Defaults: standard deployment headers, ISO dates and DBH in centimetres.
+`deployment_column_map` matches the headers in your deployment CSV to the field names used by pd2env. **Default: the headers in the [deployment template](deployment_metadata.csv).** Keep these values when using that template. Edit the quoted values only if your CSV uses different headers; keep the field names on the left unchanged. For example, `sensor_sn = "logger"` reads sensor serials from a CSV column named `logger`.
+
+`00b_` uses this mapping when reading and validating deployment metadata. It gives the loaded columns standard names so `01b_` can assign each reading to the correct tree, organ and deployment dates. Keep all eight mapped columns in your CSV, including columns whose optional values are blank.
+
+```{r deployment-column-map}
 deployment_column_map <- c(
   sensor_sn    = "sensor_sn",
   tree_id      = "tree_id",
@@ -80,6 +83,10 @@ deployment_column_map <- c(
   dbh          = "dbh",
   dbh_date     = "dbh_date"
 )
+```
+
+```{r other-pipeline-defaults}
+# Defaults: ISO deployment dates and DBH in centimetres.
 deployment_date_format <- "%Y-%m-%d"
 dbh_unit <- "cm"
 # Default: use the private correction registry in the project folder.
