@@ -231,13 +231,31 @@ frost_thr <- 5    # Default: frost outlier multiplier, not a jump multiplier, in
 interpol  <- 0    # Default: no gap interpolation at L2.
 ```
 
-The defaults select no detail plots in `03b_`. To request them, set a series ID, local year and any months to review in this notebook.
+`03b_` shows a full-record overview for every processed stream. These optional settings add close-up views of one stream's saved results so you can compare readings before and after cleaning and inspect possible problems.
+
+| Setting | What to enter |
+|---|---|
+| `review_tree` | One tree/organ stream's exact `series_id`, including its organ code. The default `NULL` means no stream is selected for detail plots. |
+| `review_year` | The calendar year to inspect, using the site's clock, for example `2025`. The default `NULL` means no year is selected. Supply both a stream and a year to see the year view. |
+| `review_months` | Month numbers from 1 to 12, for example `c(6, 7)` for June and July. The default `integer()` means no monthly close-ups; the selected year view still appears. |
+
+For example, the choices below request a 2025 overview and separate June and July views. This is an example only: replace `tree_01t` with a series ID from your data and enter your choices in the settings chunk below.
+
+```r
+review_tree <- "tree_01t"
+review_year <- 2025
+review_months <- c(6, 7)
+```
+
+These settings control plots only. `process_series` still selects which streams are processed, and approved corrections are recorded separately for `03c_`. The defaults below request no additional detail views.
 
 ```{r treenetproc-review-settings}
 review_tree <- NULL
 review_year <- NULL
 review_months <- integer()
 ```
+
+Once the L1 and L2 results have been saved, save your review choices here and rerun steps 5–8 in [03b_](../03b_treenetproc_L2.Rmd). Those review chunks use the saved results, so you can change views without repeating the cleaning. Detail plots appear in RStudio's plot pane or the knitted HTML; they are not saved as separate PNG files by default.
 
 `03b_` saves cleaned L2 data and screening plots in `03b_L2_output/` for review before `03c_`.
 
