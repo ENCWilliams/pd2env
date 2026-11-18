@@ -4,7 +4,7 @@ Solid arrows show implemented routes. Dashed arrows show planned work. [Settings
 
 ```mermaid
 flowchart TD
-    DEPLOY["Deployment metadata CSV"] --> SETUP["00b: load settings and validate deployments"]
+    DEPLOY["Site deployment CSV<br/>Organ codes: trunk t, branch b, lower branch bl, upper branch bu"] --> SETUP["00b: load settings and validate deployments"]
     OPEN["Open pd2env.Rproj<br/>Startup creates missing private settings"] --> LOCAL["00a: edit site and run settings<br/>Project-root notebook ignored by Git"]
     STARTER["Public templates/00a_edit_settings.Rmd<br/>Defaults and setting explanations"] -->|copied on first open| LOCAL
     STARTER -->|defaults for newly added settings| SETUP
