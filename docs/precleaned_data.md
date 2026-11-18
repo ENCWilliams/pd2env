@@ -42,7 +42,7 @@ Exports preserve measurement gaps within the selected period. Empty, failed, and
 
 ### Reading the exports
 
-- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. The comparison also lets native L1 alignment handle irregular observed times, without the other adapters' raw-grid check; raw cadence findings remain part of QA review. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
+- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. The default follows the configured instrument interval (15 minutes in the starter); reviewed outputs keep this grid through `03d_`. `05_` separately selects existing boundary points using `merge_reso` (30 minutes by default), without averaging or changing the original export. The comparison also lets native L1 alignment handle irregular observed times, without the other adapters' raw-grid check; raw cadence findings remain part of QA review. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
 - **dendRoAnalyst 2.0.0.** Prefer the RDS, which preserves typed `Time` and numeric columns. For CSV, read `Time` as text and parse it in `project_tz`. The package reader can interpret local clock strings as UTC during type inference.
 - **dendrometeR 1.1.1.** Keep numeric columns, regular spacing, and timestamp row names. The row labels represent the fixed local clock. The package treats them as GMT for interval calculations. `phase_def()` needs gap-free or filled data.
 
@@ -83,11 +83,11 @@ Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses f
 | Retained error flags (`errflag_keep`) or excluded series (`series_to_exclude`) | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
 | `process_series` or `process_period` | `02_` and the chosen processing route |
-| Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid |
+| Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Refresh the `01c_` gap diagnostics if used. Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
 | treenetproc L2 cleaning settings | `03b_` onward for reviewed outputs. Recheck corrections against the new L2. Rerun `04_` if using its automatic comparison. |
 | Correction CSV | Reload the registry in `03c_`, then rerun corrections, `03d_` and `05_` if used |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
-| FLUXNET input, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
+| `merge_reso`, FLUXNET input, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
 
 `focus_doy_window` adds a diagnostic view. The gap estimate assigns each gap to the window containing its ending timestamp.

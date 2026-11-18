@@ -23,9 +23,9 @@ flowchart TD
     SELECT -->|dendRoAnalyst| A["mm; wide table<br/>POSIXct Time; observed timestamps"]
     SELECT -->|dendrometeR| D["µm; regular raw-cadence grid<br/>Missing measurements NA; no interpolation<br/>Incompatible series reported in format_status.csv"]
 
-    T --> TP["03a–03d: treenetproc<br/>L1, L2, reviewed corrections, export"]
+    T --> TP["03a–03d: treenetproc<br/>L1, L2, reviewed corrections, export<br/>reso defaults to instrument cadence; keep full-resolution outputs"]
     CORR["Private correction CSV"] --> TP
-    TP -->|combined CSV and metadata in agg_dir| MERGE["05: select FLUXNET columns and merge dates<br/>treenetproc / FLUXNET merge"]
+    TP -->|combined CSV and metadata in agg_dir| MERGE["05: select existing dendrometer boundary points<br/>merge_reso 30/60 min; no averaging<br/>Select FLUXNET columns and merge dates"]
     AMF["AmeriFlux FLUXNET<br/>Intended source for all three tracks"] --> MERGE
     MERGE --> END["Time-aligned dendrometer<br/>and environmental dataset"]
 

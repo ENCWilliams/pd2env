@@ -108,11 +108,15 @@ project_tz <- "UTC"
 
 `expected_raw_sampling_interval_minutes` is the time between point dendrometer readings. The default here is 15 minutes. Set it to the interval used by your instrument so the raw coverage and gap reports use the right spacing.
 
-`reso` is the grid spacing used by treenetproc. The default here is 30 minutes. The environmental merge supports 30- or 60-minute grids.
+`reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03d_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
+
+treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting below; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
+
+A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_`–`03d_` after changing the processing grid, and rerun `04_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
 
 ```{r recording-and-alignment-intervals}
 expected_raw_sampling_interval_minutes <- 15
-reso <- 30
+reso <- expected_raw_sampling_interval_minutes
 ```
 
 ### Shared report filenames and seasonal plots
@@ -156,7 +160,9 @@ dbh_unit <- "cm"
 
 #### First usable deployment date
 
-`floor_offset_days` sets how many calendar days after installation `01b_` starts using readings. The default of `1` means that a sensor installed on June 1 can contribute readings starting June 2. Use a larger whole number to delay the start for every deployment, or enter a later `use_from` date in the CSV to delay just one deployment.
+`floor_offset_days` sets how many calendar days after installation `01b_` starts using readings. The default of `1` means that a sensor installed on June 1 can contribute readings starting June 2. Use a larger whole number to delay the start for every deployment, or enter a later `use_from` date in the deployment metadata CSV to set a data start date for a specific sensor different from other sensors at the site.
+
+The logic is that starting with data at midnight the day after installation eliminates a small amount of real data but also any invalid readings from before installation, periods of adjustment, etc. `1` is the default value; select what makes sense for your site, project and data.
 
 ```{r deployment-start}
 floor_offset_days <- 1
@@ -164,13 +170,17 @@ floor_offset_days <- 1
 
 ### `01c_` quality control and precleaning
 
-`01c_` keeps readings with error flag `0` by default. To keep another flag after reviewing it, include it in `errflag_keep`. For example, `c(0, 34)` keeps readings with either flag. A dendrometer reading of zero is kept when its flag is selected.
+`01c_` keeps only readings with error flag `0` by default. To keep another flag after reviewing it, include it in `errflag_keep`. For example, `c(0, 34)` keeps readings with either flag. Note than an error flag of 0 is not a guarantee of data quality.
+
+Based on investigation of raw data, error flags `1`, `34`, and `151` typically occur with data that is a duplicate of data on a line with an error flag of `0`, which is how their omission at the beginning of the process is justified. Other error flags have also be observed, but these are the three most common.
+
+Specifics from the error flag investigation will be included here shortly.
 
 ```{r raw-precleaning-settings}
 errflag_keep <- 0
 ```
 
-The default excludes no series. After reviewing `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
+The default excludes no series from processing or analysis. After data QAQC in  `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
 
 Use this list for QC exclusions. Use `process_series` below to choose the streams for a study while retaining the other usable series in the shared checkpoint.
 
@@ -287,6 +297,12 @@ fill_package_gaps <- FALSE
 ```
 
 ### `05_` environmental merge
+
+`merge_reso` selects dendrometer points from the full-resolution `03d_` export. The default `30` keeps existing points at `:00` and `:30`; `60` keeps only `:00`. Values are copied unchanged, without averaging, interpolation or timestamp shifts. Missing boundary points stay missing, and the original export retains every processing-grid row. FLUXNET keeps its half-hourly rows at either setting. Changing `merge_reso` requires rerunning only `05_`.
+
+```{r merge-point-spacing}
+merge_reso <- 30
+```
 
 Date bounds are inclusive local timestamps in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries are always retained. Changing this selection requires rerunning only `05_`.
 

@@ -69,7 +69,9 @@ Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.
 renv::install(c("dendRoAnalyst@2.0.0", "dendrometeR@1.1.1"), lock = FALSE)
 ```
 
-The environmental merge uses Python's standard library. Set `fluxnet_columns` and `merge_period` in `00a_edit_settings.Rmd` to limit environmental columns and join dates before loading the merge tables. `NULL` keeps all source columns or dates. Both interval boundaries are retained. These settings require rerunning only `05_`. [Selection and outputs](05_merge_environmental_data.Rmd#select-columns-and-dates)
+treenetproc processing uses `reso`, which defaults to the configured instrument interval (15 minutes in the starter). Its saved outputs retain that processing grid. In `05_`, `merge_reso` separately selects existing dendrometer boundary points: `30` keeps `:00` and `:30`; `60` keeps only `:00`. Values are copied unchanged without averaging, interpolation or timestamp shifts, and the full-resolution export is preserved. FLUXNET keeps its half-hourly rows.
+
+The environmental merge uses Python's standard library. Set `fluxnet_columns` and `merge_period` in `00a_edit_settings.Rmd` to limit environmental columns and join dates before loading the merge tables. `NULL` keeps all source columns or dates. Both interval boundaries are retained. Changing these settings or `merge_reso` requires rerunning only `05_`; changing `reso` requires rerunning treenetproc processing. [Selection and outputs](05_merge_environmental_data.Rmd#select-columns-and-dates)
 
 ## Reference
 

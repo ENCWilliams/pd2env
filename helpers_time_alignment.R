@@ -50,12 +50,20 @@ project_timezone_name <- function(setting, minutes) {
 
 validate_time_alignment <- function(reso, anchor) {
   if (!is.numeric(reso) || length(reso) != 1L || is.na(reso) ||
-      !reso %in% c(30, 60)) {
-    stop("reso must be 30 or 60 minutes for the FLUXNET half-hour merge.", call. = FALSE)
+      !is.finite(reso) || reso <= 0 || reso != floor(reso)) {
+    stop("reso must be one positive whole number of minutes.", call. = FALSE)
   }
   if (!is.character(anchor) || length(anchor) != 1L || is.na(anchor) ||
       !anchor %in% c("start", "end")) {
     stop("fluxnet_interval_anchor must be 'start' or 'end'.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+validate_merge_resolution <- function(merge_reso) {
+  if (!is.numeric(merge_reso) || length(merge_reso) != 1L || is.na(merge_reso) ||
+      !merge_reso %in% c(30, 60)) {
+    stop("merge_reso must be 30 or 60 minutes for FLUXNET boundary-point selection.", call. = FALSE)
   }
   invisible(TRUE)
 }

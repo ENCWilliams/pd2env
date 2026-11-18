@@ -36,7 +36,7 @@ tibble::lst(site_id, project_tz, expected_raw_sampling_interval_minutes, reso,
 
 Setup accepts a signed offset in hours (`"UTC-8"`) or hours and minutes (`"UTC+05:45"`) and converts it to minutes. For example, `"UTC+05:45"` gives 345 minutes, so the expected TOMST timezone code is 23 (345 divided by 15). Whole-hour offsets use R’s built-in zones. For a fractional offset, setup adds the zone to a temporary copy of the timezone database for this R session.
 
-Setup also checks the logger interval, analysis grid, FLUXNET interval choice, seasonal plot window and error flags. If a check stops here, correct the named value in `00a_` before running stages that use it.
+Setup also checks the logger interval, positive whole-minute processing grid, FLUXNET interval choice, seasonal plot window and error flags. The separate merge grid is checked in `05_`. If a check stops here, correct the named value in `00a_` before running stages that use it.
 
 ```{r validate-project-settings}
 source(here("helpers_time_alignment.R"))

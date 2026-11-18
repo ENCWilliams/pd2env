@@ -23,7 +23,7 @@ Check the inputs, clock and FLUXNET selection loaded from `00a_` before running 
 
 ```{r settings-used-here}
 tibble::lst(site_id, fluxnet_input_file, agg_dir, python_output_dir,
-            project_tz = project_tz_entered, reso,
+            project_tz = project_tz_entered, reso, merge_reso,
             fluxnet_interval_anchor, fluxnet_columns, merge_period)
 ```
 
@@ -31,7 +31,13 @@ tibble::lst(site_id, fluxnet_input_file, agg_dir, python_output_dir,
 
 Set `fluxnet_input_file` in `00a_edit_settings.Rmd`. The merge also reads the latest dated `combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm the selected export if several runs are present.
 
-Use a 30- or 60-minute dendrometer grid. Both FLUXNET boundaries receive the fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with `TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the join key without shifting timestamps. The default `start` is provisional.
+Keep the reviewed export at its processing resolution, `reso`. `merge_reso` selects existing dendrometer points for this stage: `30` (the default) keeps `:00` and `:30`; `60` keeps only `:00`. Selected fields are copied unchanged, without averaging, interpolation or timestamp shifts. The full-resolution `03d_` export is read-only. Missing boundary points remain missing; selecting a finer merge grid cannot create observations absent from that export.
+
+FLUXNET retains its half-hourly rows at either merge setting, so the combined table can include environmental rows without a dendrometer point. Both FLUXNET boundaries receive the fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with `TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the join key without shifting timestamps. The default `start` is provisional.
+
+```{r merge-resolution}
+validate_merge_resolution(merge_reso)
+```
 
 ## Select columns and dates
 
@@ -67,11 +73,12 @@ Files are written to `python_output_dir`.
 | `AMF-combined.csv` | Union of selected dendrometer points and FLUXNET half-hours |
 | `AMF-combined-dendro-only.csv` | Rows with dendrometer data |
 | `AMF-combined-dendro-only-varsubset.csv` | Selected columns from those rows |
+| `combined-dendro-<series>.csv` | Per-series dendrometer points selected on the merge grid |
 | `alignment_coverage.csv`, `merge_run_metadata.csv` | Overlap, settings, and input checksums |
 
-The merged tables retain both interval boundaries and leave gaps empty. Input and overlap checks run before final outputs are replaced. Coverage and row counts describe the selected window; merge metadata records the selection and full source-file checksums. With both settings `NULL`, outputs keep the original columns and complete period. CSV sources are scanned sequentially; unselected values are not retained in the join tables.
+The merged tables retain both interval boundaries and leave gaps empty. Input and overlap checks run before final outputs are replaced. Coverage and row counts describe the selected boundary points and window; merge metadata records the processing resolution (`reso_min`), selected point spacing (`merge_reso_min`), selection method and full source-file checksums. With `fluxnet_columns` and `merge_period` both `NULL`, outputs keep the original columns and complete period. CSV sources are scanned sequentially; unselected values remain in the original export and are not retained in the join tables.
 
-Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only the interval anchor or merge selection requires rerunning `05_`.
+Rerun `03a_`–`03d_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only `merge_reso`, the interval anchor or merge selection requires rerunning `05_`.
 
 R passes the saved settings to the project’s Python script. The script matches the environmental interval to each dendrometer timestamp and writes the tables listed above.
 
@@ -91,6 +98,7 @@ Sys.setenv(
   PD2ENV_PROJECT_TZ = project_tz,
   PD2ENV_UTC_OFFSET_MINUTES = as.character(project_utc_offset_minutes),
   PD2ENV_RESO_MINUTES = as.character(reso),
+  PD2ENV_MERGE_RESO_MINUTES = as.character(merge_reso),
   PD2ENV_FLUXNET_ANCHOR = fluxnet_interval_anchor,
   PD2ENV_FLUXNET_COLUMNS = paste(fluxnet_columns, collapse = ";"),
   PD2ENV_MERGE_START = merge_period_iso[1],
