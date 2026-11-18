@@ -32,6 +32,15 @@ tibble::lst(site_id, project_tz, expected_raw_sampling_interval_minutes, reso,
             fluxnet_interval_anchor, focus_doy_window, errflag_keep)
 ```
 
+## Shared checkpoint folder
+
+`01c_` creates `01c_precleaned/` for the shared precleaned data, settings, processing status and manifests; `02_` and later stages read it. This is a fixed workflow path. [Checkpoint contents](docs/precleaned_data.md#checkpoint)
+
+```{r precleaned-output-folder}
+precleaned_dir <- here("01c_precleaned")
+precleaned_dir
+```
+
 ## Validate settings
 
 Setup accepts a signed offset in hours (`"UTC-8"`) or hours and minutes (`"UTC+05:45"`) and converts it to minutes. For example, `"UTC+05:45"` gives 345 minutes, so the expected TOMST timezone code is 23 (345 divided by 15). Whole-hour offsets use R’s built-in zones. For a fractional offset, setup adds the zone to a temporary copy of the timezone database for this R session.

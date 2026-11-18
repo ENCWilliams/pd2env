@@ -4,7 +4,7 @@
 
 ## Checkpoint
 
-`precleaned_dir` defaults to `01c_precleaned/`.
+`01c_` creates the standard `01c_precleaned/` folder automatically when saving the checkpoint. `00b_` defines its fixed path as `precleaned_dir`; it is not an editable `00a_` setting. `02_` and later stages read this shared checkpoint. [Generated folders and contents](output_folders.md)
 
 | File | Contents |
 |---|---|

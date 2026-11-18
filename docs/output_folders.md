@@ -1,0 +1,94 @@
+# Generated folders and their contents
+
+The workflow creates output folders as the relevant chunks run. You do not need to create them first. A folder can be absent when its stage or package route has not run, and some reports or figures are written only when there are findings or a view is selected. `00b_` defines the checkpoint path but does not create that folder; `01c_` creates it when saving data.
+
+Paths below are the current defaults, relative to the project root containing `pd2env.Rproj`. `package_input_dir`, `l1_dir`, `l2_dir`, `l2_corr_dir`, `agg_dir` and `python_output_dir` can currently change their corresponding locations through the private `00a_`. The shared checkpoint location, `01c_precleaned/`, is fixed in `00b_`.
+
+The default output folders are ignored by Git because they contain private measurements, derived results or review records. A different output location needs its own appropriate ignore rule. See [run order](../README.md#shared-stages) and [the ignore rules](../.gitignore).
+
+## Shared raw-data preparation: `01a_`–`01c_`
+
+| Created by | Folder | Contents and use |
+|---|---|---|
+| `01a_` | `01a_same_date_resolved/` | Selected copies of original downloads, plus `resolved_file_manifest.csv`. Copies retain their source contents, with reviewed sensor labels where approved. `01b_` reads only the completed manifest. |
+| `01a_` | `01a_resolution_reports/` | `file_provenance_report.md`; CSV tables for identity evidence, duplicate relationships, file choices, supporting records and review decisions; `selected_file_copies.csv`; saved approvals in `approved_reviews.rds`; and the saved inspection object, `inspection_result.rds`. |
+| `01b_` | `01b_full_series/` | One reconciled, deployment-assigned measurement file per tree/organ stream, named `series_<series_id>_full_series.csv`, and `series_manifest.csv`. `01c_` reads the files listed in that manifest. |
+| `01b_` | `01b_merge_reports/` | Timestamp, source-row, timezone, deployment and duplicate-resolution reports; deployment metadata and observation provenance; annual raw completeness, off-grid observations and a missingness figure. Reports explain what was retained or excluded during reconciliation. |
+| `01c_` | `01c_eda_plots_reports/` | Structural, missing-value, error-flag and raw-signal QC tables; raw-cadence gap summaries; signal, annual, change-from-start, gap-length and missingness plots. Optional seasonal views appear when requested. |
+| `01c_` | `01c_verified_data_files/` | Copies of reconciled series not listed in `series_to_exclude`, plus their `series_manifest.csv`. These are working copies before precleaning, rather than the final checkpoint. |
+| `01c_` | `01c_failed_qc_data_files_not_processed/` | Copies of series explicitly listed in `series_to_exclude`, plus their `series_manifest.csv`. The folder and manifest are created even when the exclusion list is empty. |
+| `01c_` | `01c_precleaned/` | The shared `precleaned_data.rds` and CSV; retained-flag/timezone/site settings; per-series processing status; and series/deployment manifests. `02_` uses this checkpoint to prepare independent package inputs. |
+
+The two copy-folder names in `01c_` do not represent an automatic pass/fail decision. Structural findings are shown for review; `series_to_exclude` controls which complete series are set aside. The precleaned checkpoint is built from the current retained-series manifest. [Reviewed exclusions and checkpoint files](precleaned_data.md#checkpoint)
+
+`01a_` can copy clear selections while other cases remain open, but its completed manifest stays empty until the required output decisions are settled. Folder contents alone therefore do not establish that the next stage is ready. [Download review reports](deployment_metadata.md#reports-to-review)
+
+## Package inputs: `02_`
+
+`02_package_inputs/` contains shared `input_settings.csv`, `checkpoint_checksums.csv`, `export_coverage.csv`, `format_status.csv`, and copies of the checkpoint's series/deployment manifests and precleaning status. Its package subfolders are created for the formats selected in `package_outputs`.
+
+| Subfolder | Contents |
+|---|---|
+| `02_package_inputs/treenetproc/` | `inputs.rds` containing the selected per-series tables, plus one CSV per series. Dendrometer values are in micrometres, with a temperature column. |
+| `02_package_inputs/dendRoAnalyst/` | `inputs.rds` and `inputs.csv`, with one measurement column per selected series, in millimetres. |
+| `02_package_inputs/dendrometeR/` | `inputs.rds` and `inputs.csv`, with a regular raw-cadence grid and values in micrometres. Missing slots remain `NA`; incompatible series are recorded in `format_status.csv`. |
+
+`process_series` and `process_period` limit these package inputs while the shared checkpoint retains the other usable observations. [Formats, units and loading examples](precleaned_data.md#package-formatting)
+
+## Reviewed treenetproc route: `03a_`–`03d_`
+
+| Created by | Default folder | Contents |
+|---|---|---|
+| `03a_` | `03a_L1_output/` | `<series_id>_L1.rds` files containing native time-aligned data, and an `l1_summary.csv` report of row counts, dates and missing dendrometer/temperature values. L1 review plots are displayed in the notebook or graphics device, without a separate plot export by default. |
+| `03b_` | `03b_L2_output/` | `<series_id>_L2.rds` files containing automatically cleaned native outputs; an `l2_status.csv` report; and saved screening pages named `<series_id>_L2_review_<period>.png`. Selected year/month detail views are displayed without separate exports by default. |
+| `03c_` | `03c_L2_corrected/` | `<series_id>_L2corr.rds` files and a `corrections_status.csv` report. Series without approved registry rows are saved unchanged. Correction review plots are displayed without separate plot exports by default. |
+| `03d_` | `03d_dendro_output/` | The combined reviewed CSV and matching metadata, a growing-season CSV, run metadata and flag summaries, and PNG summaries of native growth and tree water deficit. This is the reviewed export consumed by `05_`. |
+
+The combined export is named `combined_dendro_data_<date>.csv`, with a matching `combined_dendro_data_<date>_metadata.csv`; `<date>` is the last local observation date, written as year_month_day. `growing_season_<date>.csv` uses the same suffix. These exports keep the processing grid selected by `reso`; the later merge's point selection does not overwrite them. [Export notebook](../03d_treenetproc_export.Rmd)
+
+Report names such as `l1_summary.csv`, `l2_status.csv`, `corrections_status.csv`, `run_metadata.csv` and `flag_summary.csv` can receive `report_prefix` and the optional run-date suffix. The per-series RDS names stay fixed.
+
+## Standalone package routes and comparison: `03_`–`04_`
+
+| Created by | Folder | Contents |
+|---|---|---|
+| `03_dendRoAnalyst.Rmd` | `03_dendRoAnalyst_output/` | `results.rds`, `processing_status.csv`, `growth.csv` and `comparison.csv` for the standalone native zero-growth run. The RDS retains native results, effective run settings and package versions. |
+| `03_dendrometeR.Rmd` | `03_dendrometeR_output/` | The same four filenames for native phases and cycle statistics, including reported increments and processing outcomes. |
+| `04_` | `04_growth_comparison/` | Parent folder for the two separate comparisons below. |
+| `04_` | `04_growth_comparison/zero_growth/` | `results.rds`, `processing_status.csv`, `growth.csv`, `comparison.csv` and `growth_comparison.png` for treenetproc versus dendRoAnalyst zero-growth outputs. |
+| `04_` | `04_growth_comparison/stem_cycle/` | The same five filenames for dendrometeR versus dendRoAnalyst stem-cycle outputs. |
+
+The standalone plots are displayed in the notebook or graphics device; `04_` explicitly saves its two PNG comparison figures. Status files retain workflow blocks, native errors, warnings and cases with no returned output. The comparison's treenetproc results use automatic processing from `02_` inputs; they do not include the reviewed `03c_` corrections. [Native quantities and interpretation](growth_comparison.md)
+
+## Environmental merge: `05_`
+
+`05_environmental_output/` contains the selected dendrometer boundary points joined to FLUXNET half-hours. `merge_reso` selects existing points without averaging, interpolation or timestamp shifts; the original `03d_` export remains intact.
+
+| File | Contents |
+|---|---|
+| `AMF-aligned.csv` | Selected environmental columns and dates, with both interval boundaries in the configured fixed timezone. |
+| `AMF-combined.csv` | Union of selected dendrometer points and FLUXNET half-hours, including timestamps present in only one source. |
+| `AMF-combined-dendro-only.csv` | Combined rows where at least one dendrometer-series field is present. |
+| `AMF-combined-dendro-only-varsubset.csv` | The smaller selected-column export from those rows. |
+| `AMF-combined-dendro-only-varsubset-stats.csv` | Date coverage and missing-day counts for the smaller export. |
+| `combined-dendro-<series_id>.csv` | One file per series containing its selected boundary points before environmental columns are added. |
+| `alignment_coverage.csv`, `merge_run_metadata.csv` | Per-series overlap; processing and merge resolutions; selection method, source checksums and run settings. |
+
+FLUXNET keeps its half-hourly rows even when `merge_reso = 60` selects hourly dendrometer points. Missing values remain missing. [Merge settings and outputs](../05_merge_environmental_data.Rmd#inputs-and-alignment)
+
+## Supporting folders and files
+
+| Folder or file | Created by and purpose |
+|---|---|
+| `01a_resolution_reports/cache_*/` | `01a_` creates working RDS caches of parsed inputs and identity evidence. These support provenance inspection and can remain after the run; they are not a completed stage handoff. |
+| `05_environmental_output/.alignment-*/` | `05_` temporarily stages output tables while input and overlap checks run. Final files move into the parent output folder after those checks; the temporary directory is normally removed when the merge exits. |
+| `<notebook>.html`, `<notebook>_files/` | Knitting creates the HTML preview beside the notebook and may create a supporting folder for figures/assets. Some assets are embedded in the HTML, depending on rendering options. |
+| `renv/library/` | Project package installations managed by renv. Restore packages from `renv.lock`; do not copy an installed library between projects. |
+| `.Rproj.user/` | Local RStudio project/session metadata, created by RStudio. |
+| `python/__pycache__/` | Compiled Python-module cache files if the local module is imported. |
+
+Project startup creates a missing private `00a_edit_settings.Rmd` from the public starter. `03c_` creates a missing correction registry with its header at `corrections_csv` (default `dendro_corrections.csv`). At their default locations, these are private root-level files rather than result folders.
+
+Raw-download folders, the deployment CSV and the FLUXNET input are supplied by the user; the workflow does not download or populate them. Keep raw data and supporting download records under the same `raw_dendro_dir` parent, with subfolders as needed.
+
+Reruns can overwrite fixed filenames while leaving older dated files or unselected-series files in place. Use the current manifests, coverage/status tables and matching export metadata to identify the active outputs. Additional legacy folder names in `.gitignore` protect older results; they are not folders generated by the current stages. [Rerun guidance](precleaned_data.md#later-downloads)

@@ -52,6 +52,8 @@ Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `r
 | [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Signal, flags, gaps, and reviewed exclusions | `01c_precleaned/`, `01c_eda_plots_reports/` |
 | [02 Format package inputs](02_format_package_inputs.Rmd) | Selected formats, units, and retained coverage | `02_package_inputs/` |
 
+The stages create these output folders as needed. The [generated-folder inventory](docs/output_folders.md) lists which stage creates each folder and what goes into it, including optional package routes, review files, figures and caches. For detailed file contracts, see [download and reconciliation reports](docs/deployment_metadata.md), [checkpoint contents](docs/precleaned_data.md#checkpoint) and [package-input files](docs/precleaned_data.md#package-formatting). `01c_precleaned/` is the fixed shared checkpoint folder defined in `00b_`.
+
 ## Choose what to run next
 
 `01a_` checks every nonempty export before comparing copies and shorter records. It writes a Markdown explanation and detailed CSV tables; approvals stay in R and are saved automatically. Open output decisions keep `01b_` blocked while clear selections are copied unchanged. No flags or repeated readings are removed. Missing confirmation alone does not require review. An unconfirmed file is checked for ordered containment against positively confirmed same-sensor exports from other dates; its identity basis stays explicit.
@@ -75,7 +77,7 @@ The environmental merge uses Python's standard library. Set `fluxnet_columns` an
 
 ## Reference
 
-[Workflow diagram](docs/workflow.md) · [Deployments and reconciliation](docs/deployment_metadata.md) · [Checkpoint and export formats](docs/precleaned_data.md) · [Native growth outputs](docs/growth_comparison.md) · [Preprocessing comparison plan](docs/preprocessing_comparison.md)
+[Workflow diagram](docs/workflow.md) · [Generated folders and contents](docs/output_folders.md) · [Deployments and reconciliation](docs/deployment_metadata.md) · [Checkpoint and export formats](docs/precleaned_data.md) · [Native growth outputs](docs/growth_comparison.md) · [Preprocessing comparison plan](docs/preprocessing_comparison.md)
 
 ## License and reuse
 
