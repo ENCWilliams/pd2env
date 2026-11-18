@@ -52,7 +52,7 @@ Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `r
 | [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Signal, flags, gaps, and reviewed exclusions | `01c_precleaned/`, `01c_eda_plots_reports/` |
 | [02 Format package inputs](02_format_package_inputs.Rmd) | Selected formats, units, and retained coverage | `02_package_inputs/` |
 
-The stages create these output folders as needed. The [generated-folder inventory](docs/output_folders.md) lists which stage creates each folder and what goes into it, including optional package routes, review files, figures and caches. For detailed file contracts, see [download and reconciliation reports](docs/deployment_metadata.md), [checkpoint contents](docs/precleaned_data.md#checkpoint) and [package-input files](docs/precleaned_data.md#package-formatting). `01c_precleaned/` is the fixed shared checkpoint folder defined in `00b_`.
+The stages create these output folders as needed. The [generated-folder inventory](docs/output_folders.md) lists which stage creates each folder and what goes into it, including optional package routes, review files, figures and caches. For detailed file contracts, see [download and reconciliation reports](docs/deployment_metadata.md), [checkpoint contents](docs/precleaned_data.md#checkpoint) and [package-input files](docs/precleaned_data.md#package-formatting). Output folders use fixed project paths defined in `00b_` or their stage notebooks; `00a_` retains editable input-file locations and processing choices.
 
 ## Choose what to run next
 

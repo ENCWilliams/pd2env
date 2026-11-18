@@ -1,5 +1,5 @@
 ---
-title: "Phase 00a Project Setup Instructions - User Must Edit"
+title: "Phase 00a: Project Setup"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output: html_document
@@ -90,6 +90,8 @@ Before running `03_dendRoAnalyst.Rmd`, `03_dendrometeR.Rmd` or `04_compare_growt
 
 The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Settings used by several stages appear once here. Each stage notebook shows its loaded values at the beginning as a reminder of what is set in this file. Output folder paths start at the project root.
 
+Generated outputs use fixed folders defined in `00b_` or the relevant stage. The folder descriptions below show where results will be saved; their locations are not editable settings in this notebook. [Generated folders and contents](../docs/output_folders.md)
+
 ### Shared clock and recording intervals
 
 The workflow reads TOMST timestamps as UTC. Set `project_tz` to your site's *standard* time so readings are matched to the correct local deployment date. Use the same offset year-round.
@@ -170,7 +172,7 @@ floor_offset_days <- 1
 
 ### `01c_` quality control and precleaning
 
-`01c_` keeps only readings with error flag `0` by default. To keep another flag after reviewing it, include it in `errflag_keep`. For example, `c(0, 34)` keeps readings with either flag. Note than an error flag of 0 is not a guarantee of data quality.
+`01c_` keeps only readings with error flag `0` by default. To keep another flag after reviewing it, include it in `errflag_keep` field below. For example, `c(0, 34)` keeps readings with either flag. Note than an error flag of 0 is not a guarantee of data quality.
 
 Based on investigation of raw data, error flags `1`, `34`, and `151` typically occur with data that is a duplicate of data on a line with an error flag of `0`, which is how their omission at the beginning of the process is justified. Other error flags have also be observed, but these are the three most common.
 
@@ -180,7 +182,7 @@ Specifics from the error flag investigation will be included here shortly.
 errflag_keep <- 0
 ```
 
-The default here excludes no series from processing or analysis. After data QAQC in  `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
+The default below excludes no series from processing or analysis. After data QAQC in  `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
 
 Use this list for QC exclusions. Use `process_series` below to choose the streams for a study while retaining the other usable series in the shared checkpoint.
 
@@ -192,7 +194,7 @@ series_to_exclude <- character()
 
 ### `02_` package inputs and processing window
 
-Set `process_series` and `process_period` in this notebook before `02_` to limit package inputs before widening and gridding. The bounds are inclusive local timestamps in `project_tz`. Their `NULL` defaults retain the full record for export. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
+Before running `02_`, set `process_series` to choose the tree/organ streams you want to process and `process_period` to choose the date range. `02_` uses those choices to create the data files that each selected R package will read. The bounds are inclusive local timestamps in `project_tz`. Their `NULL` defaults retain the full record for export. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
 
 `process_series` lists the exact `series_id` values for the tree/organ streams you want to process, for example `c("tree_01t", "tree_01bl", "tree_01bu")`. A series ID combines the tree ID and an organ code: `t` for trunk, `b` for branch, `bl` for lower branch and `bu` for upper branch. Other organ labels use their first lowercase letter. Replacement loggers on the same tree and organ share that series. Leave the site's deployment CSV complete; this selection keeps the other usable streams available in the shared checkpoint for future runs.
 
@@ -204,11 +206,7 @@ process_series <- NULL  # Default: export every retained tree/organ series.
 process_period <- NULL  # Default: all export dates; required override for standalone processing or 04_.
 ```
 
-Write the selected package inputs here for the processing notebooks.
-
-```{r package-input-folder}
-package_input_dir <- here::here("02_package_inputs")
-```
+`02_` writes the selected package inputs to `02_package_inputs/` for the processing notebooks.
 
 ### `03a_` treenetproc alignment and diagnostic plots
 
@@ -219,15 +217,11 @@ Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots
 plot_l1_diagnostics <- TRUE
 ```
 
-Save the aligned L1 data here for `03b_`.
-
-```{r l1-output-folder}
-l1_dir      <- here::here("03a_L1_output")
-```
+`03a_` saves aligned L1 data in `03a_L1_output/` for `03b_`.
 
 ### `03b_` treenetproc cleaning and review
 
-Review these cleaning settings for your data. `04_` uses them for the treenetproc comparison and `03d_` records them in the export metadata.
+Review these cleaning settings for your data. `04_` uses them for the treenetproc comparison and `03d_` records them in the export metadata. The defaults here are `treenetproc` default settings; they may not be the best fit for your specific site.
 
 ```{r treenetproc-settings}
 tol_jump  <- 50   # Default: jump multiplier.
@@ -245,11 +239,7 @@ review_year <- NULL
 review_months <- integer()
 ```
 
-Save the cleaned L2 data here for `03c_`.
-
-```{r l2-output-folder}
-l2_dir      <- here::here("03b_L2_output")
-```
+`03b_` saves cleaned L2 data and screening plots in `03b_L2_output/` for review before `03c_`.
 
 ### `03c_` manual treenetproc corrections
 
@@ -259,11 +249,7 @@ l2_dir      <- here::here("03b_L2_output")
 corrections_csv <- here::here("dendro_corrections.csv")
 ```
 
-Save the reviewed L2 data here for `03d_`.
-
-```{r corrected-l2-output-folder}
-l2_corr_dir <- here::here("03c_L2_corrected")
-```
+`03c_` saves reviewed L2 data in `03c_L2_corrected/` for `03d_`.
 
 ### `03d_` growing season, figures and export
 
@@ -278,11 +264,7 @@ grow_seas_tol <- 0.20
 plot_years <- NULL
 ```
 
-Write the combined dendrometer export here for `05_`.
-
-```{r aggregate-output-folder}
-agg_dir     <- here::here("03d_dendro_output")
-```
+`03d_` writes the combined dendrometer export, matching metadata and summary figures to `03d_dendro_output/`. `05_` reads the reviewed export from this folder.
 
 ### Standalone `03_` packages and `04_` growth comparison
 
@@ -310,9 +292,5 @@ fluxnet_columns <- NULL  # Default: all columns; for example c("TA_F", "TA_F_QC"
 merge_period <- NULL  # Default: all dates; otherwise use two inclusive local timestamps.
 ```
 
-Write the merged tables here.
-
-```{r merge-output-folder}
-python_output_dir <- here::here("05_environmental_output")
-```
+`05_` writes the merged tables and alignment reports to `05_environmental_output/`.
 

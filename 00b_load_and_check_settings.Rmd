@@ -1,5 +1,5 @@
 ---
-title: "Load and Check Settings"
+title: "Phase 00b: Load and Check Settings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:
@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-**Edit and save `00a_edit_settings.Rmd`, then run this notebook to load and check those settings.** Opening `pd2env.Rproj` creates the private settings notebook if it is missing and preserves an existing copy. Later stages also load this setup.
+**Edit and save `00a_edit_settings.Rmd`, then run this notebook to load and check those settings.** Opening `pd2env.Rproj` creates the 00a_ private settings notebook if it is missing and preserves an existing copy. Later stages also load this setup.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -19,7 +19,7 @@ source(here("helpers_setup.R"))
 
 ## Load settings
 
-Read the saved settings from `00a_`. The public starter supplies defaults for any settings added after your private copy was created. Values in your private notebook take precedence.
+Read the saved settings from `00a_`. The public starter template supplies defaults for any settings added after your private copy was created. Values in your private notebook take precedence.
 
 ```{r local-settings}
 load_local_settings()
@@ -32,13 +32,21 @@ tibble::lst(site_id, project_tz, expected_raw_sampling_interval_minutes, reso,
             fluxnet_interval_anchor, focus_doy_window, errflag_keep)
 ```
 
-## Shared checkpoint folder
+## Standard output folders
 
-`01c_` creates `01c_precleaned/` for the shared precleaned data, settings, processing status and manifests; `02_` and later stages read it. This is a fixed workflow path. [Checkpoint contents](docs/precleaned_data.md#checkpoint)
+These fixed project-root paths keep the shared checkpoint, package inputs, treenetproc handoffs and environmental merge in standard locations. The relevant stages create the folders when writing outputs; this chunk only defines and displays their paths. [Generated folders and contents](docs/output_folders.md)
 
-```{r precleaned-output-folder}
+```{r standard-output-folders}
 precleaned_dir <- here("01c_precleaned")
-precleaned_dir
+package_input_dir <- here("02_package_inputs")
+l1_dir <- here("03a_L1_output")
+l2_dir <- here("03b_L2_output")
+l2_corr_dir <- here("03c_L2_corrected")
+agg_dir <- here("03d_dendro_output")
+python_output_dir <- here("05_environmental_output")
+
+tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
+            l2_corr_dir, agg_dir, python_output_dir)
 ```
 
 ## Validate settings

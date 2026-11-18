@@ -24,7 +24,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to `package_input_dir` (default `02_package_inputs/`).
+Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
 
 | Subfolder | Files | Shape and units |
 |---|---|---|

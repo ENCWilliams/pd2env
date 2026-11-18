@@ -1,10 +1,10 @@
 # Generated folders and their contents
 
-The workflow creates output folders as the relevant chunks run. You do not need to create them first. A folder can be absent when its stage or package route has not run, and some reports or figures are written only when there are findings or a view is selected. `00b_` defines the checkpoint path but does not create that folder; `01c_` creates it when saving data.
+The workflow creates output folders as the relevant chunks run. You do not need to create them first. A folder can be absent when its stage or package route has not run, and some reports or figures are written only when there are findings or a view is selected. `00b_` defines the shared output paths but does not create their folders.
 
-Paths below are the current defaults, relative to the project root containing `pd2env.Rproj`. `package_input_dir`, `l1_dir`, `l2_dir`, `l2_corr_dir`, `agg_dir` and `python_output_dir` can currently change their corresponding locations through the private `00a_`. The shared checkpoint location, `01c_precleaned/`, is fixed in `00b_`.
+Paths below are fixed locations relative to the project root containing `pd2env.Rproj`. `00b_` defines `precleaned_dir`, `package_input_dir`, `l1_dir`, `l2_dir`, `l2_corr_dir`, `agg_dir` and `python_output_dir` once; the other stage-specific folders are defined in their notebooks. Output locations are not editable `00a_` settings. Raw-download, deployment, FLUXNET and correction-file input paths remain editable there.
 
-The default output folders are ignored by Git because they contain private measurements, derived results or review records. A different output location needs its own appropriate ignore rule. See [run order](../README.md#shared-stages) and [the ignore rules](../.gitignore).
+The standard output folders are ignored by Git because they contain private measurements, derived results or review records. If workflow code changes an output location, update its ignore protection as part of that change. See [run order](../README.md#shared-stages) and [the ignore rules](../.gitignore).
 
 ## Shared raw-data preparation: `01a_`–`01c_`
 
@@ -37,7 +37,7 @@ The two copy-folder names in `01c_` do not represent an automatic pass/fail deci
 
 ## Reviewed treenetproc route: `03a_`–`03d_`
 
-| Created by | Default folder | Contents |
+| Created by | Folder | Contents |
 |---|---|---|
 | `03a_` | `03a_L1_output/` | `<series_id>_L1.rds` files containing native time-aligned data, and an `l1_summary.csv` report of row counts, dates and missing dendrometer/temperature values. L1 review plots are displayed in the notebook or graphics device, without a separate plot export by default. |
 | `03b_` | `03b_L2_output/` | `<series_id>_L2.rds` files containing automatically cleaned native outputs; an `l2_status.csv` report; and saved screening pages named `<series_id>_L2_review_<period>.png`. Selected year/month detail views are displayed without separate exports by default. |
