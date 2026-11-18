@@ -19,7 +19,7 @@ Keep private inputs under ignored `data/` or outside the repository. The default
 
 For new downloads in an existing project, follow the [later-download procedure](docs/precleaned_data.md#later-downloads).
 
-`00a_` groups editable settings by workflow stage and keeps shared settings such as the site clock together. Each stage shows the values it loaded. For example, `01c_` shows which error flags it will keep. Its project-root copy is ignored by Git; only the generic starter under `templates/` is shared. `00b_` loads the starter defaults, reads your saved choices, validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing settings, rerun `00b_` and the affected stages.
+`00a_` groups editable settings by workflow stage and keeps shared settings such as the site clock together. The project-root `00a_` is ignored by Git. The generic starter under `templates/` is shared. Each stage shows its loaded settings. For example, `01c_` shows which error flags it will keep. `00b_` loads the starter defaults, reads your saved choices, validates the effective settings and loads deployments. Your local settings and ignored data stay in the working folder when you switch branches. Commit reusable code fixes on a testing branch and merge them back into `main`; keep the local file and data out of those commits. After changing settings, rerun `00b_` and the affected stages.
 
 ## R package environment
 
@@ -61,7 +61,7 @@ Figures in `01c_` and `03d_` use bundled Lato fonts through `systemfonts` and `r
 - **Method comparisons.** Export all three formats in `02_` and run [04 Compare zero-growth and stem-cycle outputs](04_compare_growth.Rmd). Zero-growth pairs treenetproc with dendRoAnalyst; stem-cycle pairs dendrometeR with dendRoAnalyst. Each comparison uses separate rows for native units and baselines.
 - **FLUXNET merge.** Run [05 Merge environmental data](05_merge_environmental_data.Rmd) after `03d_` for the treenetproc route. Other package integrations are planned.
 
-Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates; processing requires an explicit window suited to the native functions. Rerun `02_` onward after changing the selection. Review gaps and seasonal assumptions before enabling filling. Comparison figures keep every selected series visible, with workflow blocks, native errors and warnings recorded in `processing_status.csv`.
+Set `package_outputs`, `process_series`, and `process_period` before `02_`. Series and date selection limits saved inputs before widening or gridding. `NULL` keeps all series or dates for export. The standalone dendRoAnalyst and dendrometeR stages and the `04_` comparison require an explicit `process_period`. The reviewed treenetproc route can use the full exported record. Rerun `02_` onward after changing the selection. Review gaps and seasonal assumptions before enabling filling. Comparison figures keep every selected series visible, with workflow blocks, native errors and warnings recorded in `processing_status.csv`.
 
 Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0, and dendrometeR 1.1.1. The latter two are not yet recorded in `renv.lock`; install them in a freshly restored project library when using their routes:
 

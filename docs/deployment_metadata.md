@@ -4,7 +4,7 @@ A deployment links one logger to one tree and organ for a dated interval. Each r
 
 ## CSV contract
 
-Use one row per physical deployment. Set `deployment_column_map` to match existing column names and `deployment_date_format` to the file's date format. Extra columns are ignored. `site_id` supplies the site identity for all rows. [Header-only CSV template](../templates/deployment_metadata.csv)
+Use one row per physical deployment. Set `deployment_column_map` to match existing column names and `deployment_date_format` to the file's date format. Keep all eight mapped headers. Optional values may be blank or `NA`. You can add columns for reference. Including them in processing or outputs requires a code change. `site_id` supplies the site identity for all rows. [Header-only CSV template](../templates/deployment_metadata.csv)
 
 | Field | Value |
 |---|---|

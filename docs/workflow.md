@@ -4,12 +4,13 @@ Solid arrows show implemented routes. Dashed arrows show planned work. [Settings
 
 ```mermaid
 flowchart TD
-    RAW["Raw TOMST data_ and command_ downloads"] --> SETUP["00b: load settings and validate deployments"]
+    DEPLOY["Deployment metadata CSV"] --> SETUP["00b: load settings and validate deployments"]
     OPEN["Open pd2env.Rproj<br/>Startup creates missing private settings"] --> LOCAL["00a: edit site and run settings<br/>Project-root notebook ignored by Git"]
     STARTER["Public templates/00a_edit_settings.Rmd<br/>Defaults and setting explanations"] -->|copied on first open| LOCAL
     STARTER -->|defaults for newly added settings| SETUP
     LOCAL --> SETUP
     SETUP --> SCREEN["01a: list inputs and empty exports<br/>Match each nonempty CSV to downloaded readings"]
+    RAW["Raw TOMST downloads and supporting files<br/>under raw_dendro_dir"] --> SCREEN
     SCREEN --> CONTENT["01a: skip exact and padding-only copies<br/>Explain same-date ordered containment"]
     CONTENT --> HISTORY["Unconfirmed file: find a confirmed same-sensor export on another date<br/>Check ordered containment in both directions"]
     HISTORY --> REVIEW["Review conflicting identity, file choices and proposed SN corrections in R<br/>Keep full matches separate from partial history agreement"]
