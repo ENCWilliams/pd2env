@@ -42,10 +42,32 @@ This points to **Project folder → data → deployments.csv**. If the file is i
 ```{r required-site-settings}
 # Required for 01a_: folder containing original TOMST downloads and available evidence.
 raw_dendro_dir <- NULL
+```
 
+Copy the [deployment CSV template](templates/deployment_metadata.csv) into your private `data/` folder, for example as `data/deployments.csv`. Fill in one row per physical deployment, keep all eight column headers, and save it as a CSV. Set `deployment_metadata_file` below to that copy's location using `here::here()` as shown above.
+
+All eight column headers must be present, but some values may be missing. Leave optional cells blank or enter `NA` (uppercase); the loader treats both as missing.
+
+| Column | Required value or missing-value rule |
+|---|---|
+| `sensor_sn` | Required in every row. Store the logger serial as text to preserve leading zeros. |
+| `tree_id` | Required in every row. Identifies the tree within this site. |
+| `organ` | Required in every row. Identifies the measured part, such as trunk or branch. |
+| `install_date` | Required in every row. Enter the actual installation date. |
+| `removal_date` | May be blank or `NA` for an ongoing deployment. Enter the actual removal or move date when the deployment ends. |
+| `use_from` | May be blank or `NA`; the usable start then follows `install_date + floor_offset_days` (default: one day after installation). Supply a date only to delay that start. |
+| `dbh` | May be blank or `NA` only when `dbh_date` is also missing. Otherwise, enter a positive diameter at breast height in `dbh_unit` (default: cm). |
+| `dbh_date` | May be blank or `NA` only when `dbh` is also missing. Otherwise, enter the date of that DBH measurement. |
+
+You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change.
+
+
+```{r deployment-metadata-file}
 # Required for 01b_: CSV linking loggers to dated tree/organ deployments.
 deployment_metadata_file <- NULL
+```
 
+```{r fluxnet-input-file}
 # Required only for 05_: existing FLUXNET CSV; leave NULL for dendrometer-only runs.
 fluxnet_input_file <- NULL
 ```
