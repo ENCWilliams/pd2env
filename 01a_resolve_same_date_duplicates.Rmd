@@ -71,15 +71,15 @@ This worked example contains real study details at the user's request. It is kep
 
 ## Run the checks
 
-List files, flag empty ones, check sensor identities and compare copies and reading sequences before selecting exports. Match by timestamps and measurements; exclude index and error flags and report timezone differences.
+List files, flag empty ones, check sensor identities and compare copies and reading sequences before selecting exports. Match by timestamps and measurements; exclude index and error flags and report timezone differences but do not use them as a deciding factor.
 
 Check every nonempty export, including sensors not selected for output. Evidence may come from other sites. A whole-file match does not prove that all downloaded readings were saved or the transfer completed.
 
-For unconfirmed files, use confirmed same-sensor exports from other dates to check whether either contains the other's readings in order. Keep unconfirmed labels; missing confirmation alone needs no review. Exact and padding-only copies are skipped automatically. Review only identity conflicts and unresolved file choices.
+For unconfirmed files, use confirmed same-sensor exports from other dates to check whether either contains the other readings in order. Keep unconfirmed labels; missing confirmation alone needs no review. Byte-identical exact and padding-only-difference copies are skipped automatically. Review only identity conflicts and unresolved file choices.
 
 ### Inventory
 
-Exports and supporting download records are read from `raw_dendro_dir`, including subfolders. Deployment metadata supplies the output sensors; without it, all input sensors are eligible. Manual review decisions are saved automatically as `approved_reviews.rds` in this stage's report folder.
+Exports and supporting download records are read from `raw_dendro_dir`, including subfolders. Deployment metadata limits the output sensors based on serial numbers; without it, file names with any serial numbers are eligible. Manual review decisions are saved automatically as `approved_reviews.rds` in this stage's report folder.
 
 ```{r inventory-exports}
 output_sns <- if (is.null(deployments)) NULL else unique(deployments$sensor_sn)
@@ -95,12 +95,24 @@ print(dplyr::count(inventory, role, kind, name = "files"))
 
 ### Direct identity
 
-Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file.
+Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file. The `deployment_note` marks unconfirmed exports whose sensor numbers are absent from deployment metadata; those files need no follow-up. Refresh the table with `show-direct-identity` without repeating the identity check.
 
 ```{r check-direct-identity}
 identity_time <- system.time(result <- check_file_provenance_identity(result))
-identity <- result$files
-print(identity[c("file", "identity", "observed_sns", "reason")], n = Inf)
+```
+
+```{r show-direct-identity}
+identity <- result$files |>
+  dplyr::mutate(
+    deployment_note = dplyr::case_when(
+      identity == "unconfirmed" & !is.null(deployments) &
+        !is.na(filename_sn) & !filename_sn %in% deployments$sensor_sn ~
+        "SN absent from deployment metadata; no follow-up needed",
+      .default = ""
+    )
+  )
+print(dplyr::select(identity, file, filename_sn, identity, observed_sns, reason, deployment_note),
+      n = Inf, width = Inf)
 identity_time
 ```
 
