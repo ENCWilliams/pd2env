@@ -65,6 +65,8 @@ Reruns replace the batch outputs. Other series continue if one series/package fa
 
 `05_` joins treenetproc exports to FLUXNET. Planned native integrations are dendRoAnalyst's `read.climate()` and `dm_add_climate()`, and dendrometeR's `climate_seg()` after `cycle_stats()`.
 
+The appended demonstrations in [03b](../03b_dendRoAnalyst.Rmd#package-demonstrations) and [03c](../03c_dendrometeR.Rmd#package-demonstrations) illustrate those native climate APIs with matching package datasets. They do not attach example climate to site observations, provide site results or complete the planned adapters. Extra daily statistics, growth fits, water-deficit indices and wavelet methods remain separate from the two `04_` comparisons.
+
 ## Validation
 
 Run `source("tests/test_growth_comparison.R")` from the project root with all three tested package versions installed. The synthetic check covers two trees, `02_` exports, both comparisons, native values, timezones, plotting, gaps, and stale inputs. Full integration, rendering, and scientific review are pending.

@@ -11,7 +11,17 @@ output:
 
 This stage runs the reviewed treenetproc route from the independent `02_` inputs through L1 alignment, L2 cleaning, approved corrections and export. Run the sections in order and review the results before continuing. Each section keeps its saved intermediate files, so later review does not require repeating alignment or cleaning.
 
-Run the setup chunk first when resuming in a fresh R session, then run the settings and file-loading chunks for the section you need. Knitting runs every section using the saved settings and correction registry; complete the interactive review before using that full-run option.
+Run the setup chunk first when resuming in a fresh R session, then run the settings and file-loading chunks for the section you need. Knitting runs the processing sections using the saved settings and correction registry; complete the interactive review before using that full-run option. The appended demonstration chunks are skipped during knitting.
+
+The main sections follow treenetproc's native processing functions. The appended demonstrations cover additional capabilities. [Package introduction](https://github.com/treenet/treenetproc/blob/master/vignettes/Introduction-to-treenetproc.Rmd)
+
+| Part | Native functions and role |
+|---|---|
+| Time alignment | `proc_L1()` aligns measurements; `plot_L1()` displays them |
+| Cleaning and review | `proc_dendro_L2()` cleans data and returns native growth, water deficit, frost and flags; `plot_proc_L2()` supports review |
+| Manual corrections | `corr_dendro_L2()` applies approved actions from the project's registry |
+| Season timing, export and figures | `grow_seas()` estimates native season timing; project code saves the reviewed export and summary figures |
+| Additional demonstrations | `phase_stats()`, point-level season annotations and `corr_dendro_L1()` |
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -827,3 +837,81 @@ if (!is.null(focus_doy_window)) {
 }
 
 ```
+
+# Additional package demonstrations {#package-demonstrations}
+
+Every demonstration chunk has `eval=FALSE`: run chosen chunks manually after reviewing the main results. They use separate `treenet_demo_` objects and do not save or replace pipeline outputs. Run the normal setup first in a fresh R session. Whole-notebook extraction with `source_rmd_chunks()` does not honor `eval=FALSE`; use individual demonstration chunks or explicitly selected chunk names.
+
+## Load a saved reviewed series
+
+Use the first reviewed L2 file from the current `02_` selection and its matching L1 file. The existing stage reader checks the configured timezone and cadence. If the reviewed route has not produced a file, complete that review before running these demonstrations.
+
+```{r demo-saved-series, eval=FALSE}
+treenet_demo_files <- treenetproc_stage_files(l2_corr_dir, "_L2corr.rds")
+treenet_demo_l2 <- NULL
+treenet_demo_id <- NA_character_
+if (length(treenet_demo_files)) {
+  treenet_demo_l2 <- read_stage_rds(treenet_demo_files[1])
+  treenet_demo_id <- stringr::str_remove(basename(treenet_demo_files[1]), "_L2corr[.]rds$")
+  treenet_demo_l1 <- read_stage_rds(file.path(l1_dir, paste0(treenet_demo_id, "_L1.rds")))
+} else {
+  message("No saved reviewed L2 result; complete the main route before these demonstrations.")
+}
+tibble::lst(series_id = treenet_demo_id, project_tz = project_tz_entered, reso,
+            grow_seas_tol, corrections_csv)
+```
+
+## Shrinkage and expansion phases
+
+`phase_stats()` returns native phase timing, duration, amplitude and slopes, with optional native plots. It uses a different phase definition from the other packages; these outputs are not equivalent to their phase-3 growth increments. The example retains the native phase-window default. Check support for the configured cadence and gaps on actual results; do not resample the reviewed export simply to force this demonstration to complete. [Native phase function](https://github.com/treenet/treenetproc/blob/master/man/phase_stats.Rd)
+
+```{r demo-shrinkage-expansion, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(treenet_demo_l2)) {
+  treenet_demo_phases <- treenetproc::phase_stats(
+    dendro_L2 = treenet_demo_l2, plot_phase = TRUE,
+    plot_export = FALSE, agg_daily = TRUE, tz = project_tz
+  )
+  head(treenet_demo_phases)
+}
+```
+
+## Season estimates attached to native rows
+
+The main route saves the annual season table. The native `agg_yearly=FALSE` option instead appends the season estimates to the L2 record, with estimates placed at the first timestamp of each eligible year. It retains the same coverage requirements and `grow_seas_tol`; it does not supply an estimate for an unsupported year.
+
+```{r demo-season-annotations, eval=FALSE}
+if (!is.null(treenet_demo_l2)) {
+  treenet_demo_seasons <- treenetproc::grow_seas(
+    dendro_L2 = treenet_demo_l2, tol_seas = grow_seas_tol,
+    agg_yearly = FALSE, tz = project_tz
+  )
+  treenet_demo_seasons |>
+    dplyr::filter(!is.na(gro_start) | !is.na(gro_end)) |>
+    head()
+}
+```
+
+## Native L1 interval deletion
+
+`corr_dendro_L1()` can delete invalid dendrometer or temperature intervals before L2 processing. This demonstration reuses only approved `delete` rows for the displayed series from the existing private registry. No new interval is chosen automatically. The returned object remains a separate copy; adopting an L1 change would require reprocessing and reviewing L2 and its corrections. The current pipeline continues to apply the registry at L2. [Native L1 correction](https://github.com/treenet/treenetproc/blob/master/man/corr_dendro_L1.Rd)
+
+```{r demo-l1-deletion, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(treenet_demo_l2)) {
+  treenet_demo_deletes <- readr::read_csv(
+    corrections_csv, col_types = readr::cols(.default = readr::col_character())
+  ) |>
+    dplyr::filter(series == treenet_demo_id, type == "delete")
+  print(treenet_demo_deletes)
+  if (nrow(treenet_demo_deletes)) {
+    treenet_demo_l1_deleted <- treenetproc::corr_dendro_L1(
+      dendro_L1 = treenet_demo_l1,
+      delete = as.vector(rbind(treenet_demo_deletes$date_start, treenet_demo_deletes$date_end)),
+      series = treenet_demo_id, plot = TRUE, plot_export = FALSE, tz = project_tz
+    )
+  } else {
+    message("No approved delete intervals for this series; no demonstration correction applied.")
+  }
+}
+```
+
+The native L2 correction function also supports `reverse` for an automatic correction ID. The project's CSV accepts `force` and `delete` only; a reverse action still requires a separately reviewed native call with the current correction ID. No ID or correction is invented for this demonstration. TreeNet-specific download and processing functions concern that service's data access and are outside the TOMST route here.

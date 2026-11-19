@@ -2,10 +2,23 @@
 title: "Batch native growth outputs with dendRoAnalyst"
 output:
   html_document:
+    toc: true
+    toc_depth: 2
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
 Set `process_period` in `00a_edit_settings.Rmd` before exporting `dendRoAnalyst` inputs in `02_`. Review the selected period and gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
+
+The current route prepares each selected series, calculates native zero-growth results, reports processing outcomes and saves the results. The additional demonstrations at the end cover capabilities that are outside this processing route. [Package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
+
+| Part | Native functions and role |
+|---|---|
+| Input preparation and gap review | Independent `02_` input; `dm.na.interpolation()` checks the time grid and optionally fills gaps |
+| Zero-growth processing | `phase.zg()` separates growth and water-deficit phases |
+| Review, export and figures | Native objects are retained; project wrappers report outcomes, write files and plot the selected quantity |
+| Additional demonstrations | Native gap plots, jump adjustment, daily statistics, stem cycles, drought indices, growth fits, wavelets and climate analyses |
+
+# Input preparation and gap review
 
 ```{r setup, message=FALSE}
 library(here)
@@ -25,9 +38,11 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
             process_series, process_period, fill_package_gaps)
 ```
 
-## Process one series with dendRoAnalyst
+# Zero-growth processing
 
 `dm.na.interpolation()` prepares one series at the logger interval. The standalone run calls `phase.zg()` for zero-growth phases. The same function can call `phase.sc()` when `04_` requests stem cycles.
+
+These calls stay together in the small function below because `04_` reuses it. Unlike the reviewed treenetproc route, this route does not currently adjust jumps or use a manual-correction registry. Native jump adjustment is demonstrated separately at the end.
 
 ```{r native-commands}
 process_dendroanalyst <- function(x, id, fill_gaps,
@@ -63,13 +78,234 @@ The project runs the package commands for each selected series and saves the nat
 ```{r process}
 run <- run_growth_tracks(list(dendroanalyst = process_dendroanalyst),
                          quantities = growth_quantities["dendroanalyst_zero_growth"])
+```
+
+# Review processing outcomes
+
+Review blocked inputs, native errors and warnings before using a returned result. A completed call still needs scientific review.
+
+```{r review-status}
+print(run$status)
+```
+
+# Export and figures
+
+The project saves the complete native objects alongside its display tables. These exports remain independent of the treenetproc input to `05_`.
+
+```{r save-results}
 out_dir <- here("03_dendRoAnalyst_output")
 save_growth_run(run, out_dir)
-print(run$status)
 ```
 
 The project plot shows dendRoAnalyst’s `ZG_phase$GRO` in millimetres. Saved results include observed and prepared data, gaps, and phase results. Check `processing_status.csv`. This standalone run uses zero-growth. `04_` also calls `phase.sc()` for its separate stem-cycle comparison with dendrometeR.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)
+```
+
+# Additional package demonstrations {#package-demonstrations}
+
+These sections demonstrate native capabilities without changing the route above. Every demonstration chunk has `eval=FALSE`: run chosen chunks manually, in order, after reviewing their requirements. They create separate `analyst_demo_` objects and do not write processing outputs. Run the normal setup first in a fresh R session. Whole-notebook extraction with `source_rmd_chunks()` does not honor `eval=FALSE`; use individual demonstration chunks or explicitly selected chunk names.
+
+## Load a saved project result
+
+Use the first successful saved series and display its identity and recorded settings. If no native result was saved, the project-result demonstrations are skipped; the explicitly labeled bundled climate examples remain separate.
+
+```{r demo-saved-result, eval=FALSE}
+library(dendRoAnalyst)
+analyst_demo_run <- readRDS(here("03_dendRoAnalyst_output", "results.rds"))
+analyst_demo_native <- purrr::pluck(analyst_demo_run$results, 1, .default = NULL)
+tibble::lst(saved_result = names(analyst_demo_run$results)[1],
+            saved_settings = analyst_demo_run$settings)
+if (is.null(analyst_demo_native)) {
+  message("No successful saved native result; project-result demonstrations are skipped.")
+}
+```
+
+## Gap inspection and optional interpolation
+
+The saved preparation object retains the package's gap information. The second chunk demonstrates native filling on a separate copy using the saved cadence. Review gap lengths and season coverage before running it. Its `assess=FALSE` avoids the package's artificial-gap assessment routine.
+
+```{r demo-gap-review, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(analyst_demo_native)) {
+  print(plot(analyst_demo_native$prepared, type = "gaps"))
+}
+```
+
+```{r demo-gap-filling, eval=FALSE}
+if (!is.null(analyst_demo_native)) {
+  analyst_demo_filled <- withr::with_envvar(
+    c(TZ = analyst_demo_run$settings$project_tz),
+    dendRoAnalyst::dm.na.interpolation(
+      analyst_demo_native$observed,
+      resolution = analyst_demo_run$settings$raw_interval_minutes,
+      fill = TRUE, assess = FALSE
+    )
+  )
+  print(plot(analyst_demo_filled, type = "interpolation",
+             original = analyst_demo_native$observed))
+}
+```
+
+`network.interpolation()` can instead use a reference network. It needs independently reviewed reference series; this notebook does not construct a network by duplicating the target or inventing reference observations. Network selection and uncertainty assessment need a separate decision before a site demonstration.
+
+## Native jump adjustment
+
+`jump.locator()` offers threshold-based and automatic changepoint detection. This optional automatic example uses the package defaults on a copy of the saved observations. Its adjustments are demonstrations, not approved site corrections, and are not fed back into the saved zero-growth result. `i.jump.locator()` offers interactive review.
+
+```{r demo-jump-adjustment, eval=FALSE}
+if (!is.null(analyst_demo_native)) {
+  analyst_demo_jump_adjusted <- withr::with_envvar(
+    c(TZ = analyst_demo_run$settings$project_tz),
+    dendRoAnalyst::jump.locator(analyst_demo_native$observed,
+                               detection_method = "auto")
+  )
+  head(analyst_demo_jump_adjusted)
+}
+```
+
+## Daily stem variation
+
+`daily.data()` returns native daily stem-size summaries, amplitudes and timing information. Daily amplitude describes the day's range; it is not a substitute for growth or a matched stem cycle.
+
+```{r demo-daily-statistics, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(analyst_demo_native)) {
+  analyst_demo_daily <- withr::with_envvar(
+    c(TZ = analyst_demo_run$settings$project_tz),
+    dendRoAnalyst::daily.data(analyst_demo_native$prepared$data, TreeNum = 1)
+  )
+  print(head(analyst_demo_daily))
+  print(plot(analyst_demo_daily))
+}
+```
+
+## Stem-cycle phases
+
+`phase.sc()` is the package's alternative to zero-growth processing. It identifies contraction, recovery and increment phases. The native tables and plot keep this method separate from `phase.zg()`; `04_` already uses it for the stem-cycle comparison.
+
+```{r demo-stem-cycles, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(analyst_demo_native)) {
+  analyst_demo_cycles <- withr::with_envvar(
+    c(TZ = analyst_demo_run$settings$project_tz),
+    dendRoAnalyst::phase.sc(analyst_demo_native$prepared$data,
+                           TreeNum = 1, smoothing = NULL)
+  )
+  print(head(analyst_demo_cycles$SC_cycle))
+  print(plot(analyst_demo_cycles))
+}
+```
+
+## Water deficit, event burden and daily drought indices
+
+The saved `phase.zg()` result already contains point-level `ZG_phase`, event-level `ZG_cycle` and daily `ZG_drought` outputs in version 2.0.0. Inspect those native tables without recalculating an index. ABr and daily drought indices use package-specific reference values and seasonal assumptions; they have not been calibrated or scientifically accepted for this site. An older saved object may lack newer fields.
+
+```{r demo-water-deficit, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(analyst_demo_native)) {
+  print(head(analyst_demo_native$phases$ZG_phase))
+  print(head(analyst_demo_native$phases$ZG_cycle))
+  print(head(analyst_demo_native$phases$ZG_drought))
+  print(plot(analyst_demo_native$phases, type = "twd"))
+}
+```
+
+## Seasonal growth fitting and detrending
+
+`dm.growth.fit()` supports GAM, Gompertz, logistic, Richards, LOESS and spline fits; `dm.growth.fit.double()` supports two-pulse fits. This example uses the native default fitting method and season definition. Review the season definition and completeness before running it. Timing estimates from a fitted curve are not equivalent to treenetproc's `grow_seas()` estimates. `dm.growth.evaluate()` can compare supported fits, and `dm_standardize()` offers direct seasonal standardization.
+
+```{r demo-seasonal-growth, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(analyst_demo_native)) {
+  analyst_demo_fit <- withr::with_envvar(
+    c(TZ = analyst_demo_run$settings$project_tz),
+    dendRoAnalyst::dm.growth.fit(analyst_demo_native$prepared$data, TreeNum = 1)
+  )
+  print(summary(analyst_demo_fit))
+  print(plot(analyst_demo_fit))
+  analyst_demo_detrended <- dendRoAnalyst::dm.detrend.fit(analyst_demo_fit)
+  print(head(analyst_demo_detrended$detrended_data))
+  print(plot(analyst_demo_detrended))
+}
+```
+
+## Wavelet power
+
+`dm_wavelet()` describes variation across periods and time. This example stops on gaps and disables Monte Carlo significance calculations. It does not establish significant rhythms. `dm_wavelet_reconstruct()` can extract or remove selected period bands after an explicit band choice.
+
+```{r demo-wavelet-power, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(analyst_demo_native)) {
+  analyst_demo_wavelet <- dendRoAnalyst::dm_wavelet(
+    analyst_demo_native$prepared$data, TreeNum = 1, source = "raw",
+    na_action = "fail", make_pval = FALSE
+  )
+  print(summary(analyst_demo_wavelet))
+  print(plot(analyst_demo_wavelet, type = "power"))
+}
+```
+
+## Climate joins using bundled paired examples
+
+The project does not yet prepare this package's site climate input. The following examples therefore use only the package's paired `gf_nepa17` and `ktm_clim_hourly` datasets, kept in a separate environment. They demonstrate APIs, not site results or a completed FLUXNET adapter. Keep their supplied clocks separate from the project's clock assumptions.
+
+```{r demo-bundled-climate-inputs, eval=FALSE}
+analyst_demo_examples <- new.env()
+data(list = c("gf_nepa17", "ktm_clim_hourly"),
+     package = "dendRoAnalyst", envir = analyst_demo_examples)
+analyst_demo_climate <- dendRoAnalyst::read.climate(
+  analyst_demo_examples$ktm_clim_hourly,
+  time_col = "TIME", vars = c("temp", "prec", "VPD", "RH")
+)
+analyst_demo_example_zg <- dendRoAnalyst::phase.zg(
+  analyst_demo_examples$gf_nepa17, TreeNum = 1
+)
+```
+
+`dm_add_climate()` attaches daily, phase-window or subdaily climate summaries to compatible native objects. Here it summarizes temperature and precipitation over the bundled example's phases.
+
+```{r demo-phase-climate, eval=FALSE}
+analyst_demo_phase_climate <- dendRoAnalyst::dm_add_climate(
+  analyst_demo_example_zg, analyst_demo_climate,
+  scale = "phase", mean_vars = "temp", sum_vars = "prec"
+)
+head(analyst_demo_phase_climate$ZG_cycle)
+```
+
+## Event windows and climate relationships
+
+`dm_event_climate()` extracts climate windows around phase events. `dm_event_times()` and `dm_epoch_extract()` support aligned before/after event summaries; their inference functions require a separate statistical design. `clim.twd()` supports adverse-climate-period analyses once meaningful climate thresholds have been chosen. No site thresholds or hypothesis tests are introduced here.
+
+```{r demo-event-climate, eval=FALSE}
+analyst_demo_events <- dendRoAnalyst::dm_event_climate(
+  analyst_demo_example_zg, analyst_demo_climate,
+  event = "max_twd", mean_vars = "temp"
+)
+head(analyst_demo_events)
+```
+
+The next example uses a 21-day moving window solely to illustrate the bundled climate API. `mov.cor.dm()` supports daily response summaries, climate lags and accumulations; these correlations need interpretation appropriate to time series.
+
+```{r demo-moving-correlation, eval=FALSE, fig.width=11, fig.height=7}
+analyst_demo_correlation <- dendRoAnalyst::mov.cor.dm(
+  analyst_demo_examples$gf_nepa17, analyst_demo_climate,
+  TreeNum = 1, win_size = 21, clim_vars = "temp", boot = FALSE
+)
+print(summary(analyst_demo_correlation))
+plot(analyst_demo_correlation)
+```
+
+`dm_wavelet_coherence()` compares dendrometer and climate variation across time and periods. Monte Carlo significance is disabled in this demonstration too.
+
+```{r demo-wavelet-coherence, eval=FALSE, fig.width=11, fig.height=7}
+analyst_demo_coherence <- dendRoAnalyst::dm_wavelet_coherence(
+  analyst_demo_examples$gf_nepa17, analyst_demo_climate,
+  TreeNum = 1, clim_vars = "temp", source = "raw",
+  na_action = "fail", make.pval = FALSE
+)
+plot(analyst_demo_coherence)
+```
+
+## Import tools and interactive application
+
+The independent `02_` bundle supplies this route's measurements. For separate demonstrations, `read.dendrometer()` imports external files, `reso_dm()` checks resolution, and `dendro.truncate()` or `dendro.resample()` changes the selected record or its time spacing. Such changes are not applied to the pipeline here. The optional Shiny application requires its suggested packages and remains an interactive session that the user starts and stops.
+
+```{r demo-interactive-application, eval=FALSE}
+dendRoAnalyst::dendroanalyst(working_dir = here::here("03_dendRoAnalyst_output"))
 ```

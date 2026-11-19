@@ -40,8 +40,14 @@ flowchart TD
     COMP --> PLOT["Two comparisons saved separately<br/>All selected series; native quantities in separate rows<br/>Workflow blocks, native errors, no-output outcomes and warnings retained"]
     AP -.-> FUTURE["Planned environmental integration<br/>Architecture undecided"]
     DP -.-> FUTURE
+    TP -->|optional, manual| DEMO["Appended native capability demonstrations<br/>Separate objects; skipped during knitting<br/>No outputs feed the processing or merge routes"]
+    AP -->|optional, manual| DEMO
+    DP -->|optional, manual| DEMO
+    EXAMPLES["Bundled paired climate examples<br/>Used only where site adapters are not prepared"] --> DEMO
 ```
 
 The zero-growth comparison uses automatic treenetproc L1/L2. The standalone dendRoAnalyst run keeps zero-growth as its default. The reviewed treenetproc route supplies the export for the FLUXNET merge, where this workflow ends.
+
+Each package notebook keeps its current route first and appends optional demonstrations of native capabilities. Saved project results are preferred. Bundled climate examples are separate from site observations and do not implement the planned AmeriFlux routes. Demonstration execution and scientific validation remain open.
 
 [Run order](../README.md) · [Deployments and reconciliation](deployment_metadata.md) · [Checkpoint and formats](precleaned_data.md) · [Native outputs](growth_comparison.md)

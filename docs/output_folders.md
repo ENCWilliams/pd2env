@@ -62,6 +62,8 @@ Report names such as `l1_summary.csv`, `l2_status.csv`, `corrections_status.csv`
 
 The standalone plots are displayed in the notebook or graphics device; `04_` explicitly saves its two PNG comparison figures. Status files retain workflow blocks, native errors, warnings and cases with no returned output. The comparison's treenetproc results use automatic processing from `02_` inputs; they do not include the reviewed `03a_` corrections. [Native quantities and interpretation](growth_comparison.md)
 
+Appended demonstrations in all three `03_` notebooks use separate in-session objects and do not replace these files or create new pipeline export folders. Their chunks are skipped during knitting. The optional dendRoAnalyst Shiny application, if started manually, uses the ignored `03_dendRoAnalyst_output/` directory for its own working files. Keep any manually saved demonstration results private.
+
 ## Environmental merge: `05_`
 
 `05_environmental_output/` contains the selected dendrometer boundary points joined to FLUXNET half-hours. `merge_reso` selects existing points without averaging, interpolation or timestamp shifts; the original `03a_` export remains intact.
