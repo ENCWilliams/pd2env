@@ -2,7 +2,7 @@
 
 pd2env is a configurable workflow for quality control and processing of TOMST point-dendrometer data and integration with co-located environmental observations.
 
-It is designed to support reproducible processing. The workflow ends at the merged dataset. Full integration and scientific validation are pending.
+It is designed to support reproducible processing. The main processing and environmental-integration route ends with a time-aligned dendrometer and environmental dataset. Independent package routes, method comparisons, and optional demonstrations are also included. Full integration and scientific validation are pending.
 
 ## Start here
 
