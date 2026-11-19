@@ -1,13 +1,15 @@
 ---
-title: "Verify Download Identity and Select Same-Date Files"
+title: "Stage 01a: Verify Download Identity and Select Single File from Same-Date Set"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
-output: html_document
+output:
+  html_document:
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Check every export against its download evidence before comparing copies and shorter versions. Select one reliable, most complete available file per sensor and download date. Originals and repeated readings stay unchanged. Flags and conflicting readings are handled later.
+Check every raw data_ file export against its download evidence before comparing copies and shorter versions. Select one reliable, most complete available file per sensor and download date. Original files and repeated readings or other data issues within the selected files stay unchanged. Flags and conflicting readings are handled later.
 
-```{r setup, include=FALSE}
+```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 library(here)
 source(here("helpers_setup.R"))
@@ -16,7 +18,17 @@ source(here("helpers_provenance_packets.R"))
 source(here("helpers_file_provenance.R"))
 ```
 
+## 00a_ project settings used in this stage
+
+The raw folder supplies the downloads. The deployment file identifies the sensors to include when one is supplied. Edit these paths in `00a_`.
+
+```{r settings-used-here}
+tibble::lst(raw_dendro_dir, deployment_metadata_file)
+```
+
 ## Set folders
+
+`01a_` saves copies of the chosen data files in one folder and the reports explaining those choices in another. It also keeps a file list that tells `01b_` which files to read. Before selecting files for a new run, it empties that list and fills it again only when the new selection is complete. If the selection process stops early, `01b_` cannot use an outdated list from the previous run.
 
 ```{r directories}
 if (is.null(raw_dendro_dir) || !dir.exists(raw_dendro_dir)) {
@@ -33,13 +45,13 @@ write.csv(data.frame(file = character(), serial = character(),
           file.path(resolved_dir, "resolved_file_manifest.csv"), row.names = FALSE)
 ```
 
-## What identity verification means
+## What sensor identity verification means
 
 In simpler language:
 
 > **Find the readings from the saved data file in the download log. Then check which sensor that part of the log identifies.**
 
-For example, we found this exact reading in both files:
+For example, we found this exact reading in two files:
 
 | Field | [Saved data, row 25,681](C:/Users/emclo/github/reconciliation_policy_testing/data/1_raw_me6_dendro_download_files/260526/data_92223137_2026_05_26_1.csv:25681) | [Download log, row 3,083](C:/Users/emclo/github/reconciliation_policy_testing/data/1_raw_me6_dendro_download_files/260526/command_92223137_2026_05_26_0.csv:3083) |
 |---|---|---|
@@ -51,23 +63,23 @@ The saved file’s **name says 92223137**, but the matching download record sits
 
 One matching row is only an illustration. The check tries to account for **every reading, in order**, before claiming a complete connection.
 
-We achieved that for the other disputed file: **all 120,457 readings** in the file named `92223131 … _1` matched download records under **92223138**. Conflicting identity information still required review.
+This was achieved for another disputed file: **all 120,457 readings** in the file named `92223131 … _1` matched download records under **92223138**. Conflicting identity information still required review.
 
-“Supported” simply means **a download format our code knows how to read correctly**. Formats it cannot interpret get reported for review.
+“Supported” simply means **a download format the code knows how to read correctly**. Formats it cannot interpret get reported for review.
 
 This worked example contains real study details at the user's request. It is kept separate from the generic functions and must be removed or replaced when the real-data testing material is cleared out.
 
 ## Run the checks
 
-The order is: inventory and empty files; direct identity checks for every nonempty export; copies and ordered containment; other dates for unexplained cases; whole-file selection. Time and measurement values establish content matches. Index and error flags do not; timezone-label differences are noted.
+List files, flag empty ones, check sensor identities and compare copies and reading sequences before selecting exports. Match by timestamps and measurements; exclude index and error flags and report timezone differences but do not use them as a deciding factor.
 
-A complete saved-file match does not prove that every downloaded reading was saved or that a transfer completed. The report distinguishes these findings. Additional evidence can come from other sites. The output sensor list limits selection, not the identity checks.
+Check every nonempty export, including sensors not selected for output. Evidence may come from other sites. A whole-file match does not prove that all downloaded readings were saved or the transfer completed.
 
-Missing positive confirmation alone does not require review. For an unconfirmed file, look for a positively confirmed export for the same sensor on another date and check ordered containment in both directions. Keep any unconfirmed identity explicit. Exact and padding-only copies are skipped automatically. Review is for conflicting identity evidence and unresolved whole-file choices.
+For unconfirmed files, use confirmed same-sensor exports from other dates to check whether either contains the other readings in order. Keep unconfirmed labels; missing confirmation alone needs no review. Byte-identical exact and padding-only-difference copies are skipped automatically. Review only identity conflicts and unresolved file choices.
 
 ### Inventory
 
-Exports and supporting download records are read from `raw_dendro_dir`, including subfolders. Deployment metadata supplies the output sensors; without it, all input sensors are eligible. Manual review decisions are saved automatically as `approved_reviews.rds` in this stage's report folder.
+Exports and supporting download records are read from `raw_dendro_dir`, including subfolders. Deployment metadata limits the output sensors based on serial numbers; without it, file names with any serial numbers are eligible. Manual review decisions are saved automatically as `approved_reviews.rds` in this stage's report folder.
 
 ```{r inventory-exports}
 output_sns <- if (is.null(deployments)) NULL else unique(deployments$sensor_sn)
@@ -81,16 +93,32 @@ inventory <- result$inventory
 print(dplyr::count(inventory, role, kind, name = "files"))
 ```
 
-### Direct identity
+### Direct identity confirmation
+
+Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file. The `deployment_note` marks unconfirmed exports whose sensor numbers are absent from deployment metadata; those files need no follow-up. Refresh the table with `show-direct-identity` without repeating the identity check.
 
 ```{r check-direct-identity}
 identity_time <- system.time(result <- check_file_provenance_identity(result))
-identity <- result$files
-print(identity[c("file", "identity", "observed_sns", "reason")], n = Inf)
+```
+
+```{r show-direct-identity}
+identity <- result$files |>
+  dplyr::mutate(
+    deployment_note = dplyr::case_when(
+      identity == "unconfirmed" & !is.null(deployments) &
+        !is.na(filename_sn) & !filename_sn %in% deployments$sensor_sn ~
+        "SN absent from deployment metadata; no follow-up needed",
+      .default = ""
+    )
+  )
+print(dplyr::select(identity, file, filename_sn, identity, observed_sns, reason, deployment_note),
+      n = Inf, width = Inf)
 identity_time
 ```
 
 ### Same-date copies and containment
+
+For files from the same day, the project checks whether their readings match or one file contains the other. The groups table shows where the choice still needs review.
 
 ```{r resolve-same-date}
 result <- provenance_apply_decisions(result)
@@ -102,6 +130,8 @@ print(result$relations, n = Inf)
 
 ### Confirmed histories from other dates
 
+A confirmed download from a different date can help identify a file whose own download record is inconclusive. The history table shows which comparisons support the selection.
+
 ```{r compare-confirmed-histories}
 result <- provenance_history(result)
 result <- provenance_apply_decisions(result)
@@ -112,6 +142,8 @@ print(result$groups, n = Inf)
 ```
 
 ### Report for review
+
+The report collects the evidence for any open decisions before you approve files in R. The final report also appears at the end of this preview.
 
 ```{r write-review-report}
 report <- write_provenance_reports(result, out_dir)
@@ -167,6 +199,6 @@ if (!output$complete) {
 
 The Markdown report and detailed CSV tables are generated from the same R results. They are outputs, not review inputs. Identical exports from different download dates remain separately represented. File size and suffix alone never decide reliability; no reading-level conflict is resolved here.
 
-```{r show-provenance-report, results='asis', echo=FALSE}
+```{r show-provenance-report, results='asis'}
 cat(paste(readLines(output$report, warn = FALSE), collapse = "\n"))
 ```

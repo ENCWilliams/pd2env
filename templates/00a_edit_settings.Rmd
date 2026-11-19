@@ -1,33 +1,35 @@
 ---
-title: "Edit Settings"
+title: "Phase 00a: Project Setup"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output: html_document
 ---
 
-## Edit Your Settings
+## User Guidelines
 
-**Edit the project-root `00a_edit_settings.Rmd` to set your site details, input file locations, and processing choices.** Each run uses one site. Opening `pd2env.Rproj` creates this private copy if it is missing and preserves an existing file. The project-root copy is ignored by Git; `templates/00a_edit_settings.Rmd` is the public starter.
+**Edit this project-root `00a_edit_settings.Rmd` to set your site details, input file locations, and define processing choices.**
 
-Save your edits, then run `00b_load_and_check_settings.Rmd`. It reads the saved R chunks and checks the settings; you do not need to knit this notebook. After changing settings, rerun setup and the affected stages. For private inputs under the ignored `data/` folder, build paths with `here::here("data", ...)`.
+Each run is designed to process data from a single physical site. Opening `pd2env.Rproj` creates a private copy of the `00a_edit_settings.Rmd` file if it is missing and preserves an existing file. The project-root copy is ignored by Git to avoid committing site-, project-, and user-specific details and paths; however, `templates/00a_edit_settings.Rmd` is the public starter.
 
-## Required site settings
+Save your edits in this file, then run `00b_load_and_check_settings.Rmd`. It reads the saved R chunks and checks the settings; you do not need to knit this notebook. After changing settings, rerun setup and the affected stages. For private inputs under the ignored `data/` folder, build paths with `here::here("data", ...)`.
+
+## Site Settings - User Must Edit
 
 Replace the `NULL` placeholders with values required by the stages you will run. These inputs have no usable defaults. Leave the FLUXNET file as `NULL` for dendrometer-only runs.
 
-### Site identifier
+### Site Identifier
 
-`site_id` is a label you choose for the site represented by this run, for example `site_a`. **Required for deployment metadata and `05_`; no default.** Use the same label for later runs at that site.
+`site_id` is a label you choose for the physical site represented by this run, for example `site_a`. *Your input here is required for deployment metadata and `05_`; there is no default value.* Use the same label for later runs at that site.
 
-Setup adds it to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in precleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03d_`) and merge metadata (`05_`). Later processing compares the saved site ID with the current setting. This keeps outputs traceable to a site and helps catch reuse of saved inputs with a different site ID.
+Setup adds it to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in precleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03a_`) and merge metadata (`05_`). Later processing compares the saved site ID with the current setting. This keeps outputs traceable to a site and helps catch/avoid reuse of saved inputs with a different site ID.
 
 ```{r site-identifier}
 site_id <- NULL
 ```
 
-### Input locations
+### Define File Locations
 
-`here::here()` builds a path starting at the project folder containing `pd2env.Rproj`. Put each subfolder name in separate quotes, separated by commas, followed by the filename.
+`here::here()` builds a path starting at the project folder containing `pd2env.Rproj`, avoiding the necessity of hard-coding a bunch of paths. For paths with subfolders, put each subfolder name in separate quotes, separated by commas, finishing with the filename.
 
 For example, if you saved the deployment CSV directly in the project's `data/` folder, use:
 
@@ -37,39 +39,112 @@ deployment_metadata_file <- here::here("data", "deployments.csv")
 
 This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. This setting points to an existing file; it does not create the CSV.
 
-**Keep the raw TOMST data and supporting download documents under the same overall folder, and point `raw_dendro_dir` at that folder.** Supporting files include available command/binary records and download logs. The data and supporting files may be in separate subfolders; `01a_` searches all subfolders automatically.
+#### `01a_` raw downloads
+
+**Keep all the raw TOMST data and supporting download documents under the same overall folder, and point `raw_dendro_dir` at that folder.** Supporting files include available command/binary records and download logs. The data and supporting files may be in separate subfolders; `01a_` searches all subfolders automatically.
 
 ```{r required-site-settings}
 # Required for 01a_: folder containing original TOMST downloads and available evidence.
 raw_dendro_dir <- NULL
+```
 
+#### `00b_` deployment file for assigning readings in `01b_`
+
+Copy the [deployment CSV template](templates/deployment_metadata.csv) into your private `data/` folder, for example as `data/deployments.csv`. Fill in one row per physical deployment, keep all eight column headers, and save it as a CSV. Set `deployment_metadata_file` below to that copy's location using `here::here()` as shown above.
+
+Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when loggers are installed, moved, replaced or removed. Choose the streams for a particular run later with `process_series` in the `02_` settings below.
+
+All eight column headers must be present, but some values may be missing. Leave optional cells blank or enter `NA` (uppercase); the loader treats both as missing.
+
+| Column | Required value or missing-value rule |
+|---|---|
+| `sensor_sn` | Required in every row. Store the logger serial as text to preserve leading zeros. |
+| `tree_id` | Required in every row. Identifies the tree within this site. |
+| `organ` | Required in every row. Identifies the measured part, such as `trunk`, `branch`, `branch - lower` or `branch - upper`. |
+| `install_date` | Required in every row. Enter the actual installation date. |
+| `removal_date` | May be blank or `NA` for an ongoing deployment. Enter the actual removal or move date when the deployment ends. |
+| `use_from` | May be blank or `NA`; the usable start then follows `install_date + floor_offset_days` (default: one day after installation). Supply a date only to delay that start. |
+| `dbh` | May be blank or `NA` only when `dbh_date` is also missing. Otherwise, enter a positive diameter at breast height in `dbh_unit` (default: cm). |
+| `dbh_date` | May be blank or `NA` only when `dbh` is also missing. Otherwise, enter the date of that DBH measurement. |
+
+You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change.
+
+Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may enter the short labels `bl` and `bu` instead. Capitalization, spaces, hyphens and underscores are ignored when choosing these codes. Keep the same organ label for a given tree and measured part across deployments, including logger replacements. [Organ codes and stream IDs](docs/deployment_metadata.md#logger-tree-and-processing-series-identity)
+
+
+```{r deployment-metadata-file}
 # Required for 01b_: CSV linking loggers to dated tree/organ deployments.
 deployment_metadata_file <- NULL
+```
 
+#### `05_` environmental input
+
+```{r fluxnet-input-file}
 # Required only for 05_: existing FLUXNET CSV; leave NULL for dendrometer-only runs.
 fluxnet_input_file <- NULL
 ```
 
-Before running `03_dendRoAnalyst.Rmd`, `03_dendrometeR.Rmd` or `04_compare_growth.Rmd`, also set an explicit `process_period` in this notebook. Its default below keeps all dates in `02_` exports.
+Before running `03b_dendRoAnalyst.Rmd`, `03c_dendrometeR.Rmd` or `04_compare_growth.Rmd`, also set an explicit `process_period` in this notebook. Its default setting below keeps all dates in `02_` exports.
 
-## Optional Settings with Defaults
+## Optional Settings with Defaults - User Can Edit
 
-The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Review their suitability, especially the site clock, instrument recording interval and scientific processing controls.
+The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Settings used by several stages appear once here. Each stage notebook shows its loaded values at the beginning as a reminder of what is set in this file. Output folder paths start at the project root.
 
-TOMST timestamps are read as UTC. `project_tz` sets the site's fixed standard-time clock for local timestamps and deployment dates. Use `UTC` or an `Etc/GMT...` identifier from the [IANA fixed-offset timezone list](https://data.iana.org/time-zones/tzdb/etcetera), copying the name after `Zone`.
+Generated outputs use fixed folders defined in `00b_` or the relevant stage. The folder descriptions below show where results will be saved; their locations are not editable settings in this notebook. [Generated folders and contents](../docs/output_folders.md)
 
-The signs are reversed in these names: `Etc/GMT+8` means UTC−8, while `Etc/GMT-2` means UTC+2. This workflow supports fixed whole-hour offsets; regional names such as `America/Los_Angeles` are not accepted.
+### Shared clock and recording intervals
+
+The workflow reads TOMST timestamps as UTC. Set `project_tz` to your site's *standard* time so readings are matched to the correct local deployment date. Use the same offset year-round.
+
+**`project_tz` accepts either format.** Use `+` for a site ahead of UTC and `-` for a site behind UTC.
+
+- **Hours only.** Enter `"UTC-8"` for eight hours behind UTC.
+- **Hours and minutes.** Enter `"UTC+05:45"` for five hours and 45 minutes ahead of UTC. You can also write `"UTC-08:00"` for the same offset as `"UTC-8"`.
+
+Use `"UTC"` (the default) for zero offset. The supported range is UTC−12 to UTC+14 in 15-minute steps. Setup calculates the TOMST timezone code for you.
 
 ```{r shared-pipeline-settings}
 # Default: UTC. Change if the site's fixed standard-time zone differs.
 project_tz <- "UTC"
-
 ```
 
-### Other pipeline defaults
+`expected_raw_sampling_interval_minutes` is the time between point dendrometer readings. The default here is 15 minutes. Set it to the interval used by your instrument so the raw coverage and gap reports use the right spacing.
 
-```{r other-pipeline-defaults}
-# Defaults: standard deployment headers, ISO dates and DBH in centimetres.
+`reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03a_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
+
+treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting below; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
+
+A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_` after changing the processing grid, and rerun `04_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
+
+```{r recording-and-alignment-intervals}
+expected_raw_sampling_interval_minutes <- 15
+reso <- expected_raw_sampling_interval_minutes
+```
+
+### Shared report filenames and seasonal plots
+
+For files that use these naming settings, the defaults add today's date and leave the prefix empty.
+
+Set `report_prefix` to add text at the start of a file name (e.g., "siteid_" to add the site id to the beginning of generated file names) or set `add_date_suffix` to `FALSE` to omit the date.
+
+```{r report-and-figure-filenames}
+report_prefix   <- ""
+add_date_suffix <- TRUE
+```
+
+Set `focus_doy_window` to two (increasing) day-of-year numbers to add a seasonal view to the QA reports in `01c_` and the summary plots in `03a_`. The default `NULL` skips this extra view. For example, March 1 through October 31 of 2026 would be entered as `c(60, 304)`. Note that leap years will affect DOY values from March 1 onward in those years, so the year is relevant, not just the day and month.
+
+```{r day-of-year-window}
+focus_doy_window <- NULL
+```
+
+### `00b_` and `01b_` deployment dates and measurements
+
+Use the deployment template headers unless your CSV already uses different names. In `deployment_column_map`, keep the names on the left and edit the quoted CSV headers on the right. For example, `sensor_sn = "logger"` tells `00b_` to read sensor serials from the `logger` column. Include all eight mapped columns, even if some values are blank.
+
+Set `deployment_date_format` to match the dates in the CSV. The default `"%Y-%m-%d"` reads dates written as year-month-day. Set `dbh_unit` to the unit used for all diameter at breast height (DBH) measurements in that file. The default is centimetres (`"cm"`).
+
+```{r deployment-csv-settings}
 deployment_column_map <- c(
   sensor_sn    = "sensor_sn",
   tree_id      = "tree_id",
@@ -80,96 +155,62 @@ deployment_column_map <- c(
   dbh          = "dbh",
   dbh_date     = "dbh_date"
 )
+
 deployment_date_format <- "%Y-%m-%d"
 dbh_unit <- "cm"
-# Default: use the private correction registry in the project folder.
-corrections_csv <- here::here("dendro_corrections.csv")
-
-# Default output folders; their producing stages create them.
-python_output_dir <- here::here("05_environmental_output")
-precleaned_dir <- here::here("01c_precleaned")
-package_input_dir <- here::here("02_package_inputs")
-l1_dir      <- here::here("03a_L1_output")
-l2_dir      <- here::here("03b_L2_output")
-l2_corr_dir <- here::here("03c_L2_corrected")
-agg_dir     <- here::here("03d_dendro_output")
-# Default: write all three package formats in 02_.
-package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
-
-# Default: 30-minute treenetproc grid. The FLUXNET merge supports 30 or 60 minutes.
-reso <- 30
-
-# Default: 15-minute recording interval. Change if the instrument records differently.
-expected_raw_sampling_interval_minutes <- 15
-
-# Provisional default start: pair 12:00 with 12:00–12:30; end uses 11:30–12:00.
-fluxnet_interval_anchor <- "start"
-
-# Default: start using readings one day after installation.
-floor_offset_days <- 1
-
-# Default NULL: no additional day-of-year focus window for QA/summary figures.
-focus_doy_window <- NULL
-
-# Defaults: no report prefix; append today's date to report/plot filenames.
-report_prefix   <- ""
-add_date_suffix <- TRUE
 ```
 
-### Precleaning
+#### First usable deployment date
 
-These defaults apply to every package export. `01c_` records them with the checkpoint.
+`floor_offset_days` sets how many calendar days after installation `01b_` starts using readings. The default of `1` means that a sensor installed on June 1 can contribute readings starting June 2. Use a larger whole number to delay the start for every deployment, or enter a later `use_from` date in the deployment metadata CSV to set a data start date for a specific sensor different from other sensors at the site.
+
+The logic is that starting with data at midnight the day after installation eliminates a small amount of real data but also any invalid readings from before installation, periods of adjustment, etc. `1` is the default value; select what makes sense for your site, project and data.
+
+```{r deployment-start}
+floor_offset_days <- 1
+```
+
+### `01c_` quality control and precleaning
+
+`01c_` keeps only readings with error flag `0` by default. To keep another flag after reviewing it, include it in `errflag_keep` field below. For example, `c(0, 34)` keeps readings with either flag. Note than an error flag of 0 is not a guarantee of data quality.
+
+Based on investigation of raw data, error flags `1`, `34`, and `151` typically occur with data that is a duplicate of data on a line with an error flag of `0`, which is how their omission at the beginning of the process is justified. Other error flags have also be observed, but these are the three most common.
+
+Specifics from the error flag investigation will be included here shortly.
 
 ```{r raw-precleaning-settings}
-# Default: retain flags 0, 34 and 151. Review flagged values in 01c_.
-errflag_keep <- c(0, 34, 151)
-
-# Default FALSE: retain zeros, which can be valid readings. Review flat runs in 01c_.
-drop_zero_values <- FALSE
-
+errflag_keep <- 0
 ```
 
-The default excludes no series. After reviewing `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
+The default below excludes no series from processing or analysis. After data QAQC in  `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
+
+Use this list for QC exclusions. Use `process_series` below to choose the streams for a study while retaining the other usable series in the shared checkpoint.
 
 ```{r series-exclusions}
 series_to_exclude <- character()
 ```
 
-### Package input selection and processing window
+`01c_` automatically creates the standard `01c_precleaned/` folder for observations, settings, processing status and manifests. `02_` reads that checkpoint. Its fixed location is defined in `00b_`. [Generated folders and contents](../docs/output_folders.md) · [Checkpoint contents](../docs/precleaned_data.md#checkpoint)
 
-Set `process_series` and `process_period` in this notebook before `02_` to limit package inputs before widening and gridding. The bounds are inclusive local timestamps in `project_tz`. Their `NULL` defaults retain the full record for export. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
+### `02_` package inputs and processing window
+
+Before running `02_`, set `process_series` to choose the tree/organ streams you want to process and `process_period` to choose the date range. `02_` uses those choices to create the data files that each selected R package will read. The bounds are inclusive local timestamps in `project_tz`. Their `NULL` defaults retain the full record for export. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
+
+`process_series` lists the exact `series_id` values for the tree/organ streams you want to process, for example `c("tree_01t", "tree_01bl", "tree_01bu")`. A series ID combines the tree ID and an organ code: `t` for trunk, `b` for branch, `bl` for lower branch and `bu` for upper branch. Other organ labels use their first lowercase letter. Replacement loggers on the same tree and organ share that series. Leave the site's deployment CSV complete; this selection keeps the other usable streams available in the shared checkpoint for future runs.
 
 ```{r package-processing-settings}
+# Select the formats to write in 02_. The default includes all three packages.
+package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
+
 process_series <- NULL  # Default: export every retained tree/organ series.
 process_period <- NULL  # Default: all export dates; required override for standalone processing or 04_.
-fill_package_gaps <- FALSE  # Default: optional filling off; enable only after reviewing short internal gaps.
 ```
 
-### Environmental merge selection
+`02_` writes the selected package inputs to `02_package_inputs/` for the processing notebooks.
 
-These settings apply only to `05_`. Date bounds are inclusive local timestamps in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries are always retained. Changing this selection requires rerunning only `05_`.
+### `03a_` treenetproc
 
-```{r environmental-merge-settings}
-fluxnet_columns <- NULL  # Default: all columns; for example c("TA_F", "TA_F_QC", "VPD_F").
-merge_period <- NULL  # Default: all dates; otherwise use two inclusive local timestamps.
-```
-
-### treenetproc processing
-
-These are the current processing defaults, not site-validated recommendations. Review their suitability for your data. `03d_` records them in the export metadata.
-
-```{r treenetproc-settings}
-tol_jump  <- 50   # Default: jump multiplier.
-tol_out   <- 10   # Default: outlier multiplier.
-lowtemp   <- 5    # Default: temperature threshold in degC for frost handling.
-frost_thr <- 5    # Default: frost outlier multiplier, not a jump multiplier, in 0.1.4.
-interpol  <- 0    # Default: no gap interpolation at L2.
-
-# Provisional default tolerance for the native growing-season summary.
-grow_seas_tol <- 0.20
-```
-
-### treenetproc review and figures
+#### Alignment and diagnostic plots
 
 Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots in `03a_`. The default `TRUE` keeps them visible. This controls display only; alignment and saved L1 data are unchanged.
 
@@ -178,7 +219,37 @@ Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots
 plot_l1_diagnostics <- TRUE
 ```
 
-The defaults select no detail plots in `03b_`. To request them, set a series ID, local year and any months to review in this notebook.
+The alignment section saves L1 data in `03a_L1_output/` for the cleaning section.
+
+#### Cleaning and review
+
+Review these cleaning settings for your data. `04_` uses them for the treenetproc comparison and the export section of `03a_` records them in the export metadata. The defaults here are `treenetproc` default settings; they may not be the best fit for your specific site.
+
+```{r treenetproc-settings}
+tol_jump  <- 50   # Default: jump multiplier.
+tol_out   <- 10   # Default: outlier multiplier.
+lowtemp   <- 5    # Default: temperature threshold in degC for frost handling.
+frost_thr <- 5    # Default: frost outlier multiplier, not a jump multiplier, in 0.1.4.
+interpol  <- 0    # Default: no gap interpolation at L2.
+```
+
+The cleaning and review section shows a full-record overview for every processed stream. These optional settings add close-up views of one stream's saved results so you can compare readings before and after cleaning and inspect possible problems.
+
+| Setting | What to enter |
+|---|---|
+| `review_tree` | One tree/organ stream's exact `series_id`, including its organ code. The default `NULL` means no stream is selected for detail plots. |
+| `review_year` | The calendar year to inspect, using the site's clock, for example `2025`. The default `NULL` means no year is selected. Supply both a stream and a year to see the year view. |
+| `review_months` | Month numbers from 1 to 12, for example `c(6, 7)` for June and July. The default `integer()` means no monthly close-ups; the selected year view still appears. |
+
+For example, the choices below request a 2025 overview and separate June and July views. This is an example only: replace `tree_01t` with a series ID from your data and enter your choices in the settings chunk below.
+
+```r
+review_tree <- "tree_01t"
+review_year <- 2025
+review_months <- c(6, 7)
+```
+
+These settings control plots only. `process_series` still selects which streams are processed, and approved corrections are recorded separately for the manual-corrections section. The defaults below request no additional detail views.
 
 ```{r treenetproc-review-settings}
 review_tree <- NULL
@@ -186,8 +257,59 @@ review_year <- NULL
 review_months <- integer()
 ```
 
+Once the L1 and L2 results have been saved, save your review choices here and rerun the four detail-review chunks, from Load review settings through Review selected months, in [03a_](../03a_treenetproc.Rmd#load-review-settings). Those review chunks use the saved results, so you can change views without repeating the cleaning. Detail plots appear in RStudio's plot pane or the knitted HTML; they are not saved as separate PNG files by default.
+
+The cleaning section saves L2 data and screening plots in `03b_L2_output/` for review before manual corrections.
+
+#### Manual corrections
+
+`corrections_csv` points to the private CSV where you record approved corrections in `03a_`. The default is `dendro_corrections.csv` in the project root.
+
+```{r treenetproc-correction-file}
+corrections_csv <- here::here("dendro_corrections.csv")
+```
+
+The manual-corrections section saves reviewed L2 data in `03c_L2_corrected/` for export.
+
+#### Growing season, figures and export
+
+`grow_seas_tol` sets the fraction of annual growth used to estimate the start and end of the growing season. The provisional default is `0.20`.
+
+```{r growing-season-settings}
+grow_seas_tol <- 0.20
+```
+
 ```{r treenetproc-figure-settings}
 # Default NULL: plot all available years. Exports keep the full record.
 plot_years <- NULL
 ```
 
+The export section writes the combined dendrometer export, matching metadata and summary figures to `03d_dendro_output/`. `05_` reads the reviewed export from this folder.
+
+### `03b_` dendRoAnalyst, `03c_` dendrometeR and `04_` growth comparison
+
+Both standalone packages and the comparison use the series and period selected for `02_`. Gap filling is optional for dendRoAnalyst and dendrometeR. Review gaps in the selected growing season before enabling it.
+
+```{r native-gap-filling}
+fill_package_gaps <- FALSE
+```
+
+### `05_` environmental merge
+
+`merge_reso` selects dendrometer points from the full-resolution `03a_` export. The default `30` keeps existing points at `:00` and `:30`; `60` keeps only `:00`. Values are copied unchanged, without averaging, interpolation or timestamp shifts. Missing boundary points stay missing, and the original export retains every processing-grid row. FLUXNET keeps its half-hourly rows at either setting. Changing `merge_reso` requires rerunning only `05_`.
+
+```{r merge-point-spacing}
+merge_reso <- 30
+```
+
+Date bounds are inclusive local timestamps in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries are always retained. Changing this selection requires rerunning only `05_`.
+
+```{r environmental-merge-settings}
+# The provisional default pairs a dendrometer reading with the start of the FLUXNET interval. Use "end" to pair it with the interval end.
+fluxnet_interval_anchor <- "start"
+
+fluxnet_columns <- NULL  # Default: all columns; for example c("TA_F", "TA_F_QC", "VPD_F").
+merge_period <- NULL  # Default: all dates; otherwise use two inclusive local timestamps.
+```
+
+`05_` writes the merged tables and alignment reports to `05_environmental_output/`.

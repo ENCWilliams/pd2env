@@ -2,15 +2,17 @@
 
 A deployment links one logger to one tree and organ for a dated interval. Each run uses one site. In `00a_edit_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Load and check settings](../00b_load_and_check_settings.Rmd)
 
+Keep this CSV as a running record of all deployments at the site, including trees outside the current study. Add or close deployment rows as instruments are installed, moved, replaced or removed. Choose study streams separately with `process_series` in the private `00a_` notebook.
+
 ## CSV contract
 
-Use one row per physical deployment. Set `deployment_column_map` to match existing column names and `deployment_date_format` to the file's date format. Extra columns are ignored. `site_id` supplies the site identity for all rows. [Header-only CSV template](../templates/deployment_metadata.csv)
+Use one row per physical deployment. Set `deployment_column_map` to match existing column names and `deployment_date_format` to the file's date format. Keep all eight mapped headers. Optional values may be blank or `NA`. You can add columns for reference. Including them in processing or outputs requires a code change. `site_id` supplies the site identity for all rows. [Header-only CSV template](../templates/deployment_metadata.csv)
 
 | Field | Value |
 |---|---|
 | `sensor_sn` | Required. Store the logger serial as text to preserve leading zeros. |
 | `tree_id` | Required. Identifies the tree within this site. |
-| `organ` | Required. Identifies the measured part, such as trunk or branch. |
+| `organ` | Required. Identifies the measured part, such as `trunk`, `branch`, `branch - lower` or `branch - upper`. |
 | `install_date` | Required. Enter the actual installation date. |
 | `removal_date` | Enter the actual removal or move date for an ended deployment. Leave ongoing deployments blank. |
 | `use_from` | Optional later start for a reviewed settling or bad-data period. |
@@ -39,7 +41,22 @@ On September 15, logger A moves to tree 07 and logger B replaces it on tree 01. 
 
 `01a_` and `01b_` reconcile downloads by logger before assigning each observation by serial and local date. A single download can span several deployments. Replacement loggers on the same tree and organ share a processing series, with deployment and logger identity retained in provenance.
 
-A series ID combines the filename-safe tree ID and the first lowercase letter of the organ. For example, `tree_01` and `trunk` become `tree_01t`. The loader rejects name collisions, including case-only tree differences and organs with the same initial on one tree.
+A series ID combines the filename-safe tree ID and an organ code. The original organ label stays in deployment metadata and observations.
+
+| `organ` in the deployment CSV | Code | Series ID for `tree_01` |
+|---|---|---|
+| `trunk` | `t` | `tree_01t` |
+| `branch` | `b` | `tree_01b` |
+| `branch - lower` or `bl` | `bl` | `tree_01bl` |
+| `branch - upper` or `bu` | `bu` | `tree_01bu` |
+
+Capitalization, spaces, hyphens and underscores are ignored when recognizing the lower and upper branch codes, so `branch_lower` also gives `bl`. Other organ labels use their first lowercase letter. Keep one consistent organ label for a given tree and measured part across deployments, including logger replacements. The loader rejects different tree/organ combinations that produce the same ID, including alternate labels for the same branch position on one tree and case-only tree differences.
+
+### Choose streams for a run
+
+`01a_`–`01c_` reconcile and preclean the available site streams. In `00a_`, set `process_series` to the series IDs needed for the current run, for example `c("tree_01t", "tree_07t")`, or leave it `NULL` to export every retained series. `02_` applies this selection when writing package inputs; the deployment CSV and shared checkpoint retain the other streams. Use `series_to_exclude` in `01c_` for reviewed QC exclusions. [Package-input selection](precleaned_data.md#package-formatting)
+
+After adding deployments, rerun `00b_` through `01c_` to prepare their available readings, then `02_` and the chosen processing route. Changing only `process_series` requires rerunning `02_` onward.
 
 ## TOMST download layout
 

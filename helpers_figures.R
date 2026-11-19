@@ -1,4 +1,4 @@
-# Shared fonts, palettes, scales, and report styling for 01c_ and 03d_.
+# Shared fonts, palettes, scales, and report styling for 01c_ and 03a_.
 
 library(ggplot2)
 library(dplyr)
@@ -60,7 +60,7 @@ year_palette <- function(years) {
   palette[years]
 }
 
-# 03d_'s tree fills and lines share one palette.
+# 03a_'s tree fills and lines share one palette.
 scale_fill_tree <- function(ids) {
   scale_fill_manual(values = tree_palette(ids), name = "Tree")
 }

@@ -37,17 +37,21 @@ add_deployment_series_ids <- function(deployments) {
          call. = FALSE)
   }
 
-  series_id <- paste0(
-    series_component(deployments$tree_id, "tree_id"),
-    substr(tolower(series_component(deployments$organ, "organ")), 1L, 1L)
-  )
+  # Give lower and upper branches distinct codes while keeping existing trunk IDs.
+  organ <- tolower(series_component(deployments$organ, "organ"))
+  organ_code <- substr(organ, 1L, 1L)
+  organ_key <- gsub("[._-]+", "", organ)
+  organ_code[organ_key %in% c("branchlower", "bl")] <- "bl"
+  organ_code[organ_key %in% c("branchupper", "bu")] <- "bu"
+
+  series_id <- paste0(series_component(deployments$tree_id, "tree_id"), organ_code)
   tuple <- paste(deployments$tree_id, deployments$organ, sep = "\r")
   key <- unique(data.frame(series_id = series_id, tuple = tuple))
   filesystem_id <- tolower(key$series_id)
   collisions <- unique(key$series_id[duplicated(filesystem_id)])
   if (length(collisions) > 0L) {
     stop("Generated series_id collision(s): ", paste(collisions, collapse = ", "),
-         ". Different tree/organ combinations share a tree-plus-organ-initial name. ",
+         ". Different tree/organ combinations share a tree-plus-organ-code name. ",
          "Automatic disambiguation is not yet supported.",
          call. = FALSE)
   }

@@ -12,7 +12,6 @@ stopifnot(
   fixed_timezone_offset_minutes("UTC") == 0L
 )
 expect_error(fixed_timezone_offset_minutes("America/New_York"), "fixed zone")
-expect_error(validate_time_alignment(15, "start"), "reso")
 expect_error(validate_time_alignment(30, "middle"), "fluxnet_interval_anchor")
 validate_time_alignment(30, "start")
 validate_time_alignment(60, "end")

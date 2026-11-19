@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 
 AMF_START = "TIMESTAMP_START"
 AMF_END = "TIMESTAMP_END"
-SERIES_COLUMN = "tree_id"  # 03d_ stores the derived processing-series ID here.
+SERIES_COLUMN = "tree_id"  # 03a_ stores the derived processing-series ID here.
 TIMESTAMP_COLUMN = "ts"
 NA_VALUE = "NA"
 AMF_COLUMNS_FOR_FEWER_OUTPUT = [
@@ -34,12 +34,15 @@ class AlignmentSettings:
     fluxnet_columns: tuple[str, ...] | None = None
     period_start: datetime | None = None
     period_end: datetime | None = None
+    merge_reso_minutes: int = 30
 
     def __post_init__(self) -> None:
         if not self.site_id.strip() or not self.project_tz.strip():
             raise ValueError("Site and project timezone must be configured in 00_.")
-        if self.reso_minutes not in {30, 60}:
-            raise ValueError("Dendrometer resolution must be 30 or 60 minutes.")
+        if self.reso_minutes <= 0:
+            raise ValueError("Dendrometer processing resolution must be positive.")
+        if self.merge_reso_minutes not in {30, 60}:
+            raise ValueError("Merge point spacing must be 30 or 60 minutes.")
         if self.anchor not in {"start", "end"}:
             raise ValueError("FLUXNET interval anchor must be 'start' or 'end'.")
         if not -1440 < self.offset_minutes < 1440:
@@ -117,7 +120,7 @@ def parse_timestamp(value: str, settings: AlignmentSettings) -> datetime:
 
 
 def check_grid(timestamp: datetime, minutes: int) -> None:
-    if timestamp.minute % minutes:
+    if (timestamp.hour * 60 + timestamp.minute) % minutes:
         raise ValueError(f"Timestamp is off the {minutes}-minute grid: {timestamp}")
 
 
@@ -186,12 +189,15 @@ def load_dendro(path: Path, settings: AlignmentSettings):
             check_grid(timestamp, settings.reso_minutes)
             if not settings.in_period(timestamp):
                 continue
+            # Select existing boundary points; keep every field unchanged.
+            if (timestamp.hour * 60 + timestamp.minute) % settings.merge_reso_minutes:
+                continue
             history = by_series.setdefault(series, {})
             if timestamp in history:
                 raise ValueError(f"Duplicate dendrometer row for {series} at {timestamp}")
             history[timestamp] = [row[column] for column in data_columns]
     if not by_series:
-        raise ValueError("Dendrometer input has no data rows in the selected merge period.")
+        raise ValueError("Dendrometer input has no boundary points on the selected merge grid and period.")
     return data_columns, by_series
 
 
@@ -359,6 +365,8 @@ def run_merge(amf_source: Path, dendro_source: Path, output_dir: Path,
             "project_tz": settings.project_tz,
             "utc_offset_min": settings.offset_minutes,
             "reso_min": settings.reso_minutes,
+            "merge_reso_min": settings.merge_reso_minutes,
+            "dendro_point_selection": "existing_boundary_points_no_averaging",
             "fluxnet_interval_minutes": 30,
             "fluxnet_anchor": settings.anchor,
             "join_column": settings.anchor_column,
@@ -403,6 +411,7 @@ def main() -> None:
         project_tz=required_env("PD2ENV_PROJECT_TZ"),
         offset_minutes=int(required_env("PD2ENV_UTC_OFFSET_MINUTES")),
         reso_minutes=int(required_env("PD2ENV_RESO_MINUTES")),
+        merge_reso_minutes=int(os.environ.get("PD2ENV_MERGE_RESO_MINUTES", "30")),
         anchor=required_env("PD2ENV_FLUXNET_ANCHOR"),
         fluxnet_columns=tuple(columns.split(";")) if columns else None,
         period_start=datetime.fromisoformat(period_start) if period_start else None,

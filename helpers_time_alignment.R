@@ -1,25 +1,69 @@
-# Shared timestamp and grid checks; TOMST timestamps are parsed separately as UTC.
+# Read the signed site offset in minutes. Older settings used R's reversed Etc/GMT signs.
 fixed_timezone_offset_minutes <- function(tz) {
-  if (!is.character(tz) || length(tz) != 1L || is.na(tz) ||
-      !tz %in% OlsonNames() ||
-      !grepl("^(UTC|GMT|Etc/UTC|Etc/GMT([+-][0-9]+)?)$", tz)) {
-    stop("project_tz must be a fixed zone such as 'Etc/GMT-2' or 'UTC'. ",
-         "Daylight-saving zones are not supported.", call. = FALSE)
+  if (is.character(tz) && length(tz) == 1L && !is.na(tz)) {
+    if (tz %in% c("UTC", "GMT", "Etc/UTC", "Etc/GMT")) return(0L)
+    if (grepl("^Etc/GMT[+-][0-9]+$", tz) && tz %in% OlsonNames()) {
+      return(-60L * as.integer(sub("^Etc/GMT", "", tz)))
+    }
+    parts <- strcapture("^UTC([+-])([0-9]{1,2})(?::?(00|15|30|45))?$", tz,
+                        list(sign = "", hours = integer(), minutes = integer()), perl = TRUE)
+    if (!is.na(parts$hours)) {
+      minutes <- parts$hours * 60L + dplyr::coalesce(parts$minutes, 0L)
+      if (parts$sign == "-") minutes <- -minutes
+      if (minutes >= -720L && minutes <= 840L) return(minutes)
+    }
   }
-  offset <- format(as.POSIXct("2000-01-01", tz = "UTC"), tz = tz, format = "%z")
-  sign <- if (substr(offset, 1L, 1L) == "-") -1L else 1L
-  sign * (as.integer(substr(offset, 2L, 3L)) * 60L +
-            as.integer(substr(offset, 4L, 5L)))
+  stop("Use a fixed zone from UTC-12 to UTC+14 in 15-minute steps, for example 'UTC-3:30' or 'UTC+05:45'.", call. = FALSE)
+}
+
+# R and lubridate can both read a named zone file. Add the fractional offset to a session copy of the timezone database.
+register_fixed_timezone <- function(minutes) {
+  zone_dir <- file.path(tempdir(), "pd2env-zoneinfo")
+  if (!dir.exists(zone_dir)) {
+    sources <- c(Sys.getenv("TZDIR"), file.path(R.home("share"), "zoneinfo"),
+                 "/usr/share/zoneinfo", "/var/db/timezone/zoneinfo")
+    source_dir <- sources[nzchar(sources) & file.exists(file.path(sources, "UTC"))][1]
+    if (is.na(source_dir)) stop("Could not find R's timezone database for this session.", call. = FALSE)
+    fs::dir_copy(source_dir, zone_dir)
+  }
+
+  sign <- if (minutes < 0) "-" else "+"
+  label <- sprintf("%s%02d%02d", sign, abs(minutes) %/% 60L, abs(minutes) %% 60L)
+  zone <- paste0("UTC", label)
+  # A fixed TZif file has one offset in seconds, one label and no clock changes (RFC 9636, sections 3.1 and 3.2).
+  abbreviation <- charToRaw(label)
+  counts <- c(0L, 0L, 0L, 0L, 1L, length(abbreviation) + 1L)
+  header <- c(charToRaw("TZif"), raw(16), writeBin(counts, raw(), endian = "big"))
+  record <- c(writeBin(as.integer(minutes * 60), raw(), endian = "big"), raw(2), abbreviation, raw(1))
+  writeBin(c(header, record), file.path(zone_dir, zone))
+  Sys.setenv(TZDIR = zone_dir)
+  zone
+}
+
+# Keep the installed names for whole hours and existing settings so saved timestamps keep their timezone.
+project_timezone_name <- function(setting, minutes) {
+  if (!startsWith(setting, "UTC")) return(setting)
+  if (minutes == 0L) return("UTC")
+  if (minutes %% 60L == 0L) return(sprintf("Etc/GMT%+d", -(minutes %/% 60L)))
+  register_fixed_timezone(minutes)
 }
 
 validate_time_alignment <- function(reso, anchor) {
   if (!is.numeric(reso) || length(reso) != 1L || is.na(reso) ||
-      !reso %in% c(30, 60)) {
-    stop("reso must be 30 or 60 minutes for the FLUXNET half-hour merge.", call. = FALSE)
+      !is.finite(reso) || reso <= 0 || reso != floor(reso)) {
+    stop("reso must be one positive whole number of minutes.", call. = FALSE)
   }
   if (!is.character(anchor) || length(anchor) != 1L || is.na(anchor) ||
       !anchor %in% c("start", "end")) {
     stop("fluxnet_interval_anchor must be 'start' or 'end'.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+validate_merge_resolution <- function(merge_reso) {
+  if (!is.numeric(merge_reso) || length(merge_reso) != 1L || is.na(merge_reso) ||
+      !merge_reso %in% c(30, 60)) {
+    stop("merge_reso must be 30 or 60 minutes for FLUXNET boundary-point selection.", call. = FALSE)
   }
   invisible(TRUE)
 }

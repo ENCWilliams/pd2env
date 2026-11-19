@@ -1,0 +1,917 @@
+---
+title: "treenetproc Processing and Review"
+author: "Emma Williams"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
+---
+
+This stage runs the reviewed treenetproc route from the independent `02_` inputs through L1 alignment, L2 cleaning, approved corrections and export. Run the sections in order and review the results before continuing. Each section keeps its saved intermediate files, so later review does not require repeating alignment or cleaning.
+
+Run the setup chunk first when resuming in a fresh R session, then run the settings and file-loading chunks for the section you need. Knitting runs the processing sections using the saved settings and correction registry; complete the interactive review before using that full-run option. The appended demonstration chunks are skipped during knitting.
+
+The main sections follow treenetproc's native processing functions. The appended demonstrations cover additional capabilities. [Package introduction](https://github.com/treenet/treenetproc/blob/master/vignettes/Introduction-to-treenetproc.Rmd)
+
+| Part | Native functions and role |
+|---|---|
+| Time alignment | `proc_L1()` aligns measurements; `plot_L1()` displays them |
+| Cleaning and review | `proc_dendro_L2()` cleans data and returns native growth, water deficit, frost and flags; `plot_proc_L2()` supports review |
+| Manual corrections | `corr_dendro_L2()` applies approved actions from the project's registry |
+| Season timing, export and figures | `grow_seas()` estimates native season timing; project code saves the reviewed export and summary figures |
+| Additional demonstrations | `phase_stats()`, point-level season annotations and `corr_dendro_L1()` |
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(tidyverse)
+library(lubridate)
+library(data.table)
+library(treenetproc)
+library(readr)
+library(here)
+
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
+source(here("helpers_dendro_review.R"))
+```
+
+# Time alignment (L0 to L1) {#time-alignment}
+
+## Settings used here
+
+These are the `00a_` settings for reading the selected inputs and aligning them. The diagnostic plot choice is shown in the plotting chunk.
+
+```{r l1-settings}
+tibble::lst(precleaned_dir, package_input_dir, l1_dir,
+            site_id, errflag_keep, process_series, process_period,
+            project_tz = project_tz_entered, reso, report_prefix, add_date_suffix)
+```
+
+## Read treenetproc inputs
+
+Use the `02_` treenetproc bundle, limited by `process_series` and `process_period`. Its saved settings, selection and checksums must match the current configuration and checkpoint. [Input format](docs/precleaned_data.md#package-formatting)
+
+```{r setup-directories-define-names}
+input_path <- file.path(package_input_dir, "treenetproc", "inputs.rds")
+if (!file.exists(input_path)) stop("Missing treenetproc inputs; run 02_format_package_inputs.Rmd.")
+inputs <- readRDS(input_path)
+current_settings <- bind_cols(
+  precleaning_settings(site_id, project_tz, errflag_keep),
+  package_input_selection(process_series, process_period, project_tz)$settings
+)
+current_checksums <- precleaned_checkpoint_checksums(precleaned_dir)
+if (!identical(inputs$format_version, package_input_format_version) ||
+    !identical(inputs$settings, current_settings) ||
+    !identical(inputs$checkpoint_md5, current_checksums)) {
+  stop("Package inputs are stale; rerun 02_ after selection changes, or 01c_/02_ after precleaning changes.")
+}
+l0_data <- inputs$data
+if (!length(l0_data)) stop("No treenetproc inputs; review the 01c_ precleaning status.")
+
+# The cleaning section reads the saved L1 files from this directory.
+dir.create(l1_dir, showWarnings = FALSE, recursive = TRUE)
+
+cat("Read", length(l0_data), "formatted series from", input_path, "\n")
+```
+
+## Align to L1
+
+`proc_L1()` puts dendrometer and temperature on the `reso` grid. It linearly fills gaps shorter than `2.1 * reso`. The input uses local clock strings with seconds so even midnight-only timestamps parse in `project_tz`.
+
+treenetproc performs the alignment. The project then counts missing dendrometer and temperature values for each series so you can spot missing channels before L2.
+
+```{r proc-l1}
+l1_list <- map(names(l0_data), function(id) {
+  cat("Time-aligning", id, "...\n")
+
+  stopifnot(is.character(l0_data[[id]]$ts))   # never POSIXct -- see prose above
+
+  aligned <- proc_L1(
+    data_L0     = l0_data[[id]],
+    reso        = reso,
+    input       = "wide",
+    date_format = "%Y-%m-%d %H:%M:%S",
+    tz          = project_tz
+  )
+  if (!id %in% aligned$series) {
+    stop("treenetproc excluded dendrometer series ", id,
+         "; review missing/constant measurements before continuing.")
+  }
+  if (!paste0(id, "_temp") %in% aligned$series) {
+    warning("treenetproc excluded temperature for ", id,
+            "; review before L2, which can otherwise use sample frost temperatures.")
+  }
+  aligned
+})
+names(l1_list) <- names(l0_data)
+
+l1_summary <- map_dfr(names(l1_list), function(id) {
+  df <- l1_list[[id]]
+  dendro <- df %>% filter(series == id)
+  temp   <- df %>% filter(series == paste0(id, "_temp"))
+  tibble(
+    series_id = id,
+    rows_l1   = nrow(dendro),
+    first_ts  = as.character(min(dendro$ts, na.rm = TRUE)),
+    last_ts   = as.character(max(dendro$ts, na.rm = TRUE)),
+    na_dendro = sum(is.na(dendro$value)),
+    na_temp   = nrow(dendro) - sum(!is.na(temp$value))
+  )
+})
+
+print(as.data.frame(l1_summary))
+p <- report_path("l1_summary.csv", dir = l1_dir)
+write_csv(l1_summary, p)
+cat("Wrote", basename(p), "to", l1_dir, "\n")
+```
+
+## Save L1
+
+Save one long-format RDS per series. Later review and correction use both L1 and L2.
+
+```{r save-l1}
+for (id in names(l1_list)) {
+  saveRDS(l1_list[[id]], file.path(l1_dir, paste0(id, "_L1.rds")))
+}
+print(paste("Wrote", length(l1_list), "L1 file(s) to", l1_dir))
+```
+
+## Inspect L1
+
+Use treenetproc’s `plot_L1()` to inspect the aligned dendrometer readings for gaps before running L2. The table above also reports temperature coverage. The plots appear inline or on the active graphics device. Set `plot_l1_diagnostics = FALSE` in `00a_edit_settings.Rmd` to skip this display. This chunk reloads the setting, so an existing `l1_list` can be reviewed without repeating alignment.
+
+```{r plot-l1, fig.width=12, fig.height=6}
+# Reload the display choice without rerunning alignment.
+load_local_settings(settings = "plot_l1_diagnostics")
+tibble::lst(plot_l1_diagnostics)
+
+if (plot_l1_diagnostics) {
+  for (id in names(l1_list)) {
+    plot_L1(
+      dendro_L1   = l1_list[[id]] %>% filter(series == id),
+      plot_export = FALSE,
+      tz          = project_tz
+    )
+  }
+} else {
+  message("L1 diagnostic plots skipped.")
+}
+```
+
+# Cleaning and review (L1 to L2) {#cleaning-and-review}
+
+## Settings used here
+
+Check the cleaning settings loaded from `00a_` before rebuilding L2. The detail plot selections appear when you reload them below.
+
+```{r l2-settings}
+tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
+            site_id, errflag_keep, process_series, process_period,
+            project_tz = project_tz_entered, reso, tol_jump, tol_out, lowtemp, frost_thr, interpol,
+            report_prefix, add_date_suffix)
+```
+
+## Find saved L1 files
+
+Use the series listed in the `02_` export to find their saved L1 files. This keeps older series in the same folder out of the current run.
+
+```{r l2-directories}
+
+l1_files <- treenetproc_stage_files(l1_dir, "_L1.rds")
+l2_tree_ids <- str_remove(basename(l1_files), "_L1[.]rds$")
+
+print(paste("Found", length(l1_files), "L1 file(s) in", l1_dir))
+print(paste("Series:", paste(l2_tree_ids, collapse = ", ")))
+
+if (length(l1_files) == 0) {
+  stop("No L1 files found. Run the time-alignment section first.")
+}
+```
+
+## Process L2
+
+Rebuild all series after L1 or cleaning settings change. To review saved L2, comment out `rebuild_l2()`.
+
+treenetproc’s `proc_dendro_L2()` detects outliers and jumps and calculates growth and tree water deficit. The project runs it per series and lists how many values the package changed or filled.
+
+```{r proc-l2}
+rebuild_l2 <- function() {
+  process_to_l2 <- function(l1_path, id) {
+    cat("\n=== ", id, " ===\n", sep = "")
+    dendro_l1 <- read_stage_rds(l1_path)   # asserts ts is still in project_tz
+
+    tryCatch({
+      l2 <- proc_dendro_L2(
+        dendro_L1 = dendro_l1,
+        tol_out   = tol_out,
+        tol_jump  = tol_jump,
+        lowtemp   = lowtemp,
+        frost_thr = frost_thr,
+        interpol  = interpol,
+        plot      = FALSE,      # review plots are drawn below
+        tz        = project_tz
+      )
+      saveRDS(l2, file.path(l2_dir, paste0(id, "_L2.rds")))
+      list(data = l2, status = tibble(
+        tree_id = id, status = "ok", rows = nrow(l2),
+        n_changes = sum(!is.na(l2$flags)),
+        n_out  = sum(grepl("out",  l2$flags)),
+        n_jump = sum(grepl("jump", l2$flags)),
+        n_fill = sum(grepl("fill", l2$flags)),
+        na_value = sum(is.na(l2$value)),
+        message = NA_character_
+      ))
+    }, error = function(e) {
+      list(data = NULL, status = tibble(
+        tree_id = id, status = "failed", rows = NA_integer_,
+        n_changes = NA_integer_, n_out = NA_integer_, n_jump = NA_integer_,
+        n_fill = NA_integer_, na_value = NA_integer_,
+        message = conditionMessage(e)
+      ))
+    })
+  }
+
+  dir.create(l2_dir, showWarnings = FALSE, recursive = TRUE)
+  l2_results <- map2(l1_files, l2_tree_ids, process_to_l2)
+  l2_status  <- map_dfr(l2_results, "status")
+  l2_list    <- set_names(map(l2_results, "data"), l2_tree_ids)
+  l2_list    <- l2_list[!map_lgl(l2_list, is.null)]
+
+  print(as.data.frame(l2_status))
+  p <- report_path("l2_status.csv", dir = l2_dir)
+  write_csv(l2_status, p)
+  cat("Wrote", basename(p), "to", l2_dir, "\n")
+  cat("Wrote", length(l2_list), "L2 file(s) to", l2_dir, "\n")
+  if (any(l2_status$status != "ok")) {
+    stop("Some L2 processing failed. Resolve the failures before review or downstream steps.")
+  }
+}
+
+# Comment out this call when only reviewing saved L2:
+rebuild_l2()
+```
+
+## Screen all series
+
+Review the full-record L1, L2, automatic changes, and tree water deficit (TWD). Screening PNGs are saved in `l2_dir`.
+
+treenetproc draws these pages with `plot_proc_L2()`. A project helper selects and saves pages from the full record so correction IDs stay consistent when you zoom in.
+
+```{r screening-overview, fig.width=11, fig.height=10, fig.keep="high"}
+for (id in l2_tree_ids) {
+  screening_data <- read_dendro_review(id, l1_dir, l2_dir)
+  plot_dendro_review(screening_data$l1, screening_data$l2, tz = project_tz,
+                    export_dir = l2_dir) # NULL for inline plots only
+}
+```
+
+## Load review settings
+
+Set `review_tree` and `review_year` in `00a_edit_settings.Rmd` for detail plots. Leave them blank for full-record screening only.
+
+```{r review-settings}
+load_local_settings(settings = c("review_tree", "review_year", "review_months"))
+tibble::lst(review_tree, review_year, review_months)
+review_selected <- !is.null(review_tree) && !is.null(review_year)
+if (!review_selected) {
+  message("Set review_tree and review_year in 00a_edit_settings.Rmd for a detailed review.")
+}
+```
+
+## Load the selected series
+
+Load the saved L1 and L2 for the chosen series so you can compare the same readings before and after automatic cleaning.
+
+```{r review-data}
+if (review_selected) {
+  stopifnot("review_tree must be one available series ID." =
+              is.character(review_tree) && length(review_tree) == 1L &&
+              review_tree %in% l2_tree_ids)
+  review_data <- read_dendro_review(review_tree, l1_dir, l2_dir)
+}
+```
+
+## Review the selected year
+
+Inspect the year around a possible jump before choosing months for a closer look.
+
+```{r annual-review, fig.width=11, fig.height=10, fig.keep="last"}
+if (review_selected) {
+  plot_dendro_review(review_data$l1, review_data$l2, year = review_year,
+                    tz = project_tz)
+}
+```
+
+## Review selected months
+
+Set `review_months` in `00a_edit_settings.Rmd` and rerun Load review settings and Review selected months. For a new tree or year, rerun Load review settings, Load the selected series and Review the selected year first.
+
+```{r monthly-review, fig.width=11, fig.height=10, fig.keep="high"}
+if (review_selected && length(review_months)) {
+  plot_dendro_review(review_data$l1, review_data$l2, year = review_year,
+                    months = review_months, tz = project_tz)
+}
+```
+
+## Record corrections
+
+Use exact series IDs and timestamps on the `r reso`-minute grid in `r project_tz_entered`. Record approved actions in the registry and keep other review decisions in local notes. [Correction fields and examples](#manual-corrections)
+
+# Manual corrections (L2 to corrected L2) {#manual-corrections}
+
+## Settings used here
+
+Check the correction file and selected inputs from `00a_` before applying a correction.
+
+```{r correction-settings}
+tibble::lst(corrections_csv, l1_dir, l2_dir, l2_corr_dir,
+            site_id, project_tz = project_tz_entered, reso, process_series, process_period,
+            precleaned_dir, package_input_dir, errflag_keep, report_prefix, add_date_suffix)
+```
+
+## Choose a correction
+
+Review saved L1 and L2 in the [cleaning and review section](#cleaning-and-review). Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
+
+| Finding | Action |
+|---|---|
+| Plausible signal or uncertain evidence | Record the decision in local notes |
+| Invalid readings in a bounded interval | `delete` replaces readings with missing values |
+| Confirmed lasting offset | `force` shifts values from the selected step onward |
+| Automatic correction to undo | Document a separate native `reverse` call using the current correction ID |
+
+For `force`, choose a search start just before the step. The package selects the largest absolute change between retained, non-interpolated readings in the next five days. The start and end of that window must exist on the saved `r reso`-minute grid. Review the full window before applying the shift.
+
+## Corrections registry
+
+Use the ignored `corrections_csv` configured in `00a_`. Add one approved action per row. Use exact lowercase series IDs and record the evidence in `reason`. [Header-only template](templates/dendro_corrections.csv)
+
+For a subset run, use a registry limited to the selected series and period. Corrections reference the current processed record and must be reviewed after changing it.
+
+Write timestamps as `YYYY-MM-DD HH:MM:SS` in `r project_tz_entered` on the `r reso`-minute grid. A `delete` includes both endpoints. To delete a full day, use `00:00:00` through `r sprintf("%02d:%02d:00", (1440 - reso) %/% 60, (1440 - reso) %% 60)`. Leave `date_end` empty for `force`.
+
+### Synthetic examples
+
+```csv
+series,type,date_start,date_end,reason
+tree_01t,delete,2030-06-01 12:00:00,2030-06-01 14:00:00,"Field log records sensor handling during this interval"
+tree_02t,force,2030-06-02 09:00:00,,"Field log records a lasting position shift within the search window"
+```
+
+Correction IDs can change after reprocessing. Review changes that remain in L2 separately from the readings the package already removed.
+
+Find the L2 files for the current selection and prepare a separate folder for the reviewed copies. This keeps the automatic L2 result available for comparison.
+
+```{r correction-directories}
+l1_dir  <- l1_dir
+l2_dir  <- l2_dir
+dir.create(l2_corr_dir, showWarnings = FALSE, recursive = TRUE)
+
+l2_files <- treenetproc_stage_files(l2_dir, "_L2.rds")
+correction_tree_ids <- str_remove(basename(l2_files), "_L2[.]rds$")
+
+if (length(l2_files) == 0) {
+  stop("No L2 files found. Run the cleaning and review section first.")
+}
+
+print(paste("Found", length(l2_files), "L2 file(s). Series:",
+            paste(correction_tree_ids, collapse = ", ")))
+```
+
+## Read the registry
+
+A missing registry is created with its header. Invalid rows stop this step.
+
+```{r read-corrections}
+if (!file.exists(corrections_csv)) {
+  dir.create(dirname(corrections_csv), recursive = TRUE, showWarnings = FALSE)
+  write_csv(
+    tibble(series = character(), type = character(),
+           date_start = character(), date_end = character(),
+           reason = character()),
+    corrections_csv
+  )
+  message("No corrections registry found -- created an empty one at ", corrections_csv)
+}
+
+corrections <- read_csv(corrections_csv, col_types = cols(.default = col_character()))
+
+stopifnot(all(c("series", "type", "date_start", "date_end", "reason") %in% names(corrections)))
+
+if (nrow(corrections) > 0) {
+  bad_type <- corrections %>% filter(!type %in% c("force", "delete"))
+  if (nrow(bad_type) > 0) {
+    stop("Unsupported correction type(s): ",
+         paste(unique(bad_type$type), collapse = ", "),
+         ". Only 'force' and 'delete' are allowed -- see the prose above on 'reverse'.")
+  }
+
+  unknown <- setdiff(corrections$series, correction_tree_ids)
+  if (length(unknown) > 0) {
+    stop("Corrections reference unknown series: ", paste(unknown, collapse = ", "))
+  }
+
+  missing_end <- corrections %>% filter(type == "delete", is.na(date_end) | date_end == "")
+  if (nrow(missing_end) > 0) {
+    stop("'delete' rows require date_end. Offending series: ",
+         paste(missing_end$series, collapse = ", "))
+  }
+}
+
+print(as.data.frame(corrections))
+```
+
+## Apply and review
+
+The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first. Series without registry rows are saved unchanged.
+
+The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. Check for a failed series in the status table before exporting.
+
+```{r apply-corrections, fig.width=11, fig.height=10, message=FALSE, warning=FALSE}
+apply_corrections <- function(id) {
+  l2  <- read_stage_rds(file.path(l2_dir, paste0(id, "_L2.rds")))
+  rows <- corrections %>% filter(series == id)
+
+  force_dates <- rows %>% filter(type == "force") %>% pull(date_start)
+
+  del <- rows %>% filter(type == "delete")
+  delete_dates <- if (nrow(del) > 0) {
+    as.vector(rbind(del$date_start, del$date_end))   # interleave into pairs
+  } else character(0)
+
+  if (length(force_dates) == 0 && length(delete_dates) == 0) {
+    saveRDS(l2, file.path(l2_corr_dir, paste0(id, "_L2corr.rds")))
+    return(tibble(tree_id = id, n_force = 0L, n_delete = 0L,
+                  status = "unchanged", message = NA_character_))
+  }
+
+  cat("\n\n## ", id, " -- ", length(force_dates), " force, ",
+      nrow(del), " delete\n\n", sep = "")
+
+  tryCatch({
+    l2c <- corr_dendro_L2(
+      dendro_L1   = read_stage_rds(file.path(l1_dir, paste0(id, "_L1.rds"))),
+      dendro_L2   = l2,
+      force       = if (length(force_dates))  force_dates  else NULL,
+      delete      = if (length(delete_dates)) delete_dates else NULL,
+      series      = id,
+      plot        = TRUE,
+      plot_export = FALSE,
+      tz          = project_tz
+    )
+    saveRDS(l2c, file.path(l2_corr_dir, paste0(id, "_L2corr.rds")))
+    tibble(tree_id = id, n_force = length(force_dates), n_delete = nrow(del),
+           status = "corrected", message = NA_character_)
+  }, error = function(e) {
+    tibble(tree_id = id, n_force = length(force_dates), n_delete = nrow(del),
+           status = "failed", message = conditionMessage(e))
+  })
+}
+
+corr_status <- map_dfr(correction_tree_ids, apply_corrections)
+print(as.data.frame(corr_status))
+p <- report_path("corrections_status.csv", dir = l2_corr_dir)
+write_csv(corr_status, p)
+cat("Wrote", basename(p), "to", l2_corr_dir, "\n")
+cat("Wrote", sum(corr_status$status != "failed"), "corrected L2 file(s) to", l2_corr_dir, "\n")
+```
+
+Reruns start from the original L2. After editing the CSV, rerun the registry and correction chunks, then review the status and native plots. The output flags include `fjump`, `del`, and `rev` for manual actions.
+
+When accepted, continue to [season timing, export and figures](#season-timing-export-and-figures) and, if used, [05 Merge](05_merge_environmental_data.Rmd).
+
+# Season timing, export and figures {#season-timing-export-and-figures}
+
+```{r export-figure-setup}
+source(here("helpers_figures.R"))
+theme_set(theme_paper())
+```
+
+## Settings used here
+
+These `00a_` settings control the export and figures. The Combine series chunk also displays the cleaning settings recorded with the export.
+
+```{r export-settings}
+tibble::lst(site_id, deployment_metadata_file, project_tz = project_tz_entered, reso,
+            precleaned_dir, package_input_dir, l2_corr_dir, agg_dir,
+            process_series, process_period, report_prefix, add_date_suffix,
+            grow_seas_tol, plot_years, focus_doy_window)
+```
+
+## Read corrected L2
+
+Use the reviewed outputs from the manual-corrections section.
+
+Compare the selected series in deployment metadata with the corrected L2 files. A missing or unexpected series matters because the combined export feeds the environmental merge.
+
+```{r export-directories}
+dir.create(agg_dir, showWarnings = FALSE, recursive = TRUE)
+
+corr_files <- treenetproc_stage_files(l2_corr_dir, "_L2corr.rds")
+export_tree_ids   <- str_remove(basename(corr_files), "_L2corr[.]rds$")
+
+if (length(corr_files) == 0) {
+  stop("No corrected L2 files found. Run the manual-corrections section first.")
+}
+
+print(paste("Found", length(corr_files), "series:", paste(export_tree_ids, collapse = ", ")))
+
+# Compare available files with deployment metadata to detect missing or stale series.
+if (is.null(deployments)) {
+  stop("deployment_metadata_file must be configured before aggregation.")
+}
+expected <- sort(unique(deployments$series_id))
+if (!is.null(process_series)) expected <- intersect(expected, process_series)
+missing  <- setdiff(expected, export_tree_ids)
+if (length(missing) > 0) {
+  warning("Deployment series with no corrected L2 file: ",
+          paste(missing, collapse = ", "),
+          ". Check the alignment, cleaning and correction status tables before trusting this export.",
+          call. = FALSE)
+}
+extra <- setdiff(export_tree_ids, expected)
+if (length(extra) > 0) {
+  warning("Corrected L2 file(s) absent from deployment metadata: ",
+          paste(extra, collapse = ", "), " -- stale output from a previous run?",
+          call. = FALSE)
+}
+```
+
+## Combine series
+
+The export retains the row-level `flags` and records settings and package version in a separate metadata file.
+
+```{r combine}
+combined_data <- map_dfr(corr_files, read_stage_rds) %>%   # each asserts ts tzone
+  as_tibble() %>%
+  rename(tree_id = series) %>%
+  select(tree_id, ts, value, max, twd, gro_yr, frost, flags)
+
+print(paste("Combined rows:", nrow(combined_data)))
+print(paste("Series:", paste(unique(combined_data$tree_id), collapse = ", ")))
+print(paste("Columns:", paste(colnames(combined_data), collapse = ", ")))
+
+run_meta <- tibble(
+  run_date        = as.character(Sys.Date()),
+  site_id         = trimws(site_id),
+  project_tz      = project_tz,
+  utc_offset_min  = project_utc_offset_minutes,
+  fluxnet_anchor  = fluxnet_interval_anchor,
+  treenetproc     = as.character(utils::packageVersion("treenetproc")),
+  reso_min        = reso,
+  tol_out         = tol_out,
+  tol_jump        = tol_jump,
+  lowtemp         = lowtemp,
+  frost_thr       = frost_thr,
+  interpol        = interpol,
+  grow_seas_tol   = grow_seas_tol,
+  errflag_keep    = paste(errflag_keep, collapse = ";"),
+  n_series        = length(export_tree_ids),
+  n_rows          = nrow(combined_data)
+)
+p <- report_path("run_metadata.csv", dir = agg_dir)
+write_csv(run_meta, p)
+cat("Wrote", basename(p), "to", agg_dir, "\n")
+print(as.data.frame(run_meta))
+```
+
+## Review altered rows
+
+This project table counts the flags stored by treenetproc for each series. Use it to see how often automatic cleaning or manual review affected the exported readings.
+
+```{r flag-summary}
+flag_summary <- combined_data %>%
+  group_by(tree_id) %>%
+  summarise(
+    rows      = n(),
+    n_flagged = sum(!is.na(flags)),
+    n_fill    = sum(grepl("fill",  flags)),
+    n_out     = sum(grepl("out",   flags)),
+    n_jump    = sum(grepl("jump",  flags)),
+    n_manual  = sum(grepl("fjump|del|rev", flags)),
+    na_value  = sum(is.na(value)),
+    pct_flagged = round(100 * sum(!is.na(flags)) / n(), 2),
+    .groups = "drop"
+  )
+
+print(as.data.frame(flag_summary))
+p <- report_path("flag_summary.csv", dir = agg_dir)
+write_csv(flag_summary, p)
+cat("Wrote", basename(p), "to", agg_dir, "\n")
+```
+
+## Estimate season timing
+
+treenetproc’s `grow_seas()` skips the first year per series and uses years spanning more than 362 days. At `grow_seas_tol = 0.20`, it reports the first day above 20% and last day below 80% of annual `gro_yr`. Review running-maximum excursions before interpreting the estimates.
+
+A series with too little annual coverage can have exported readings but no season estimate.
+
+```{r growing-season}
+growing_season <- grow_seas(
+  dendro_L2  = combined_data %>% rename(series = tree_id) %>% as.data.frame(),
+  tol_seas   = grow_seas_tol,
+  agg_yearly = TRUE,
+  tz         = project_tz
+)
+
+print(paste("Growing-season rows:", nrow(growing_season)))
+print(as.data.frame(growing_season))
+```
+
+## Export CSVs
+
+The combined CSV keeps the full history and fixed-offset ISO 8601 timestamps. Its suffix is the last local observation date. `05_` selects the latest valid suffix and checks the matching metadata.
+
+```{r export}
+export_date <- format(max(as_date(combined_data$ts)), "%Y_%m_%d")
+
+combined_export <- combined_data %>%
+  mutate(ts = format_project_iso8601(ts, project_tz))
+
+validate_stage_cadence(combined_data %>% rename(series = tree_id), reso)
+
+combined_csv <- file.path(agg_dir, paste0("combined_dendro_data_", export_date, ".csv"))
+write_csv(combined_export, combined_csv)
+write_csv(run_meta, sub("[.]csv$", "_metadata.csv", combined_csv))
+print(paste("Data exported to:", combined_csv))
+
+growing_season_csv <- file.path(agg_dir, paste0("growing_season_", export_date, ".csv"))
+write_csv(growing_season, growing_season_csv)
+print(paste("Growing-season data exported to:", growing_season_csv))
+```
+
+## Plot TWD and growth
+
+These are project figures made with ggplot2 from treenetproc’s `twd` and `gro_yr`. They summarize daily values after the CSV export. The scaled overlay expresses each quantity as a fraction of its own displayed maximum.
+
+| Figure | Shows |
+|---|---|
+| 1 | Daily maximum TWD and cumulative annual growth by tree |
+| 3 | Distribution of daily maximum TWD by tree and year |
+| 4 | Cumulative annual growth by the end of the displayed period |
+| 5 | Daily TWD range |
+| 6 | Growth and TWD scaled to their period maxima |
+
+TWD measures distance below the running stem-radius maximum. High excursions can affect later TWD. The growth time series share a scale across trees.
+
+`plot_years` limits the years shown. `focus_doy_window` adds focused figures. Exports and `grow_seas()` use the full record.
+
+```{r plots-of-preprocessing-data}
+
+# Aggregate on the project-local calendar.
+full_year_plot_data <- combined_data %>%
+  mutate(year = lubridate::year(ts), doy = lubridate::yday(ts)) %>%
+  filter(is.null(plot_years) | year %in% plot_years) %>%
+  group_by(tree_id, year, doy) %>%
+  summarise(
+    twd_max    = max(twd,    na.rm = TRUE),
+    twd_min    = min(twd,    na.rm = TRUE),
+    growth_max = max(gro_yr, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  filter(!is.infinite(twd_max), !is.infinite(twd_min), !is.infinite(growth_max))
+
+if (nrow(full_year_plot_data) == 0L) {
+  stop("No plotting data fall within plot_years.")
+}
+
+# Use one growth scale for full-year and focused views.
+growth_ymax <- max(100, ceiling(max(full_year_plot_data$growth_max) / 100) * 100)
+growth_ylimits <- c(0, growth_ymax)
+
+write_summary_plots <- function(plot_data, doy_window = NULL, suffix = "") {
+  if (!is.null(doy_window)) {
+    plot_data <- plot_data %>%
+      filter(doy >= doy_window[1], doy <= doy_window[2])
+  }
+  if (nrow(plot_data) == 0L) {
+    warning("No plotting data fall within focus_doy_window; focused figures skipped.",
+            call. = FALSE)
+    return(invisible(NULL))
+  }
+
+  plot_years <- plot_data$year
+  plot_period_label <- if (is.null(doy_window)) {
+    "full year"
+  } else {
+    paste("focus on days", paste(doy_window, collapse = "-"))
+  }
+  plot_path <- function(stem) {
+    report_path(paste0(stem, "_", export_date, suffix, ".png"), dir = agg_dir)
+  }
+  scale_x_window <- function() {
+    month_dates <- as.Date(sprintf("2001-%02d-01", 1:12))
+    month_breaks <- as.integer(format(month_dates, "%j"))
+    limits <- if (is.null(doy_window)) c(1, 366) else doy_window
+    keep <- month_breaks >= limits[1] & month_breaks <= limits[2]
+    scale_x_continuous(limits = limits, breaks = month_breaks[keep],
+                       labels = month.abb[keep])
+  }
+
+  plot_by_tree <- function(yvar, ylab, title, sub, stem, ylimits = NULL,
+                           line_width = 0.8) {
+    for (site in unique(plot_data$tree_id)) {
+      p <- plot_data %>%
+        filter(tree_id == !!site) %>%
+        ggplot(aes(x = doy, y = .data[[yvar]], color = factor(year))) +
+        geom_line(linewidth = line_width) +
+        scale_x_window() +
+        scale_color_year(plot_years) +
+        labs(title = paste(title, "—", site),
+             subtitle = paste(sub, plot_period_label, sep = "; "),
+             x = NULL, y = ylab) +
+        legend_compact()
+
+      if (!is.null(ylimits)) {
+        p <- p + scale_y_continuous(
+          limits = ylimits, breaks = pretty(ylimits, n = 4),
+          expand = expansion(mult = c(0.02, 0.04))
+        )
+      }
+
+      ggsave(plot_path(paste0(stem, "_", site)), plot = p, width = 10, height = 6)
+      print(p)
+    }
+  }
+
+  plot_by_tree("twd_max", "TWD (μm)", "TWD by day of year",
+               "Daily maximum, one line per year", "01_twd")
+  plot_by_tree("growth_max", "Growth (μm)", "Growth by day of year",
+               "Cumulative within each year", "01_growth",
+               ylimits = growth_ylimits, line_width = 1.2)
+
+  p_twd_box <- plot_data %>%
+    ggplot(aes(x = tree_id, y = twd_max, color = tree_id)) +
+    geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey50") +
+    geom_boxplot(outlier.size = 0.4, outlier.alpha = 0.3) +
+    facet_wrap(~year) +
+    scale_color_tree(plot_data$tree_id, guide = "none") +
+    labs(title = "TWD spread by tree",
+         subtitle = paste0("Daily maximum, ", plot_period_label,
+                           "; zero = stem at its running maximum"),
+         x = NULL, y = "TWD (μm)")
+  ggsave(plot_path("03_twd_boxplot_by_year"), plot = p_twd_box, width = 12, height = 6)
+  print(p_twd_box)
+
+  period_growth <- plot_data %>%
+    group_by(tree_id, year) %>%
+    summarise(period_growth = max(growth_max, na.rm = TRUE), .groups = "drop") %>%
+    filter(!is.infinite(period_growth))
+
+  p_growth_dot <- period_growth %>%
+    mutate(tree_id = reorder(tree_id, period_growth, FUN = mean)) %>%
+    ggplot(aes(x = period_growth, y = tree_id, color = factor(year))) +
+    geom_line(aes(group = tree_id), colour = "grey70", linewidth = 0.4) +
+    geom_point(size = 3) +
+    scale_color_year(plot_years) +
+    guides(color = guide_legend(title = "Year", override.aes = list(size = 3))) +
+    labs(title = "Growth by tree",
+         subtitle = paste0("Cumulative gro_yr at the end of the ", plot_period_label,
+                           "; grey line spans the selected years"),
+         x = "Growth (μm)", y = NULL) +
+    legend_compact()
+  ggsave(plot_path("04_growth_dotplot"), plot = p_growth_dot, width = 9, height = 5)
+  print(p_growth_dot)
+
+  for (site in unique(plot_data$tree_id)) {
+    p <- plot_data %>%
+      filter(tree_id == !!site) %>%
+      ggplot(aes(x = doy)) +
+      geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey50") +
+      geom_ribbon(aes(ymin = twd_min, ymax = twd_max, fill = tree_id), alpha = 0.30) +
+      geom_line(aes(y = twd_max, color = tree_id), linewidth = 0.5) +
+      geom_line(aes(y = twd_min, color = tree_id), linewidth = 0.5) +
+      facet_wrap(~year, ncol = 1) +
+      scale_x_window() +
+      scale_fill_tree(plot_data$tree_id) +
+      scale_color_tree(plot_data$tree_id, guide = "none") +
+      labs(title = paste("TWD daily range —", site),
+           subtitle = paste("Upper line daily max, lower line daily min;", plot_period_label),
+           x = NULL, y = "TWD (μm)") +
+      guides(fill = "none")
+    ggsave(plot_path(paste0("05_twd_range_", site)), plot = p, width = 10, height = 8)
+    print(p)
+  }
+
+  # Scale each variable by its maximum within the displayed period.
+  for (site in unique(plot_data$tree_id)) {
+    d <- plot_data %>% filter(tree_id == !!site)
+    g <- max(d$growth_max, na.rm = TRUE)
+    t <- max(d$twd_max, na.rm = TRUE)
+    if (!is.finite(g) || !is.finite(t) || g <= 0 || t <= 0) {
+      warning("Skipping overlay figure for ", site, " (", plot_period_label,
+              "): G = ", g, ", T = ", t, call. = FALSE)
+      next
+    }
+
+    overlaid <- bind_rows(
+      d %>% transmute(year, doy, series = "Growth", y = growth_max / g),
+      d %>% transmute(year, doy, series = "TWD", y = twd_max / t)
+    )
+    p <- ggplot(overlaid, aes(doy, y, color = series)) +
+      geom_line(linewidth = 0.7) +
+      facet_wrap(~year, ncol = 1) +
+      scale_x_window() +
+      scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
+      scale_color_qual(overlaid$series, name = NULL) +
+      labs(title = paste("Growth and TWD —", site),
+           subtitle = paste0("Share of each series maximum for the ", plot_period_label,
+                             " (growth ", round(g), " µm, TWD ", round(t), " µm)"),
+           x = NULL, y = "Share of series maximum") +
+      legend_compact()
+    ggsave(plot_path(paste0("06_growth_twd_overlay_", site)), plot = p, width = 10, height = 9)
+    print(p)
+  }
+
+  cat("Wrote summary figures for the", plot_period_label, "to", agg_dir, "\n")
+}
+
+write_summary_plots(full_year_plot_data)
+if (!is.null(focus_doy_window)) {
+  write_summary_plots(full_year_plot_data, doy_window = focus_doy_window,
+                      suffix = "_focus")
+}
+
+```
+
+# Additional package demonstrations {#package-demonstrations}
+
+Every demonstration chunk has `eval=FALSE`: run chosen chunks manually after reviewing the main results. They use separate `treenet_demo_` objects and do not save or replace pipeline outputs. Run the normal setup first in a fresh R session. Whole-notebook extraction with `source_rmd_chunks()` does not honor `eval=FALSE`; use individual demonstration chunks or explicitly selected chunk names.
+
+## Load a saved reviewed series
+
+Use the first reviewed L2 file from the current `02_` selection and its matching L1 file. The existing stage reader checks the configured timezone and cadence. If the reviewed route has not produced a file, complete that review before running these demonstrations.
+
+```{r demo-saved-series, eval=FALSE}
+treenet_demo_files <- treenetproc_stage_files(l2_corr_dir, "_L2corr.rds")
+treenet_demo_l2 <- NULL
+treenet_demo_id <- NA_character_
+if (length(treenet_demo_files)) {
+  treenet_demo_l2 <- read_stage_rds(treenet_demo_files[1])
+  treenet_demo_id <- stringr::str_remove(basename(treenet_demo_files[1]), "_L2corr[.]rds$")
+  treenet_demo_l1 <- read_stage_rds(file.path(l1_dir, paste0(treenet_demo_id, "_L1.rds")))
+} else {
+  message("No saved reviewed L2 result; complete the main route before these demonstrations.")
+}
+tibble::lst(series_id = treenet_demo_id, project_tz = project_tz_entered, reso,
+            grow_seas_tol, corrections_csv)
+```
+
+## Shrinkage and expansion phases
+
+`phase_stats()` returns native phase timing, duration, amplitude and slopes, with optional native plots. It uses a different phase definition from the other packages; these outputs are not equivalent to their phase-3 growth increments. The example retains the native phase-window default. Check support for the configured cadence and gaps on actual results; do not resample the reviewed export simply to force this demonstration to complete. [Native phase function](https://github.com/treenet/treenetproc/blob/master/man/phase_stats.Rd)
+
+```{r demo-shrinkage-expansion, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(treenet_demo_l2)) {
+  treenet_demo_phases <- treenetproc::phase_stats(
+    dendro_L2 = treenet_demo_l2, plot_phase = TRUE,
+    plot_export = FALSE, agg_daily = TRUE, tz = project_tz
+  )
+  head(treenet_demo_phases)
+}
+```
+
+## Season estimates attached to native rows
+
+The main route saves the annual season table. The native `agg_yearly=FALSE` option instead appends the season estimates to the L2 record, with estimates placed at the first timestamp of each eligible year. It retains the same coverage requirements and `grow_seas_tol`; it does not supply an estimate for an unsupported year.
+
+```{r demo-season-annotations, eval=FALSE}
+if (!is.null(treenet_demo_l2)) {
+  treenet_demo_seasons <- treenetproc::grow_seas(
+    dendro_L2 = treenet_demo_l2, tol_seas = grow_seas_tol,
+    agg_yearly = FALSE, tz = project_tz
+  )
+  treenet_demo_seasons |>
+    dplyr::filter(!is.na(gro_start) | !is.na(gro_end)) |>
+    head()
+}
+```
+
+## Native L1 interval deletion
+
+`corr_dendro_L1()` can delete invalid dendrometer or temperature intervals before L2 processing. This demonstration reuses only approved `delete` rows for the displayed series from the existing private registry. No new interval is chosen automatically. The returned object remains a separate copy; adopting an L1 change would require reprocessing and reviewing L2 and its corrections. The current pipeline continues to apply the registry at L2. [Native L1 correction](https://github.com/treenet/treenetproc/blob/master/man/corr_dendro_L1.Rd)
+
+```{r demo-l1-deletion, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(treenet_demo_l2)) {
+  treenet_demo_deletes <- readr::read_csv(
+    corrections_csv, col_types = readr::cols(.default = readr::col_character())
+  ) |>
+    dplyr::filter(series == treenet_demo_id, type == "delete")
+  print(treenet_demo_deletes)
+  if (nrow(treenet_demo_deletes)) {
+    treenet_demo_l1_deleted <- treenetproc::corr_dendro_L1(
+      dendro_L1 = treenet_demo_l1,
+      delete = as.vector(rbind(treenet_demo_deletes$date_start, treenet_demo_deletes$date_end)),
+      series = treenet_demo_id, plot = TRUE, plot_export = FALSE, tz = project_tz
+    )
+  } else {
+    message("No approved delete intervals for this series; no demonstration correction applied.")
+  }
+}
+```
+
+The native L2 correction function also supports `reverse` for an automatic correction ID. The project's CSV accepts `force` and `delete` only; a reverse action still requires a separately reviewed native call with the current correction ID. No ID or correction is invented for this demonstration. TreeNet-specific download and processing functions concern that service's data access and are outside the TOMST route here.

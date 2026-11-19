@@ -1,0 +1,222 @@
+---
+title: "Batch native outputs with dendrometeR"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    code_folding: hide  # Change to show to open this HTML with the R code visible.
+---
+
+Set `process_period` in `00a_edit_settings.Rmd` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
+
+This route checks independent package inputs, identifies stem-cycle phases, calculates native cycle statistics and saves the results. The additional demonstrations follow the current route. [Package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
+
+| Part | Native functions and role |
+|---|---|
+| Input preparation and gap review | Independent `02_` grid; `is.dendro()` checks format and optional `fill_gaps()` fills short gaps |
+| Stem-cycle processing | `phase_def()` identifies phases and `cycle_stats()` summarizes cycles |
+| Review, export and figures | Native objects are retained; project wrappers report outcomes, save files and plot phase-3 increments |
+| Additional demonstrations | `daily_stats()`, `fill_plot()`, `phase_plot()` and `climate_seg()` |
+
+# Input preparation and gap review
+
+```{r setup, message=FALSE}
+library(here)
+source(here("helpers_setup.R"))
+source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
+source(here("helpers_precleaning.R"))
+source(here("helpers_growth_processing.R"))
+```
+
+## Settings used here
+
+Check the series, dates and gap-filling choice loaded from `00a_` before running dendrometeR.
+
+```{r settings-used-here}
+tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
+            project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
+            process_series, process_period, fill_package_gaps)
+```
+
+# Stem-cycle processing
+
+`is.dendro()` checks the input format. If requested, `fill_gaps()` fills missing values before `phase_def()` identifies cycle phases. `cycle_stats()` supplies the phase magnitudes and end times.
+
+These calls stay together in the small function below because `04_` reuses it. This package does not provide the same zero-growth cleaning and manual-correction route as treenetproc. Upstream QA/QC remains necessary; do not treat gap filling as correction of jumps or invalid readings.
+
+```{r native-commands}
+process_dendrometer <- function(x, id, fill_gaps) {
+  dm <- data.frame(value = x$value, row.names = format(x$ts, tz = project_tz,
+                    format = "%Y-%m-%d %H:%M:%S"))
+  names(dm) <- id
+  if (!isTRUE(call_growth_native(dendrometeR::is.dendro(dm)))) {
+    stop_growth_workflow("Input does not meet dendrometeR's format requirements.", "dendrometeR format")
+  }
+  if (anyNA(dm) && !fill_gaps) stop_growth_workflow("Review gaps before enabling fill_package_gaps.", "gap review")
+  filled <- if (anyNA(dm)) call_growth_native(dendrometeR::fill_gaps(dm)) else dm
+  phases <- call_growth_native(dendrometeR::phase_def(filled))
+  statistics <- call_growth_native(dendrometeR::cycle_stats(filled, phases))
+  increments <- dplyr::filter(statistics$cycleStats, phase == 3)
+  curve <- tibble::tibble(ts = as.POSIXct(increments$end), value = increments$magnitude,
+    output = "phase_3_magnitude", unit = "um", kind = "point",
+    quantity = growth_quantities[["dendrometer"]])
+  list(curve = curve, native = list(observed = dm, filled = filled, phases = phases,
+       statistics = statistics), method = "dendrometeR: stem cycle")
+}
+```
+
+## Run the selected series
+
+The project runs those commands for each selected series and saves the native results. The status table records where processing stopped if the package could not return an increment.
+
+```{r process}
+run <- run_growth_tracks(list(dendrometer = process_dendrometer),
+                         quantities = growth_quantities["dendrometer"])
+```
+
+# Review processing outcomes
+
+Read the status table before interpreting cycle statistics. In version 1.1.1, `fill_gaps()` and `phase_def()` have raised native errors in this project, including a phase-detection error on gap-free data. A failed call remains an unavailable result; these demonstrations do not patch package functions or change parameters to force success.
+
+```{r review-status}
+print(run$status)
+```
+
+# Export and figures
+
+The project saves the complete native objects and its display tables. These exports remain independent of the treenetproc input to `05_`.
+
+```{r save-results}
+out_dir <- here("03_dendrometeR_output")
+save_growth_run(run, out_dir)
+```
+
+The project plot shows dendrometeR’s phase-3 increments in micrometres at phase ends. Saved results include the input, phases, and cycle statistics. Check `processing_status.csv`.
+
+```{r plot, fig.width=11, fig.height=7}
+plot_growth_comparison(run)
+```
+
+# Additional package demonstrations {#package-demonstrations}
+
+Every demonstration chunk has `eval=FALSE`: run chosen chunks manually after checking the inputs. They use separate `meter_demo_` objects and do not write pipeline outputs. Run the normal setup first in a fresh R session. Whole-notebook extraction with `source_rmd_chunks()` does not honor `eval=FALSE`; use individual demonstration chunks or explicitly selected chunk names.
+
+## Load saved project results and inputs
+
+Use the first successful native result where one exists. Daily statistics can also use an accepted `02_` input without successful phase detection. The displayed series comes from the saved run's selection and the current input-format status. The input reader still checks the current settings and checkpoint.
+
+```{r demo-saved-results, eval=FALSE}
+meter_demo_run <- readRDS(here("03_dendrometeR_output", "results.rds"))
+meter_demo_native <- purrr::pluck(meter_demo_run$results, 1, .default = NULL)
+meter_demo_inputs <- read_growth_inputs("dendrometeR")$dendrometer
+meter_demo_available <- readr::read_csv(
+  file.path(package_input_dir, "format_status.csv"), show_col_types = FALSE
+) |>
+  dplyr::filter(package == "dendrometeR", status == "ok",
+                series_id %in% meter_demo_run$settings$series_ids)
+meter_demo_id <- dplyr::first(meter_demo_available$series_id)
+meter_demo_data <- NULL
+if (!is.na(meter_demo_id)) {
+  meter_demo_data <- dplyr::select(meter_demo_inputs, dplyr::all_of(meter_demo_id))
+}
+tibble::lst(saved_result = names(meter_demo_run$results)[1],
+            daily_input_series = meter_demo_id,
+            daily_input_period = process_period,
+            daily_input_tz = project_tz_entered,
+            saved_settings = meter_demo_run$settings)
+if (is.null(meter_demo_native)) {
+  message("No successful saved phase result; native phase-review demonstrations are skipped.")
+}
+```
+
+## Input format and resolution
+
+`dendro.resolution()` reports the native input spacing; it does not regrid or interpolate. This demonstration preserves the `02_` table's timestamp row names and measurement units.
+
+```{r demo-input-format, eval=FALSE}
+if (!is.null(meter_demo_data)) {
+  withr::with_envvar(c(TZ = project_tz), {
+    print(dendrometeR::is.dendro(meter_demo_data))
+    print(dendrometeR::dendro.resolution(meter_demo_data, unts = "mins"))
+  })
+}
+```
+
+## Daily statistics without phase detection
+
+`daily_stats()` returns daily minima, means, maxima, amplitude and extrema timing for one sensor. These describe daily stem-size variation; they do not reconstruct growth or replace stem-cycle increments. The temporary timezone setting preserves the project's local-clock interpretation without changing the rest of the R session.
+
+```{r demo-daily-statistics, eval=FALSE}
+if (!is.null(meter_demo_data)) {
+  meter_demo_daily <- withr::with_envvar(
+    c(TZ = project_tz),
+    dendrometeR::daily_stats(meter_demo_data, sensor = 1)
+  )
+  head(meter_demo_daily)
+}
+```
+
+## Native gap-filling review
+
+For a successful saved run, `fill_plot()` overlays the original measurements and the package's prepared series. When filling was disabled, this view does not demonstrate newly estimated observations. Review a short, appropriate growing-season window before enabling `fill_package_gaps` for an actual run; the known version-1.1.1 filling error remains unresolved.
+
+```{r demo-gap-review, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(meter_demo_native)) {
+  meter_demo_observed <- data.frame(
+    value = meter_demo_native$observed$value,
+    row.names = format(meter_demo_native$observed$ts,
+                       tz = meter_demo_run$settings$project_tz,
+                       format = "%Y-%m-%d %H:%M:%S")
+  )
+  names(meter_demo_observed) <- names(meter_demo_native$filled)
+  withr::with_envvar(
+    c(TZ = meter_demo_run$settings$project_tz),
+    dendrometeR::fill_plot(meter_demo_observed, meter_demo_native$filled)
+  )
+}
+```
+
+## All cycle phases and native phase plots
+
+The processing route displays phase-3 increments, but `cycle_stats()` also retains contraction, expansion and full-cycle summaries, including durations and magnitudes. Read those native rows directly. `phase_plot()` displays the saved classification without rerunning detection.
+
+```{r demo-cycle-review, eval=FALSE, fig.width=11, fig.height=7}
+if (!is.null(meter_demo_native)) {
+  print(head(meter_demo_native$statistics$cycleStats))
+  withr::with_envvar(
+    c(TZ = meter_demo_run$settings$project_tz),
+    dendrometeR::phase_plot(meter_demo_native$filled, meter_demo_native$phases)
+  )
+}
+```
+
+## Climate segmentation using bundled paired examples
+
+The project does not yet prepare this package's site climate input. This example uses only its paired `dmED` and `envED` datasets; no bundled climate is attached to site observations. `climate_seg()` requires environmental coverage spanning the cycles at the same or finer resolution. Mean, minimum, maximum and sum are available; choose a statistic suited to the environmental variable. The paired example uses temperatures and therefore demonstrates means.
+
+The preparation and phase calls below are native calls and may encounter the documented version-1.1.1 limitations. If a call fails, stop this demonstration and retain the error; do not force an output by tuning parameters. These examples do not establish a project FLUXNET adapter.
+
+```{r demo-bundled-climate-inputs, eval=FALSE}
+meter_demo_examples <- new.env()
+data(list = c("dmED", "envED"), package = "dendrometeR",
+     envir = meter_demo_examples)
+```
+
+```{r demo-bundled-cycles, eval=FALSE}
+meter_demo_example_cycles <- withr::with_envvar(c(TZ = "UTC"), {
+  meter_demo_example_filled <- dendrometeR::fill_gaps(meter_demo_examples$dmED)
+  meter_demo_example_phases <- dendrometeR::phase_def(meter_demo_example_filled)
+  dendrometeR::cycle_stats(meter_demo_example_filled, meter_demo_example_phases)
+})
+```
+
+The same temporary clock is used for the two bundled tables. It is an example clock convention, not an assumption to transfer to site environmental data.
+
+```{r demo-climate-segmentation, eval=FALSE}
+meter_demo_climate <- withr::with_envvar(
+  c(TZ = "UTC"),
+  dendrometeR::climate_seg(meter_demo_examples$envED,
+                          meter_demo_example_cycles, value = "mean")
+)
+head(meter_demo_climate)
+```
