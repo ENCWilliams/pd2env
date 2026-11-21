@@ -4,7 +4,7 @@ author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:
   html_document:
-    code_folding: hide  # Change to show to open this HTML with the R code visible.
+    code_folding: hide  # Change to "show" to open this HTML with the R code visible.
 ---
 
 Check every raw data_ file export against its download evidence before comparing copies and shorter versions. Select one reliable, most complete available file per sensor and download date. Original files and repeated readings or other data issues within the selected files stay unchanged. Flags and conflicting readings are handled later.
@@ -45,13 +45,11 @@ write.csv(data.frame(file = character(), serial = character(),
           file.path(resolved_dir, "resolved_file_manifest.csv"), row.names = FALSE)
 ```
 
-## What sensor identity verification means
+## Why sensor identity verification is needed
 
-In simpler language:
+Issues can occur during sensor data download that results in multiple files on the same download date for a single sensor, or, rarely, an incorrect SN being listed in the name of a file. Comparison of duplicate files from the same sensor download on the same date indicates they are typically empty, exact duplicates, partial records, or identical except for different numbers of blank padding rows. Any empty or duplicate files are dropped from further analysis. 
 
-> **Find the readings from the saved data file in the download log. Then check which sensor that part of the log identifies.**
-
-For example, we found this exact reading in two files:
+For example, this exact reading was found in two files:
 
 | Field | [Saved data, row 25,681](C:/Users/emclo/github/reconciliation_policy_testing/data/1_raw_me6_dendro_download_files/260526/data_92223137_2026_05_26_1.csv:25681) | [Download log, row 3,083](C:/Users/emclo/github/reconciliation_policy_testing/data/1_raw_me6_dendro_download_files/260526/command_92223137_2026_05_26_0.csv:3083) |
 |---|---|---|
@@ -65,21 +63,29 @@ One matching row is only an illustration. The check tries to account for **every
 
 This was achieved for another disputed file: **all 120,457 readings** in the file named `92223131 … _1` matched download records under **92223138**. Conflicting identity information still required review.
 
-“Supported” simply means **a download format the code knows how to read correctly**. Formats it cannot interpret get reported for review.
+The matching block contained **120,582 readings**. All **120,457** saved readings appeared in order, leaving **125 additional readings** in that block. This is how a whole-file match can establish where the saved readings came from while leaving the completeness of the transfer unknown.
 
-This worked example contains real study details at the user's request. It is kept separate from the generic functions and must be removed or replaced when the real-data testing material is cleared out.
+Five exports in the same inspection received the label `history_supported`. For each of those files, a confirmed export from another date contained every saved reading in order. The process below explains how this supplies a second source of evidence for sensor identity.
 
-## Run the checks
+## Data verification process explanation
 
-List files, flag empty ones, check sensor identities and compare copies and reading sequences before selecting exports. Match by timestamps and measurements; exclude index and error flags and report timezone differences but do not use them as a deciding factor.
+The code in this stage does the following:
 
-Check every nonempty export, including sensors not selected for output. Evidence may come from other sites. A whole-file match does not prove that all downloaded readings were saved or the transfer completed.
+> **Find the readings from the saved data_ file in the download log. Then check which sensor that part of the log identifies.**
 
-For unconfirmed files, use confirmed same-sensor exports from other dates to check whether either contains the other readings in order. Keep unconfirmed labels; missing confirmation alone needs no review. Byte-identical exact and padding-only-difference copies are skipped automatically. Review only identity conflicts and unresolved file choices.
+  (1) List files. 
+  (2) Flag empty ones.
+  (3) Check sensor identities and compare copies and reading sequences before selecting exports. 
+
+![Download identity and file selection from raw exports to the completed 01b manifest.](docs/download_identity.png)
+
+[Mermaid source and file-selection rules](docs/deployment_metadata.md#download-identity-and-file-selection-01a)
 
 ### Inventory
 
 Exports and supporting download records are read from `raw_dendro_dir`, including subfolders. Deployment metadata limits the output sensors based on serial numbers; without it, file names with any serial numbers are eligible. Manual review decisions are saved automatically as `approved_reviews.rds` in this stage's report folder.
+
+Every nonempty export file is checked, including sensors not selected for output or included on the metadata deployment record. This is because multiple sites can be downloaded on the same date, and the supporting documentation often captures multiple records in the same file. Excluding files that are not named with serial numbers for the site of interest risks discarding explicit confirmation of data provenance (or of data mismatch if the data from a different site's file is an exact match for an unconfirmed file from the site of interest.)
 
 ```{r inventory-exports}
 output_sns <- if (is.null(deployments)) NULL else unique(deployments$sensor_sn)
@@ -95,11 +101,30 @@ print(dplyr::count(inventory, role, kind, name = "files"))
 
 ### Direct identity confirmation
 
-Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file. The `deployment_note` marks unconfirmed exports whose sensor numbers are absent from deployment metadata; those files need no follow-up. Refresh the table with `show-direct-identity` without repeating the identity check.
+**Identity matching**
+
+  (a) Match by timestamps and measurements.
+  (b) Exclude index and error flags. 
+  (c) Report timezone differences but do not use them as a deciding factor.
+
+For direct identity verification, the code looks for every saved reading, including repeated occurrences, in its original order within one readable block of a command or binary download record. It checks the sensor number in the header for that block and any connection identifier recorded for the matching readings. A cumulative log can contain several sensors, so the header associated with the matched readings matters. Timezone differences are counted for a direct match.
+
+In this context, a “Supported” file means **a download format the code knows how to read correctly**. Formats it cannot interpret get reported for review.
 
 ```{r check-direct-identity}
 identity_time <- system.time(result <- check_file_provenance_identity(result))
+identity_time
 ```
+
+There are three possible outcomes of the direct identity check:
+
+(1) Data provenance is explicitly confirmed using supporting documentation.
+(2) A data mismatch with the serial name in the data_ file is confirmed using supporting documentation or matching with data from a different sensor on the same or a different date.
+(3) No supporting documentation is available and the file is marked as data provenance unconfirmed. 
+
+Direct confirmation (`direct_verified`) requires a complete ordered match under one consistent sensor identity that agrees with the filename. An export can remain `unconfirmed` even when supporting records exist. The relevant records may be unreadable, may account for only part of the CSV, or may contain conflicting sensor identifiers. A complete match under a different sensor number can flag a filename mismatch. Conflicting identifiers can leave the file marked `unconfirmed` with a separate flag for manual review.
+
+Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file. The `deployment_note` marks unconfirmed exports whose sensor numbers are absent from deployment metadata; those files need no follow-up. Refresh the table with `show-direct-identity` without repeating the identity check.
 
 ```{r show-direct-identity}
 identity <- result$files |>
@@ -113,12 +138,17 @@ identity <- result$files |>
   )
 print(dplyr::select(identity, file, filename_sn, identity, observed_sns, reason, deployment_note),
       n = Inf, width = Inf)
-identity_time
 ```
+
+A whole-file match does not prove that all downloaded readings were saved or the transfer completed, though this can be inferred from the dates within the file and the date of the site visit.
+
+The dates provide context for the expected recording span. A whole-file match accounts for every reading in the saved CSV. The download block may contain additional readings, as in the worked example above. Whether the transfer finished remains unknown from the match and visit date alone.
 
 ### Same-date copies and containment
 
 For files from the same day, the project checks whether their readings match or one file contains the other. The groups table shows where the choice still needs review.
+
+**Checking same-date copies** answers a separate question. Can one CSV account for every reading in another CSV for the same sensor and download date? The code first recognizes byte-identical copies and files with identical nonblank lines. For ordered containment, it compares all exported fields except the row index, including the timezone label and the error flag. A shorter file can be fully accounted for even if the longer file has additional readings between its rows. This comparison explains which copy to keep. The evidence for its sensor label is recorded separately.
 
 ```{r resolve-same-date}
 result <- provenance_apply_decisions(result)
@@ -132,6 +162,10 @@ print(result$relations, n = Inf)
 
 A confirmed download from a different date can help identify a file whose own download record is inconclusive. The history table shows which comparisons support the selection.
 
+For unconfirmed files, the workflow uses confirmed same-sensor exports from other dates to check whether either contains the other readings in order. Files marked unconfirmed retain that label but are not automatically assumed to be incorrect in terms of identity; missing confirmation alone needs no review. Byte-identical exact and padding-only-difference copies are skipped automatically. Only identity conflicts and unresolved file choices are flagged for manual review.
+
+The direction of the match matters. If a confirmed export for the same sensor from a different date contains every reading in the unconfirmed file in order, the file receives the label `history_supported`. In the other direction, `reference_in_target` means that the file being checked contains every reading from the confirmed reference in order. That check allows extra rows between matches as well as after the last match.
+
 ```{r compare-confirmed-histories}
 result <- provenance_history(result)
 result <- provenance_apply_decisions(result)
@@ -140,6 +174,8 @@ history <- result$history
 print(history, n = Inf)
 print(result$groups, n = Inf)
 ```
+
+If the latest download begins with the complete confirmed history and adds only readings recorded afterward, those later readings are the expected continuation. The older file confirms the overlap. Once the newer file is selected, its later readings proceed to QC with the rest of the file and need no separate identity confirmation. The newer file can still carry the label `unconfirmed` because the older reference covers only part of it.
 
 ### Report for review
 
@@ -170,6 +206,8 @@ result <- approve_provenance_case(result, case_id)
 For other choices, use `correct_provenance_identity(result, file_id, sensor_sn, reason)`, `choose_provenance_file(result, file_id, reason)`, or `exclude_provenance_file(result, file_id, reason)`. The IDs are in the R tables. Inspect `result$stale_reviews` when inputs have changed.
 
 For a proposed sensor correction, check the candidate identified by downloaded headers or supporting records against its positively confirmed histories. Full containment and agreement at shared times are reported separately; partial agreement does not establish the identity of the entire export.
+
+The automatic history check starts with the sensor number on the filename and looks for confirmed exports for that sensor on other dates. When the download evidence points to a different sensor, a reviewer can enter that candidate sensor number and compare the disputed file with its confirmed histories from other dates. The review table shows whether the whole file fits inside a reference and whether readings agree at the timestamps the two files share. A sensor-label correction requires explicit approval. Unconfirmed exports whose filename sensor is absent from the deployment metadata remain available as evidence and need no identity follow-up.
 
 ```{r check-sensor-correction, eval=FALSE}
 file_id <- cases$file_id[1]

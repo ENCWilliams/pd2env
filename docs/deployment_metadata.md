@@ -66,6 +66,30 @@ The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `
 
 ## Exact reconciliation rules
 
+### Download identity and file selection (01a)
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#DDF2DE", "primaryTextColor": "#174A2C", "primaryBorderColor": "#578263", "textColor": "#174A2C", "lineColor": "#456E50", "edgeLabelBackground": "#FFFFFF"}}}%%
+flowchart TD
+    inventory["Inventory exports and supporting records.<br/>Set aside empty exports."] --> direct["Match each nonempty export's readings, in order,<br/>to the sensor ID in the download record."]
+    direct --> copies["For sensors in scope, compare same-date copies.<br/>Check whether one export contains the others."]
+    copies --> evidence{"What supports the sensor ID?"}
+    evidence -->|Consistent full match| verified["Directly verified"]
+    evidence -->|Conflicting IDs| conflict["Flag identity conflict"]
+    evidence -->|Inconclusive| history["Compare with confirmed same-sensor<br/>exports from other dates."]
+    history -->|Reference contains whole file| supported["History supported"]
+    history -->|Partial or no match| retained["Keep filename ID and unconfirmed label.<br/>New readings can proceed if selected."]
+    verified --> pending{"Any identity conflicts or<br/>file choices still open in scope?"}
+    conflict --> pending
+    supported --> pending
+    retained --> pending
+    pending -->|Yes| review["Review the evidence in R.<br/>Approve a correction, choose a file or exclude it."]
+    review -->|Reassess| pending
+    pending -->|No| manifest["Complete the manifest of selected files for 01b."]
+```
+
+Clear selections can be copied while other cases are open. The manifest stays empty until all required decisions are settled.
+
 ### Repeated timestamps within a file
 
 These rules start in `01b_`; `01a_` keeps every source occurrence unchanged. Use only zero-flag rows when any exist at that timestamp. For each field, take the most frequent eligible value and break a tie with the first value in file order. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
