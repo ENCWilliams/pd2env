@@ -92,7 +92,7 @@ Clear selections can be copied while other cases are open. The manifest stays em
 
 ### Repeated timestamps within a file
 
-These rules start in `01b_`; `01a_` keeps every source occurrence unchanged. Use only zero-flag rows when any exist at that timestamp. For each field, take the most frequent eligible value and break a tie with the first value in file order. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
+These rules start in `01b_`. The `01a_` file selection preserves the original rows and flags in each selected download. When a timestamp repeats within a file, use its flag-0 rows if any exist. Otherwise use all its rows. For each field, take the most frequent eligible value and break a tie with the first value in file order. A timestamp that occurs once keeps its flag. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
 
 ### Several files for one point dendrometer and download date
 
@@ -116,10 +116,10 @@ A full saved-file match does not establish that every downloaded reading was sav
 
 1. Exclude rows dated after their own download date in UTC.
 2. For each timestamp, count support for each complete point dendrometer record (`tz`, `t1`, `t2`, `t3`, `value`, `ch8`, `errflag`). Each resolved download can contribute one vote.
-3. Keep the record with the highest count. For a tie, prefer a matching `logger_tz_code`, derived from the fixed offset in quarter-hours. If still tied, use the earliest supporting download and flag the fallback for review.
+3. Keep the record supported by the most downloads. If the highest count is tied, take the tied record from the earliest supporting download and mark the fallback for review. Check the recorded time zone labels against the configured site code in the separate QC report.
 4. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage.
 
-`majority_confirmed` means the winner had more support than the runner-up. `fallback_tz_preferred` and `fallback_earliest_unconfirmed` identify tie-breaks. `unambiguous` covers a single source or agreeing sources.
+`majority_confirmed` means one version had more support than the runner-up. `fallback_earliest_unconfirmed` identifies equal support resolved by download order. `unambiguous` covers a single source or agreeing sources. Reconciled records carry their error flags into the `01c_` review. The site-wide `errflag_keep` filter applies when `01c_` writes the checkpoint.
 
 ## Reports to review
 

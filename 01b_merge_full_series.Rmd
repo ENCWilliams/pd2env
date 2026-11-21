@@ -103,12 +103,24 @@ assert_tz_qc(tz_report, halt = FALSE)
 
 ## Reconcile histories and assign deployments
 
-Downloads from the same point dendrometer can repeat a timestamp with different values. This project keeps the complete row with the most support. A tie goes first to the expected timezone label, then to the earliest download. The deployment dates tell us which tree and organ the point dendrometer measured at that time.
+Within one download, a timestamp can appear more than once. If any of those rows has error flag 0, only the flag-0 rows contribute to the result for that timestamp. If none has flag 0, all the repeats contribute. For each field, take the most frequent eligible value and break ties by first occurrence in the file. A timestamp that appears only once keeps its original flag.
+
+Across downloads from the same point dendrometer, each file contributes one record per timestamp. Choose the version supported by the most downloads. If versions tie for the highest count, use the earliest download supporting a tied version and mark the reading for review. The expected time zone label is checked separately in the QC report.
+
+Assign each selected reading to its tree and organ using the site-local deployment dates. The resulting series carry their error flags into `01c_`, where the reviewer selects the flags to retain in the checkpoint.
+
+![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/reconcile_downloads.png)
+
+[Editable Mermaid diagram](docs/workflow.md#reconcile-readings-and-assign-deployments)
+
+**How 01b and myClim handle three or more downloads.** Stage 01b counts support across all selected downloads from the same point dendrometer at each timestamp. Suppose downloads A and C agree on a record and B differs. Stage 01b sees two votes for one version and one for the other, so it keeps the record shared by A and C.
+
+myClim can also accept three or more downloads in one call. Its `mc_join()` function joins compatible series two at a time. Given A, B and C in that order, it first joins A with B, then compares the combined history with C. If A and B disagree on the measurements used for comparison, myClim can ask the reviewer to resolve that disagreement before it considers C. [myClim joining documentation](https://labgis.ibot.cas.cz/myclim/reference/mc_join.html) · [Join implementation](https://rdrr.io/cran/myClim/src/R/join.R)
+
+**A limited check of file order.** We tried both input orders in myClim 1.5.1 on one pair of downloads that began at the same timestamp and ended on different dates. The join completed with the longer file first. With the shorter file first, the R process was still running when we stopped it after 5.7 minutes. It may have finished given more time. With only one completed order for one pair, the effect of file order on runtime and on the final values remains open.
 
 ```{r merge}
 value_cols <- c("tz", "t1", "t2", "t3", "value", "ch8", "errflag")
-
-correct_tz_code <- logger_tz_code
 
 assigned_histories <- list()
 timestamp_exclusions <- list()
@@ -143,21 +155,15 @@ for (sn in unique(file_info$serial)) {
 
   value_options <- dt[, .(n_sources = .N, min_source_order = min(source_order)),
                        by = c("ts", value_cols)]
-  value_options[, is_correct_tz := tz %in% correct_tz_code]
-
-  # Order by support, timezone-label match, then earliest source.
-  setorder(value_options, ts, -n_sources, -is_correct_tz, min_source_order)
+  # A support tie goes to the earliest supporting download and is reported for review.
+  setorder(value_options, ts, -n_sources, min_source_order)
   value_options[, `:=`(rank = seq_len(.N), n_options = .N), by = ts]
-  value_options[, `:=`(
-    runner_up_n          = if (.N > 1) n_sources[2] else 0L,
-    runner_up_correct_tz = if (.N > 1) is_correct_tz[2] else NA
-  ), by = ts]
+  value_options[, runner_up_n := if (.N > 1) n_sources[2] else 0L, by = ts]
 
   merged <- value_options[rank == 1]
   merged[, resolution := fcase(
-    n_options == 1,                                                  "unambiguous",
-    n_sources > runner_up_n,                                         "majority_confirmed",
-    n_sources == runner_up_n & is_correct_tz & !runner_up_correct_tz, "fallback_tz_preferred",
+    n_options == 1,           "unambiguous",
+    n_sources > runner_up_n,  "majority_confirmed",
     default = "fallback_earliest_unconfirmed"
   )]
   setorder(merged, ts)
@@ -310,12 +316,12 @@ cat(n_flagged, "timestamp(s) needed resolution across all sensors:\n")
 if (n_flagged > 0) {
   print(count(merge_log, serial, resolution), n = Inf)
 
-  cat("\nUnconfirmed earliest-download fallbacks (support/timezone tie remained; review these):\n")
+  cat("\nUnconfirmed earliest-download fallbacks (equal support; review these):\n")
   fallbacks <- merge_log %>% filter(resolution == "fallback_earliest_unconfirmed")
   if (nrow(fallbacks) > 0) {
     print(fallbacks, n = Inf)
   } else {
-    cat("None -- all disagreements were resolved by support count or timezone-label preference.\n")
+    cat("None -- all disagreements were resolved by support count.\n")
   }
 
   p <- report_path("merge_resolution_log.csv")

@@ -51,3 +51,25 @@ The zero-growth comparison uses automatic treenetproc L1/L2. The standalone dend
 Each package notebook keeps its current route first and appends optional demonstrations of native capabilities. Saved project results are preferred. Bundled climate examples are separate from site observations and do not implement the planned AmeriFlux routes. Their syntax and API use have been reviewed; execution and scientific validation remain pending.
 
 [Run order](../README.md) · [Deployments and reconciliation](deployment_metadata.md) · [Checkpoint and formats](precleaned_data.md) · [Native outputs](growth_comparison.md)
+
+## Reconcile readings and assign deployments
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+flowchart TD
+    input["Read selected 01a downloads with their error flags.<br/>Check time zone labels separately for QC."]
+    input --> within{"Within one file, does<br/>the timestamp repeat?"}
+    within -->|No| single["Keep the single row with its flag."]
+    within -->|Yes| duplicates["Use flag-0 rows if present, otherwise use all repeats.<br/>For each field, take the most frequent value.<br/>Break ties by first occurrence."]
+    single --> valid
+    duplicates --> valid["Drop rows dated after their download in UTC."]
+    valid --> count["Across downloads, count support for each version<br/>at the same point dendrometer and timestamp."]
+    count --> highest{"Is there a tie for<br/>the highest count?"}
+    highest -->|No| best["Keep the sole or best-supported version."]
+    highest -->|Yes| earliest["Use the earliest download supporting a tied version.<br/>Mark the choice for review."]
+    best --> assign
+    earliest --> assign["Assign by sensor and site-local deployment date."]
+    assign -->|Outside usable dates| omit["Log the exclusion."]
+    assign -->|Unique series and time| handoff["Write the series with its flags.<br/>01c applies the selected flag filter."]
+    assign -->|Series and time collide| stopRun["Stop and review the<br/>deployment boundaries."]
+```
