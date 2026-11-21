@@ -25,10 +25,10 @@ Read the saved settings from `00a_`. The public starter template supplies defaul
 load_local_settings()
 ```
 
-Check the values loaded from `00a_` before setup converts the site clock for R.
+Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. The stream and date selections in `00a_` first apply in `02_`, so you can choose them after reviewing site-wide QC.
 
 ```{r settings-used-here}
-tibble::lst(site_id, project_tz, expected_raw_sampling_interval_minutes, reso,
+tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes, reso,
             fluxnet_interval_anchor, focus_doy_window, errflag_keep)
 ```
 
@@ -84,7 +84,7 @@ stopifnot(
 
 ## Deployment metadata
 
-Load and validate one CSV row per physical deployment. `01b_` uses these records to assign observations to tree and organ series. [Fields and date rules](docs/deployment_metadata.md)
+Load and validate one CSV row per physical deployment. Compare the displayed count with your site's deployment record. `01b_` uses these records to assign observations to tree and organ series. [Fields and date rules](docs/deployment_metadata.md)
 
 ```{r deployment-settings-used-here}
 tibble::lst(deployment_metadata_file, deployment_column_map,
@@ -106,6 +106,8 @@ deployments <- if (is.null(deployment_metadata_file)) {
     date_format = deployment_date_format
   )
 }
+
+tibble::lst(deployment_rows = NROW(deployments))
 ```
 
-Setup loaded `r NROW(deployments)` deployment rows. If `deployment_metadata_file` is `NULL`, `01a_` can inspect the raw downloads. `01b_` needs the deployment file to assign readings to trees.
+If `deployment_metadata_file` is `NULL`, `01a_` can inspect the raw downloads. `01b_` needs the deployment file to assign readings to trees.

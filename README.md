@@ -6,6 +6,7 @@ The main route ends with a time-aligned dendrometer and environmental dataset. I
 
 ## Start here
 
+Use R 4.5.2 and RStudio. Start each full run in a fresh R session.
 
 1. Open `pd2env.Rproj` and [restore the packages](#r-package-environment). Startup creates a missing private `00a_edit_settings.Rmd` from the [starter](templates/00a_edit_settings.Rmd) and preserves an existing copy.
 2. Put original TOMST `data_` files and supporting download records under the same `raw_dendro_dir` parent; subfolders are searched recursively. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).

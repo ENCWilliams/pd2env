@@ -37,7 +37,7 @@ For example, if you saved the deployment CSV directly in the project's `data/` f
 deployment_metadata_file <- here::here("data", "deployments.csv")
 ```
 
-This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. This setting points to an existing file; it does not create the CSV.
+This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. `here::here()` constructs the file path only. Copy and fill the deployment template as described below before running `00b_`.
 
 #### `01a_` raw downloads
 
