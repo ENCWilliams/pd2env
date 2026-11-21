@@ -33,6 +33,10 @@ Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_setti
 
 This project function prepares a separate input for each package. treenetproc gets a table per series with a temperature column. dendRoAnalyst gets one column per series in millimetres. dendrometeR gets regularly spaced rows in micrometres, with missing slots marked `NA`.
 
+![Stage 02 applies the study selection once and formats the selected checkpoint observations independently for each requested package.](docs/package_input_split.png)
+
+[Editable Mermaid diagram](docs/workflow.md#format-three-independent-package-inputs) Check `export_coverage.csv` for the selected spans and `format_status.csv` for any series blocked from the dendrometeR grid.
+
 ```{r package-format-functions}
 format_package_inputs <- function(precleaned, tz,
                                   outputs = c("treenetproc", "dendRoAnalyst", "dendrometeR"),

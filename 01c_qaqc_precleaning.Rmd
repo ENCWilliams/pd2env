@@ -856,6 +856,10 @@ cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 
 Set `series_to_exclude` in `00a_edit_settings.Rmd` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
 
+![Stage 01c separates the reviewer’s decision about an entire series from the rules applied to individual readings.](docs/precleaning_decisions.png)
+
+[Editable Mermaid diagram](docs/workflow.md#decide-what-enters-the-qc-checkpoint)
+
 ```{r identify-files-to-exclude-from-treenetproc-step}
 
 load_local_settings(settings = "series_to_exclude")

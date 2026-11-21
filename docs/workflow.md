@@ -73,3 +73,52 @@ flowchart TD
     assign -->|Unique series and time| handoff["Write the series with its flags.<br/>01c applies the selected flag filter."]
     assign -->|Series and time collide| stopRun["Stop and review the<br/>deployment boundaries."]
 ```
+
+## Decide what enters the QC checkpoint
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+flowchart TD
+    review["Review signals, flags, missing values, gaps and structural checks.<br/>Choose the error flags to retain for this run."]
+    review --> series{"Exclude the whole<br/>series on QC grounds?"}
+    series -->|Yes| exclude["Record the series ID and reason.<br/>List it in the excluded manifest."]
+    series -->|No| keep["Retain the series and check each row."]
+    keep --> flag{"Keep this<br/>error flag?"}
+    flag -->|No| dropFlag["Omit the row.<br/>Count a flag exclusion."]
+    flag -->|Yes| measured{"Dendrometer value<br/>or T1 present?"}
+    measured -->|No| dropEmpty["Omit the row.<br/>Count both measurements missing."]
+    measured -->|Yes| save["Save the row at the observed time.<br/>A recorded zero counts."]
+    save --> checkpoint["Review the site-wide checkpoint and series status.<br/>Choose study streams and dates in 02."]
+```
+
+## Format three independent package inputs
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+flowchart TD
+    checkpoint["Read the reviewed 01c checkpoint."]
+    checkpoint --> selectStreams["Select tree–organ series, dates and packages in 00a.<br/>Apply the series and date filters before formatting."]
+    selectStreams --> tree["treenetproc<br/>One table per series<br/>Observed times<br/>Dendrometer in µm and T1 in °C"]
+    selectStreams --> analyst["dendRoAnalyst<br/>One column per series<br/>All observed times across series<br/>Dendrometer in mm"]
+    selectStreams --> meter["dendrometeR<br/>One column per on-grid series<br/>Instrument cadence, missing slots NA<br/>Dendrometer in µm"]
+    tree --> a["03a · Alignment and cleaning"]
+    analyst --> b["03b · Zero-growth processing"]
+    meter --> c["03c · Phases and cycle statistics"]
+```
+
+## Review treenetproc corrections
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+flowchart TD
+    screen["Compare aligned L1 and automatic L2, flagged changes<br/>and tree water deficit. Zoom to a year or month as needed."]
+    screen --> finding{"What does the<br/>evidence support?"}
+    finding -->|Plausible or uncertain signal| keep["Note the decision.<br/>Carry automatic L2 forward."]
+    finding -->|Invalid interval or lasting offset| edit["Add or revise the registry entry.<br/>Use delete for an interval or force for an offset."]
+    finding -->|Undo an automatic correction| reverse["Document a separate native reverse call<br/>using the current correction ID."]
+    edit --> apply["Apply the registry to the original L2.<br/>Check the status and native plots."]
+    apply --> accepted{"Accept the<br/>correction?"}
+    accepted -->|No| edit
+    accepted -->|Yes| export["Export the reviewed series at processing resolution."]
+    keep --> export
+```
