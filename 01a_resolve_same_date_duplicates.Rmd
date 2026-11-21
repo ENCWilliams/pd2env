@@ -104,7 +104,7 @@ print(dplyr::count(inventory, role, kind, name = "files"))
 **Identity matching**
 
   (a) Match by timestamps and measurements.
-  (b) Exclude index and error flags. 
+  (b) Omit the index and error flag from the identity comparison. Flagged readings and their flags carry forward in each selected file.
   (c) Report timezone differences but do not use them as a deciding factor.
 
 For direct identity verification, the code looks for every saved reading, including repeated occurrences, in its original order within one readable block of a command or binary download record. It checks the sensor number in the header for that block and any connection identifier recorded for the matching readings. A cumulative log can contain several sensors, so the header associated with the matched readings matters. Timezone differences are counted for a direct match.
