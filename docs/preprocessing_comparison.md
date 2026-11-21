@@ -5,18 +5,18 @@ This plan compares how pd2env, myClim, and Akronix/dendro import and reconcile t
 ## What overlaps
 
 - **Import.** myClim supports native TOMST formats. Confirm the exact export layout and units on the test case. [Supported formats](https://labgis.ibot.cas.cz/myclim/reference/mc_data_formats.html) · [Import metadata](https://labgis.ibot.cas.cz/myclim/reference/mc_read_data.html)
-- **Overlap.** myClim's `mc_join()` compares selected sensors within logger groups and can ask the user how to resolve conflicts. pd2env selects a file per date, then reconciles records across dates. [myClim join](https://labgis.ibot.cas.cz/myclim/reference/mc_join.html) · [pd2env rules](deployment_metadata.md#exact-reconciliation-rules)
-- **Deployment.** myClim can crop by locality and logger. Test what preparation is needed for dated tree/organ routing, boundary days, `use_from`, and observation provenance. [myClim cropping](https://cran.r-universe.dev/myClim/doc/manual.html#mc_prep_crop) · [Deployment contract](deployment_metadata.md)
+- **Overlap.** myClim's `mc_join()` compares selected sensors within each point dendrometer’s sensor group and can ask the user how to resolve conflicts. pd2env selects a file per date, then reconciles records across dates. [myClim join](https://labgis.ibot.cas.cz/myclim/reference/mc_join.html) · [pd2env rules](deployment_metadata.md#exact-reconciliation-rules)
+- **Deployment.** myClim can crop by locality and point dendrometer. Test what preparation is needed for dated tree/organ routing, boundary days, `use_from`, and observation provenance. [myClim cropping](https://cran.r-universe.dev/myClim/doc/manual.html#mc_prep_crop) · [Deployment contract](deployment_metadata.md)
 
 ## Step-by-step evaluation
 
 ### 1. Choose one question and a small case
 
-Start with overlapping downloads from one independently verified logger. Include an overlap with different readings. Add a third download only if needed to test pd2env's support rule. Use a separate case for a documented move or replacement.
+Start with overlapping downloads from one independently verified point dendrometer. Include an overlap with different readings. Add a third download only if needed to test pd2env's support rule. Use a separate case for a documented move or replacement.
 
 ### 2. Make an isolated comparison workspace
 
-Use a separate R project and read the original files in place. Record R and package versions, source hashes, the date range, the logger identity, units, cadence, clock convention, and known deployment dates. Keep the results private. The reviewed myClim version was 1.5.1.
+Use a separate R project and read the original files in place. Record R and package versions, source hashes, the date range, the point dendrometer’s identity, units, cadence, clock convention, and known deployment dates. Keep the results private. The reviewed myClim version was 1.5.1.
 
 ### 3. Try direct myClim import before cleaning
 

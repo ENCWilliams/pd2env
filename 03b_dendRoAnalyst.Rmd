@@ -40,7 +40,7 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 # Zero-growth processing
 
-`dm.na.interpolation()` prepares one series at the logger interval. The standalone run calls `phase.zg()` for zero-growth phases. The same function can call `phase.sc()` when `04_` requests stem cycles.
+`dm.na.interpolation()` prepares one series at the point dendrometer recording interval. The standalone run calls `phase.zg()` for zero-growth phases. The same function can call `phase.sc()` when `04_` requests stem cycles.
 
 These calls stay together in the small function below because `04_` reuses it. Unlike the reviewed treenetproc route, this route does not currently adjust jumps or use a manual-correction registry. Native jump adjustment is demonstrated separately at the end.
 

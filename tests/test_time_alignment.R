@@ -41,7 +41,7 @@ if (requireNamespace("data.table", quietly = TRUE) &&
     stopifnot(isTRUE(run_tz_qc(path, expected_code = 0)$pass),
               !isTRUE(run_tz_qc(path, expected_code = -32)$pass))
 
-    # QC uses logger order and raw labels even when timestamps cannot be parsed.
+    # QC uses the point dendrometer's index order and raw labels even when timestamps cannot be parsed.
     rows <- c(
       "1;2025.06.01 00:15;0;20;-200;-200;101;0;0;",
       "2;2025.06.01 00:30;0;20;-200;-200;102;0;0;",

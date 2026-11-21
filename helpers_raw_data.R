@@ -1,4 +1,4 @@
-# Parse TOMST downloads and check logger labels for 01a_–01c_.
+# Parse TOMST downloads and check point dendrometer timezone labels for 01a_–01c_.
 
 
 # Nine fields with an optional trailing semicolon.
@@ -288,7 +288,7 @@ get_download_date <- function(fname) {
 }
 
 
-# Logger timezone labels are quarter-hour offsets.
+# Point dendrometer timezone labels are quarter-hour offsets.
 # Allow other labels on leading startup rows or errflag == 1.
 # Check labels before timestamp filtering.
 
@@ -309,7 +309,7 @@ tz_check_file <- function(file, expected_code) {
   }
 
   setnames(dt, seq_along(raw_cols), raw_cols)
-  setorder(dt, idx)        # Logger order preserves leading-block detection.
+  setorder(dt, idx)        # Use the point dendrometer's index order to identify the initial block.
 
   n          <- nrow(dt)
   has_expected <- any(dt$tz == expected_code, na.rm = TRUE)

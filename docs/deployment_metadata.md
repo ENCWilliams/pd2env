@@ -1,6 +1,6 @@
 # Deployment metadata
 
-A deployment links one logger to one tree and organ for a dated interval. Each run uses one site. In `00a_edit_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Load and check settings](../00b_load_and_check_settings.Rmd)
+A deployment links one point dendrometer to one tree and organ for a dated interval. Each run uses one site. In `00a_edit_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Load and check settings](../00b_load_and_check_settings.Rmd)
 
 Keep this CSV as a running record of all deployments at the site, including trees outside the current study. Add or close deployment rows as instruments are installed, moved, replaced or removed. Choose study streams separately with `process_series` in the private `00a_` notebook.
 
@@ -10,7 +10,7 @@ Use one row per physical deployment. Set `deployment_column_map` to match existi
 
 | Field | Value |
 |---|---|
-| `sensor_sn` | Required. Store the logger serial as text to preserve leading zeros. |
+| `sensor_sn` | Required. Store the point dendrometer serial number as text to preserve leading zeros. |
 | `tree_id` | Required. Identifies the tree within this site. |
 | `organ` | Required. Identifies the measured part, such as `trunk`, `branch`, `branch - lower` or `branch - upper`. |
 | `install_date` | Required. Enter the actual installation date. |
@@ -18,9 +18,9 @@ Use one row per physical deployment. Set `deployment_column_map` to match existi
 | `use_from` | Optional later start for a reviewed settling or bad-data period. |
 | `dbh`, `dbh_date` | Supply both or leave both blank. Use one unit per run, set by `dbh_unit` (default cm). The dated reference is retained for downstream analysis. |
 
-Keep all headers, including those for optional values. Close the old row and create a new one when a logger moves. Use the destination site's CSV for a move between sites. Ordinary downloads leave deployment rows unchanged.
+Keep all headers, including those for optional values. Close the old row and create a new one when a point dendrometer moves. Use the destination site's CSV for a move between sites. Ordinary downloads leave deployment rows unchanged.
 
-The loader rejects missing required values, invalid dates or cutoffs, overlapping deployments for one logger, nonpositive or unpaired DBH values, and conflicting DBH values for a tree and measurement date.
+The loader rejects missing required values, invalid dates or cutoffs, overlapping deployments for one point dendrometer, nonpositive or unpaired DBH values, and conflicting DBH values for a tree and measurement date.
 
 ## Date boundaries and `use_from`
 
@@ -35,11 +35,11 @@ sensor_A,tree_07,trunk,2025-09-15,,,35.8,2025-08-20
 sensor_B,tree_01,trunk,2025-09-15,,2025-09-20,,
 ```
 
-On September 15, logger A moves to tree 07 and logger B replaces it on tree 01. The transition day is excluded for both trees. Tree 07 starts on September 16, and logger B's readings start on September 20. The lettered serials illustrate the metadata layout.
+On September 15, point dendrometer A moves to tree 07 and point dendrometer B replaces it on tree 01. The transition day is excluded for both trees. Tree 07 starts on September 16, and point dendrometer B's readings start on September 20. The lettered serials illustrate the metadata layout.
 
-## Logger, tree, and processing-series identity
+## Point dendrometer, tree, and processing-series identity
 
-`01a_` and `01b_` reconcile downloads by logger before assigning each observation by serial and local date. A single download can span several deployments. Replacement loggers on the same tree and organ share a processing series, with deployment and logger identity retained in provenance.
+`01a_` and `01b_` reconcile downloads by point dendrometer before assigning each observation by serial and local date. A single download can span several deployments. Replacement point dendrometers on the same tree and organ share a processing series, with deployment and point dendrometer identity retained in provenance.
 
 A series ID combines the filename-safe tree ID and an organ code. The original organ label stays in deployment metadata and observations.
 
@@ -50,7 +50,7 @@ A series ID combines the filename-safe tree ID and an organ code. The original o
 | `branch - lower` or `bl` | `bl` | `tree_01bl` |
 | `branch - upper` or `bu` | `bu` | `tree_01bu` |
 
-Capitalization, spaces, hyphens and underscores are ignored when recognizing the lower and upper branch codes, so `branch_lower` also gives `bl`. Other organ labels use their first lowercase letter. Keep one consistent organ label for a given tree and measured part across deployments, including logger replacements. The loader rejects different tree/organ combinations that produce the same ID, including alternate labels for the same branch position on one tree and case-only tree differences.
+Capitalization, spaces, hyphens and underscores are ignored when recognizing the lower and upper branch codes, so `branch_lower` also gives `bl`. Other organ labels use their first lowercase letter. Keep one consistent organ label for a given tree and measured part across deployments, including point dendrometer replacements. The loader rejects different tree/organ combinations that produce the same ID, including alternate labels for the same branch position on one tree and case-only tree differences.
 
 ### Choose streams for a run
 
@@ -60,9 +60,9 @@ After adding deployments, rerun `00b_` through `01c_` to prepare their available
 
 ## TOMST download layout
 
-`01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit logger serial, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
+`01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit point dendrometer serial number, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
 
-The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. The `tz` field is a logger label used for QC. The pipeline expects dendrometer values in micrometres and T1 in degrees Celsius.
+The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. The `tz` field is the timezone label recorded by the point dendrometer and used for QC. The pipeline expects dendrometer values in micrometres and T1 in degrees Celsius.
 
 ## Exact reconciliation rules
 
@@ -94,7 +94,7 @@ Clear selections can be copied while other cases are open. The manifest stays em
 
 These rules start in `01b_`; `01a_` keeps every source occurrence unchanged. Use only zero-flag rows when any exist at that timestamp. For each field, take the most frequent eligible value and break a tie with the first value in file order. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
 
-### Several files for one logger and download date
+### Several files for one point dendrometer and download date
 
 1. Inventory every export, including single-file groups. Explain empty and unreadable files without dropping malformed records silently.
 2. Before content comparisons, match each nonempty CSV's complete reading sequence to its available download records. Match recorded times and measurement values, excluding Index and error flags. Note timezone-label differences without rejecting the match solely for that reason. Header agreement alone is not identity verification. Assess only the linked section of a cumulative log; conflicting sensor identifiers require review.
@@ -115,9 +115,9 @@ A full saved-file match does not establish that every downloaded reading was sav
 ### Overlap across download dates
 
 1. Exclude rows dated after their own download date in UTC.
-2. For each timestamp, count support for each complete logger record (`tz`, `t1`, `t2`, `t3`, `value`, `ch8`, `errflag`). Each resolved download can contribute one vote.
+2. For each timestamp, count support for each complete point dendrometer record (`tz`, `t1`, `t2`, `t3`, `value`, `ch8`, `errflag`). Each resolved download can contribute one vote.
 3. Keep the record with the highest count. For a tie, prefer a matching `logger_tz_code`, derived from the fixed offset in quarter-hours. If still tied, use the earliest supporting download and flag the fallback for review.
-4. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp collision between different loggers assigned to the same series stops the stage.
+4. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage.
 
 `majority_confirmed` means the winner had more support than the runner-up. `fallback_tz_preferred` and `fallback_earliest_unconfirmed` identify tie-breaks. `unambiguous` covers a single source or agreeing sources.
 

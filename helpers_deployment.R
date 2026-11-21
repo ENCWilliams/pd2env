@@ -1,4 +1,4 @@
-# Validate deployment dates and assign observations by logger and local date.
+# Validate deployment dates and assign observations by point dendrometer and local date.
 
 deployment_metadata_fields <- c(
   "sensor_sn", "tree_id", "organ",

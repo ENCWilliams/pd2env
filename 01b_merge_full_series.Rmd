@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Combine `01a_` downloads by logger, assign observations to dated deployments, and write one file per tree and organ. [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
+Combine `01a_` downloads by point dendrometer, assign observations to dated deployments, and write one file per tree and organ. [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -26,7 +26,7 @@ source(here("helpers_raw_data.R"))
 
 ## Settings used here
 
-These settings come from `00a_`. Setup calculates `logger_tz_code` from the site clock for comparison with the logger labels.
+These settings come from `00a_`. Setup calculates `logger_tz_code` from the site clock for comparison with the timezone labels recorded by each point dendrometer.
 
 ```{r settings-used-here}
 tibble::lst(site_id, deployment_metadata_file, floor_offset_days, dbh_unit,
@@ -96,14 +96,14 @@ if (nrow(excluded) > 0) {
       paste(unique(excluded$serial), collapse = ", "), "\n")
 }
 
-# Check logger labels before combining physical series.
+# Check the timezone labels recorded by each point dendrometer before combining physical series.
 tz_report <- run_tz_qc(file_info$path, expected_code = logger_tz_code)
 assert_tz_qc(tz_report, halt = FALSE)
 ```
 
 ## Reconcile histories and assign deployments
 
-Downloads from the same logger can repeat a timestamp with different values. This project keeps the complete row with the most support. A tie goes first to the expected timezone label, then to the earliest download. The deployment dates tell us which tree and organ the logger measured at that time.
+Downloads from the same point dendrometer can repeat a timestamp with different values. This project keeps the complete row with the most support. A tie goes first to the expected timezone label, then to the earliest download. The deployment dates tell us which tree and organ the point dendrometer measured at that time.
 
 ```{r merge}
 value_cols <- c("tz", "t1", "t2", "t3", "value", "ch8", "errflag")
@@ -198,7 +198,7 @@ if (nrow(retained) == 0L) {
   stop("No observations remain after deployment assignment; review the exclusion log.")
 }
 
-# A timestamp collision across loggers requires a deployment review.
+# A timestamp collision across point dendrometers requires a deployment review.
 series_conflicts <- retained %>% count(series_id, ts, name = "n_rows") %>%
   filter(n_rows > 1L)
 if (nrow(series_conflicts) > 0L) {

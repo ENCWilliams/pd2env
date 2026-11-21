@@ -52,13 +52,13 @@ raw_dendro_dir <- NULL
 
 Copy the [deployment CSV template](templates/deployment_metadata.csv) into your private `data/` folder, for example as `data/deployments.csv`. Fill in one row per physical deployment, keep all eight column headers, and save it as a CSV. Set `deployment_metadata_file` below to that copy's location using `here::here()` as shown above.
 
-Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when loggers are installed, moved, replaced or removed. Choose the streams for a particular run later with `process_series` in the `02_` settings below.
+Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when point dendrometers are installed, moved, replaced or removed. Choose the streams for a particular run later with `process_series` in the `02_` settings below.
 
 All eight column headers must be present, but some values may be missing. Leave optional cells blank or enter `NA` (uppercase); the loader treats both as missing.
 
 | Column | Required value or missing-value rule |
 |---|---|
-| `sensor_sn` | Required in every row. Store the logger serial as text to preserve leading zeros. |
+| `sensor_sn` | Required in every row. Store the point dendrometer serial number as text to preserve leading zeros. |
 | `tree_id` | Required in every row. Identifies the tree within this site. |
 | `organ` | Required in every row. Identifies the measured part, such as `trunk`, `branch`, `branch - lower` or `branch - upper`. |
 | `install_date` | Required in every row. Enter the actual installation date. |
@@ -69,11 +69,11 @@ All eight column headers must be present, but some values may be missing. Leave 
 
 You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change.
 
-Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may enter the short labels `bl` and `bu` instead. Capitalization, spaces, hyphens and underscores are ignored when choosing these codes. Keep the same organ label for a given tree and measured part across deployments, including logger replacements. [Organ codes and stream IDs](docs/deployment_metadata.md#logger-tree-and-processing-series-identity)
+Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may enter the short labels `bl` and `bu` instead. Capitalization, spaces, hyphens and underscores are ignored when choosing these codes. Keep the same organ label for a given tree and measured part across deployments, including point dendrometer replacements. [Organ codes and stream IDs](docs/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
 
 
 ```{r deployment-metadata-file}
-# Required for 01b_: CSV linking loggers to dated tree/organ deployments.
+# Required for 01b_: CSV linking point dendrometers to dated tree/organ deployments.
 deployment_metadata_file <- NULL
 ```
 
@@ -196,7 +196,7 @@ series_to_exclude <- character()
 
 Before running `02_`, set `process_series` to choose the tree/organ streams you want to process and `process_period` to choose the date range. `02_` uses those choices to create the data files that each selected R package will read. The bounds are inclusive local timestamps in `project_tz`. Their `NULL` defaults retain the full record for export. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
 
-`process_series` lists the exact `series_id` values for the tree/organ streams you want to process, for example `c("tree_01t", "tree_01bl", "tree_01bu")`. A series ID combines the tree ID and an organ code: `t` for trunk, `b` for branch, `bl` for lower branch and `bu` for upper branch. Other organ labels use their first lowercase letter. Replacement loggers on the same tree and organ share that series. Leave the site's deployment CSV complete; this selection keeps the other usable streams available in the shared checkpoint for future runs.
+`process_series` lists the exact `series_id` values for the tree/organ streams you want to process, for example `c("tree_01t", "tree_01bl", "tree_01bu")`. A series ID combines the tree ID and an organ code: `t` for trunk, `b` for branch, `bl` for lower branch and `bu` for upper branch. Other organ labels use their first lowercase letter. Replacement point dendrometers on the same tree and organ share that series. Leave the site's deployment CSV complete; this selection keeps the other usable streams available in the shared checkpoint for future runs.
 
 ```{r package-processing-settings}
 # Select the formats to write in 02_. The default includes all three packages.

@@ -443,7 +443,7 @@ if (nrow(na_report) == 0) {
 
 ## Error flags
 
-Count the logger flags before filtering. Use the counts and the signal plot to decide which flags to keep in `00a_`.
+Count the error flags recorded by the point dendrometers before filtering. Use the counts and the signal plot to decide which flags to keep in `00a_`.
 
 ```{r error-flag-check-report}
 
@@ -486,9 +486,9 @@ if (nrow(flag_report) == 0) {
 
 Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")`. The raw signal plot marks nonzero flags, and the descriptive tables below compare all available readings with zero-flag readings. The checkpoint retains `r paste(errflag_keep, collapse = ", ")` under the current `errflag_keep` setting. Review flagged readings before treating them as usable.
 
-## Logger timezone labels
+## Point dendrometer timezone labels
 
-`01b_` checks the logger's quarter-hour labels against `logger_tz_code`. Measurement timestamps stay in UTC until checkpoint formatting.
+`01b_` checks the point dendrometer's quarter-hour labels against `logger_tz_code`. Measurement timestamps stay in UTC until checkpoint formatting.
 
 ```{r timezone-qc-report}
 cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
