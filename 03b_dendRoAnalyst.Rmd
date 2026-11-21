@@ -1,5 +1,5 @@
 ---
-title: "Batch native growth outputs with dendRoAnalyst"
+title: "Stage 03b: Batch native growth outputs with dendRoAnalyst"
 output:
   html_document:
     toc: true

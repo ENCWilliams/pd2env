@@ -1,5 +1,5 @@
 ---
-title: "Batch native outputs with dendrometeR"
+title: "Stage 03c: Batch native outputs with dendrometeR"
 output:
   html_document:
     toc: true
