@@ -26,7 +26,7 @@ source(here("helpers_raw_data.R"))
 
 ## Settings used here
 
-These settings come from `00a_`. Setup calculates `logger_tz_code` from the site clock for comparison with the timezone labels recorded by each point dendrometer.
+These settings come from `00a_`. Setup calculates `logger_tz_code` from the site time for comparison with the timezone labels recorded by each point dendrometer.
 
 ```{r settings-used-here}
 tibble::lst(site_id, deployment_metadata_file, floor_offset_days, dbh_unit,
@@ -120,7 +120,7 @@ myClim can also accept three or more downloads in one call. Its `mc_join()` func
 **A limited check of file order.** We tried both input orders in myClim 1.5.1 on one pair of downloads that began at the same timestamp and ended on different dates. The join completed with the longer file first. With the shorter file first, the R process was still running when we stopped it after 5.7 minutes. It may have finished given more time. With only one completed order for one pair, the effect of file order on runtime and on the final values remains open.
 
 ```{r merge}
-value_cols <- c("tz", "t1", "t2", "t3", "value", "ch8", "errflag")
+value_cols <- c("t1", "t2", "t3", "value", "ch8", "errflag")
 
 assigned_histories <- list()
 timestamp_exclusions <- list()
@@ -145,16 +145,19 @@ for (sn in unique(file_info$serial)) {
     )
     kept %>%
       mutate(source_order = ord, source_file = grp$file[ord]) %>%
-      select(ts, all_of(value_cols), source_order, source_file)
+      select(ts, tz, all_of(value_cols), source_order, source_file)
   })
 
   if (nrow(stacked) == 0) next
 
-  # Count downloads that support each whole record.
+  # Each group contains exact matches on the measurement fields and flag, in download order.
   dt <- as.data.table(stacked)
 
-  value_options <- dt[, .(n_sources = .N, min_source_order = min(source_order)),
-                       by = c("ts", value_cols)]
+  value_options <- dt[, .(
+    n_sources = .N,
+    min_source_order = min(source_order),
+    tz = tz[match(logger_tz_code, tz, nomatch = 1L)]
+  ), by = c("ts", value_cols)]
   # A support tie goes to the earliest supporting download and is reported for review.
   setorder(value_options, ts, -n_sources, min_source_order)
   value_options[, `:=`(rank = seq_len(.N), n_options = .N), by = ts]
@@ -189,7 +192,7 @@ if (nrow(assigned_all) == 0L) {
 merge_log <- assigned_all %>%
   filter(resolution != "unambiguous") %>%
   select(serial, deployment_id, series_id, site_id, tree_id, organ, ts,
-         resolution, n_sources, n_options, all_of(value_cols))
+         resolution, n_sources, n_options, tz, all_of(value_cols))
 timestamp_exclusions <- bind_rows(timestamp_exclusions)
 source_filter_log <- bind_rows(source_filter_log)
 
@@ -323,14 +326,13 @@ if (n_flagged > 0) {
   } else {
     cat("None -- all disagreements were resolved by support count.\n")
   }
-
-  p <- report_path("merge_resolution_log.csv")
-  fwrite(merge_log, p)
-  cat("\nWrote", basename(p), "to", out_dir, "\n")
 } else {
-  cat("No disagreements found -- every sensor's downloads agreed everywhere they overlapped.",
-      "No report generated.\n")
+  cat("All overlapping downloads agreed on the measurement fields and error flag.\n")
 }
+
+p <- report_path("merge_resolution_log.csv")
+fwrite(merge_log, p)
+cat("Merge resolution log:", p, "\n")
 ```
 
 ## Raw missingness

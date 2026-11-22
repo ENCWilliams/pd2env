@@ -62,7 +62,7 @@ After adding deployments, rerun `00b_` through `01c_` to prepare their available
 
 `01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit point dendrometer serial number, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
 
-The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. The `tz` field is the timezone label recorded by the point dendrometer and used for QC. The pipeline expects dendrometer values in micrometres and T1 in degrees Celsius.
+The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. Stage 01b checks the recorded `tz` label during QC and uses the configured site code to choose among otherwise matching readings. The pipeline expects dendrometer values in micrometres and T1 in degrees Celsius.
 
 ## Exact reconciliation rules
 
@@ -115,9 +115,10 @@ A full saved-file match does not establish that every downloaded reading was sav
 ### Overlap across download dates
 
 1. Exclude rows dated after their own download date in UTC.
-2. For each timestamp, count support for each complete point dendrometer record (`tz`, `t1`, `t2`, `t3`, `value`, `ch8`, `errflag`). Each resolved download can contribute one vote.
-3. Keep the record supported by the most downloads. If the highest count is tied, take the tied record from the earliest supporting download and mark the fallback for review. Check the recorded time zone labels against the configured site code in the separate QC report.
-4. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage.
+2. For each point dendrometer and UTC timestamp, count one vote per resolved download. Group rows whose `t1`, `t2`, `t3`, `value`, `ch8` and `errflag` match exactly.
+3. Keep the version supported by the most downloads. If the highest count is tied, use the version supported by the earliest download and mark the fallback for review.
+4. Among rows supporting that version, take the earliest row carrying the configured site `tz` code. If none carries it, keep the earliest supporting row with its recorded code. The per-file time zone QC report describes the labels in the original downloads.
+5. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage.
 
 `majority_confirmed` means one version had more support than the runner-up. `fallback_earliest_unconfirmed` identifies equal support resolved by download order. `unambiguous` covers a single source or agreeing sources. Reconciled records carry their error flags into the `01c_` review. The site-wide `errflag_keep` filter applies when `01c_` writes the checkpoint.
 
