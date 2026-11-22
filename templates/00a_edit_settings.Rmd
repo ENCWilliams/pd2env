@@ -172,11 +172,9 @@ floor_offset_days <- 1
 
 ### `01c_` quality control and precleaning
 
-`01c_` keeps only readings with error flag `0` by default. To keep another flag after reviewing it, include it in `errflag_keep` field below. For example, `c(0, 34)` keeps readings with either flag. Note than an error flag of 0 is not a guarantee of data quality.
+`01b_` previews how `errflag_keep` affects duplicate and gap counts in each download. `01c_` applies the reviewed selection to the checkpoint. The default keeps only readings with error flag `0`. To keep another flag after reviewing it, include it in `errflag_keep`. For example, `c(0, 34)` keeps readings with either flag. Readings with flag 0 still need signal review.
 
-Based on investigation of raw data, error flags `1`, `34`, and `151` typically occur with data that is a duplicate of data on a line with an error flag of `0`, which is how their omission at the beginning of the process is justified. Other error flags have also be observed, but these are the three most common.
-
-Specifics from the error flag investigation will be included here shortly.
+In the worked comparison under “Compare flag filtering in each original download” in `01b_`, the only nonzero flag observed was `151`. Each flagged row shared a timestamp with a flag-0 row, so keeping flag 0 preserved time coverage in those downloads. The measurement values are preserved only when every measurement field matches exactly. Review flags such as `1` and `34` wherever they occur in your own downloads before choosing which flags to retain.
 
 ```{r raw-precleaning-settings}
 errflag_keep <- 0

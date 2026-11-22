@@ -132,6 +132,7 @@ A full saved-file match does not establish that every downloaded reading was sav
 | `01a_` identity and content | `empty_files_log.csv`, `identical_files_log.csv`, `file_identity_log.csv`, `downloaded_content_matches.csv`, `source_row_examples.csv` |
 | `01a_` review and selection | `same_date_resolution_log.csv`, `other_date_comparisons.csv`, `review_cases.csv`, `review_decisions.csv`, `selected_file_copies.csv` |
 | `01b_` row exclusions | `source_filter_log.csv`, `timestamp_exclusion_log.csv`, `deployment_exclusion_log.csv` |
+| `01b_` before-and-after flag counts per original download | `flag_filter_comparison.csv` |
 | `01b_` resolution and assignment | `merge_resolution_log.csv`, `series_observation_provenance.csv`, `series_timestamp_conflicts.csv` |
 
 `01b_` writes one measurement file per processing series and a `series_manifest.csv` for QA/QC. [Precleaned data](precleaned_data.md)

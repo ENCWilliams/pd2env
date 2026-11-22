@@ -29,7 +29,7 @@ source(here("helpers_raw_data.R"))
 These settings come from `00a_`. Setup calculates `logger_tz_code` from the site time for comparison with the timezone labels recorded by each point dendrometer.
 
 ```{r settings-used-here}
-tibble::lst(site_id, deployment_metadata_file, floor_offset_days, dbh_unit,
+tibble::lst(site_id, deployment_metadata_file, floor_offset_days, dbh_unit, errflag_keep,
             project_tz = project_tz_entered, logger_tz_code, expected_raw_sampling_interval_minutes,
             report_prefix, add_date_suffix)
 ```
@@ -101,11 +101,73 @@ tz_report <- run_tz_qc(file_info$path, expected_code = logger_tz_code)
 assert_tz_qc(tz_report, halt = FALSE)
 ```
 
+## Compare flag filtering in each original download
+
+For each selected download, compare all rows that pass timestamp parsing and timestamp QC with the subset whose error flags are listed in `errflag_keep` (default `0`). Make both counts before collapsing repeated timestamps, rebuilding the row index, or applying download and deployment dates. The comparison describes what filtering alone would do. The merge below still receives all parsed rows, and `01c_` applies the reviewed flag selection to the checkpoint.
+
+Count each distinct timestamp or original index that occurs more than once as one repeated value. Count missing index numbers between the file’s original minimum and maximum valid index. For missing timestamps, use the configured instrument cadence anchored at site-local midnight, between the file’s first and last parsed timestamps. Keep both spans fixed for the filtered count, even if the first or last row is removed. A reading off the grid still counts when checking for repeated timestamps. Only a reading exactly on an expected timestamp fills that slot.
+
+Removing a flagged row can leave a hole in the index sequence while preserving the timestamp if another row remains at that time. If the flagged row was the only reading at an expected time, removing it creates a time gap. Repeated timestamps can also occur among flag-0 rows. After reconciliation the series have new indices and one row per timestamp, so later all-row and flag-filtered signal summaries can be identical even when duplicates occurred in the original downloads. Later gap reports can also cover a shorter period because they use the retained series.
+
+**Worked comparison from two earlier reviews.** Each pair of counts below shows all parsed rows followed by rows with flag 0. In both sets, every removed row had flag 151, its own index number, and a flag-0 row at the same timestamp. Every distinct timestamp was therefore still present. Whether the retained row also preserves the discarded measurements depends on exact agreement in every measurement field.
+
+| Within-file count, summed across downloads | Five original downloads | 42 directly verified, selected downloads |
+|---|---:|---:|
+| Distinct timestamps appearing more than once | 10 → 3 | 736 → 734 |
+| Distinct original indices appearing more than once | 0 → 0 | 0 → 0 |
+| Missing original index numbers | 547 → 554 | 3,773 → 3,775 |
+| Missing 15-minute timestamps | 7 → 7 | 17 → 17 |
+
+In the five-download review, the three remaining repeated timestamps occurred during one instrument’s installation-day clock change. The later all-row and flag-0 signal summaries were identical after duplicate collapse and the study cutoff. The gap report for that retained period showed two missing quarter-hours on one tree. The 42-download review covered a verified subset. The [results for the current run](#effect-of-flag-filtering-on-duplicates-and-gaps) use the selected downloads and flags for this run.
+
+```{r compare-download-flags}
+compare_download_flags <- function(rows, keep_flags, interval_minutes, utc_offset_minutes) {
+  index <- parse_strict_integer(rows$idx)
+  valid_index <- as.double(index[!is.na(index)])
+  index_span <- if (length(valid_index)) diff(range(valid_index)) + 1 else NA_real_
+
+  # Integer slot numbers fall exactly on the site-local sampling grid.
+  slot <- (as.numeric(rows$ts) / 60 + utc_offset_minutes) / interval_minutes
+  bounds <- if (length(slot)) range(slot) else c(NA_real_, NA_real_)
+  first_slot <- ceiling(bounds[1])
+  last_slot <- floor(bounds[2])
+
+  count_rows <- function(keep) {
+    times <- rows$ts[keep]
+    indices <- index[keep & !is.na(index)]
+    observed_slots <- sort(unique(slot[keep & slot == floor(slot)]))
+    # Include gaps at both ends of the original span.
+    missing_per_gap <- diff(c(first_slot - 1, observed_slots, last_slot + 1)) - 1
+    tibble(
+      rows = length(times),
+      distinct_timestamps = n_distinct(times),
+      repeated_timestamps = n_distinct(times[duplicated(times)]),
+      repeated_indices = n_distinct(indices[duplicated(indices)]),
+      missing_index_numbers = index_span - n_distinct(indices),
+      missing_timestamps = sum(missing_per_gap),
+      gap_runs = sum(missing_per_gap > 0),
+      longest_gap_slots = max(0, missing_per_gap)
+    )
+  }
+
+  bind_rows(
+    count_rows(rep(TRUE, length(slot))),
+    count_rows(rows$errflag %in% keep_flags)
+  ) %>%
+    mutate(flag_filter = c("All flags", paste("Keep", paste(keep_flags, collapse = ", "))),
+           interval_minutes = interval_minutes, .before = 1)
+}
+```
+
 ## Reconcile histories and assign deployments
 
 Within one download, a timestamp can appear more than once. If any of those rows has error flag 0, only the flag-0 rows contribute to the result for that timestamp. If none has flag 0, all the repeats contribute. For each field, take the most frequent eligible value and break ties by first occurrence in the file. A timestamp that appears only once keeps its original flag.
 
-Across downloads from the same point dendrometer, each file contributes one record per timestamp. Choose the version supported by the most downloads. If versions tie for the highest count, use the earliest download supporting a tied version and mark the reading for review. The expected time zone label is checked separately in the QC report.
+When a flag-0 row remains at the same timestamp as a discarded row, removing the flagged row leaves no gap at that timestamp. The retained reading preserves the discarded row’s measurements only if all three temperature fields, displacement and channel 8 match exactly.
+
+Across downloads from the same point dendrometer, each file contributes one vote per UTC timestamp. A difference in any measurement field or in the error flag counts as a different version. The original row index is local to each file and is excluded from the comparison. Choose the version supported by the most downloads. If different versions tie, keep the one supported by the earliest download and mark the reading for review.
+
+Prefer the configured site time zone label only among rows that match the chosen version exactly on all three temperature fields (`t1`, `t2`, `t3`), displacement (`value`), channel 8 (`ch8`) and the error flag (`errflag`). Take the earliest matching row with that label if one is available. Otherwise, keep the earliest supporting row with its recorded label. The UTC timestamp stays as recorded. The time zone QC report summarizes the original labels in each file.
 
 Assign each selected reading to its tree and organ using the site-local deployment dates. The resulting series carry their error flags into `01c_`, where the reviewer selects the flags to retain in the checkpoint.
 
@@ -125,16 +187,22 @@ value_cols <- c("t1", "t2", "t3", "value", "ch8", "errflag")
 assigned_histories <- list()
 timestamp_exclusions <- list()
 source_filter_log <- list()
+flag_comparisons <- list()
 
 for (sn in unique(file_info$serial)) {
   grp <- file_info %>% filter(serial == sn) %>% arrange(download_date)
 
   # Read the oldest download first to settle ties later. Drop rows dated after their source download and log the counts.
   stacked <- map2_dfr(seq_len(nrow(grp)), grp$path, function(ord, p) {
-    rec <- read_raw_file(p, log_exclusions = function(rows) {
+    rec <- read_raw_file(p, collapse = FALSE, log_exclusions = function(rows) {
       timestamp_exclusions[[p]] <<- rows %>% mutate(serial = sn)
     })
+    flag_comparisons[[p]] <<- compare_download_flags(
+      rec, errflag_keep, expected_raw_sampling_interval_minutes, project_utc_offset_minutes
+    ) %>%
+      mutate(serial = sn, file = grp$file[ord], download_date = grp$download_date[ord], .before = 1)
     if (is.null(rec)) return(NULL)
+    rec <- collapse_duplicate_timestamps(rec)
     after_download <- as.Date(rec$ts, tz = "UTC") > grp$download_date[ord]
     kept <- rec[!after_download, , drop = FALSE]
     source_filter_log[[p]] <<- tibble(
@@ -264,6 +332,32 @@ write_csv(series_manifest, file.path(full_series_dir, "series_manifest.csv"))
 ```
 
 ## Results
+
+### Effect of flag filtering on duplicates and gaps
+
+The table totals the counts calculated within each source file. Overlapping downloads each contribute their own counts. Use `flag_filter_comparison.csv` to see the two rows for each file, including the number of separate gaps and the longest gap in sampling intervals. If a file has no usable timestamps or indices, the corresponding missing count and its total are unavailable.
+
+```{r flag-filter-report}
+flag_filter_comparison <- bind_rows(flag_comparisons)
+p <- report_path("flag_filter_comparison.csv")
+write_csv(flag_filter_comparison, p)
+cat("Per-download flag comparison:", p, "\n")
+
+flag_filter_comparison %>%
+  group_by(flag_filter) %>%
+  summarise(rows = sum(rows),
+            distinct_repeated_timestamps = sum(repeated_timestamps),
+            distinct_repeated_indices = sum(repeated_indices),
+            missing_original_index_numbers = sum(missing_index_numbers),
+            missing_expected_timestamps = sum(missing_timestamps),
+            separate_time_gaps = sum(gap_runs), .groups = "drop") %>%
+  pivot_longer(-flag_filter, names_to = "measure", values_to = "count") %>%
+  pivot_wider(names_from = flag_filter, values_from = count) %>%
+  mutate(measure = str_to_sentence(str_replace_all(measure, "_", " "))) %>%
+  knitr::kable(format.args = list(big.mark = ","))
+```
+
+### Reconciliation and deployment reports
 
 Start with the count of disagreements and review any rows marked `fallback_earliest_unconfirmed`. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
 
