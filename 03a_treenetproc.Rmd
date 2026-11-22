@@ -36,6 +36,7 @@ library(here)
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
+source(here("helpers_growth_processing.R"))
 source(here("helpers_dendro_review.R"))
 ```
 
@@ -71,6 +72,7 @@ if (!identical(inputs$format_version, package_input_format_version) ||
 }
 l0_data <- inputs$data
 if (!length(l0_data)) stop("No treenetproc inputs; review the 01c_ precleaning status.")
+input_batch <- growth_batch_settings(names(l0_data), process_period, inputs$checkpoint_md5)
 
 # The cleaning section reads the saved L1 files from this directory.
 dir.create(l1_dir, showWarnings = FALSE, recursive = TRUE)
@@ -105,6 +107,7 @@ l1_list <- map(names(l0_data), function(id) {
     warning("treenetproc excluded temperature for ", id,
             "; review before L2, which can otherwise use sample frost temperatures.")
   }
+  attr(aligned, "pd2env_batch") <- input_batch
   aligned
 })
 names(l1_list) <- names(l0_data)
@@ -215,6 +218,7 @@ rebuild_l2 <- function() {
         plot      = FALSE,      # review plots are drawn below
         tz        = project_tz
       )
+      attr(l2, "pd2env_batch") <- attr(dendro_l1, "pd2env_batch")
       saveRDS(l2, file.path(l2_dir, paste0(id, "_L2.rds")))
       list(data = l2, status = tibble(
         tree_id = id, status = "ok", rows = nrow(l2),
@@ -433,11 +437,18 @@ print(as.data.frame(corrections))
 
 The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first. Series without registry rows are saved unchanged.
 
-The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. Check for a failed series in the status table before exporting.
+The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. This section also writes the batch, correction outcomes and fingerprints of the reviewed files for `04_`. If an older L2 file lacks its input batch, rerun `03a_` from alignment. Check for a failed series in the status table before exporting.
 
 ```{r apply-corrections, fig.width=11, fig.height=10, message=FALSE, warning=FALSE}
+review_file <- file.path(l2_corr_dir, "reviewed_batch.rds")
+# An interrupted correction pass must not authorize files from an earlier pass.
+saveRDS(NULL, review_file)
+review_settings <- growth_batch_settings(correction_tree_ids, process_period,
+                                         precleaned_checkpoint_checksums(precleaned_dir))
+review_settings$versions <- c(treenetproc = as.character(packageVersion("treenetproc")))
 apply_corrections <- function(id) {
   l2  <- read_stage_rds(file.path(l2_dir, paste0(id, "_L2.rds")))
+  check_growth_batch(attr(l2, "pd2env_batch"), review_settings, "03a_ from alignment")
   rows <- corrections %>% filter(series == id)
 
   force_dates <- rows %>% filter(type == "force") %>% pull(date_start)
@@ -457,8 +468,10 @@ apply_corrections <- function(id) {
       nrow(del), " delete\n\n", sep = "")
 
   tryCatch({
+    l1 <- read_stage_rds(file.path(l1_dir, paste0(id, "_L1.rds")))
+    check_growth_batch(attr(l1, "pd2env_batch"), review_settings, "03a_ from alignment")
     l2c <- corr_dendro_L2(
-      dendro_L1   = read_stage_rds(file.path(l1_dir, paste0(id, "_L1.rds"))),
+      dendro_L1   = l1,
       dendro_L2   = l2,
       force       = if (length(force_dates))  force_dates  else NULL,
       delete      = if (length(delete_dates)) delete_dates else NULL,
@@ -480,6 +493,12 @@ corr_status <- map_dfr(correction_tree_ids, apply_corrections)
 print(as.data.frame(corr_status))
 p <- report_path("corrections_status.csv", dir = l2_corr_dir)
 write_csv(corr_status, p)
+reviewed_files <- corr_status |>
+  filter(status %in% c("corrected", "unchanged")) |>
+  transmute(tree_id, file = paste0(tree_id, "_L2corr.rds"),
+            md5 = unname(tools::md5sum(file.path(l2_corr_dir, file))))
+review_status <- left_join(corr_status, reviewed_files, by = "tree_id")
+saveRDS(list(settings = review_settings, status = review_status), review_file)
 cat("Wrote", basename(p), "to", l2_corr_dir, "\n")
 cat("Wrote", sum(corr_status$status != "failed"), "corrected L2 file(s) to", l2_corr_dir, "\n")
 ```

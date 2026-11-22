@@ -9,12 +9,13 @@ output:
 
 Set `process_period` in `00a_edit_settings.Rmd` before exporting `dendRoAnalyst` inputs in `02_`. Review the selected period and gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
 
-The current route prepares each selected series, calculates native zero-growth results, reports processing outcomes and saves the results. The additional demonstrations at the end cover capabilities that are outside this processing route. [Package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
+This route calculates and saves both native methods for each selected series. The additional demonstrations at the end cover capabilities outside this processing route. [Package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
 
 | Part | Native functions and role |
 |---|---|
 | Input preparation and gap review | Independent `02_` input; `dm.na.interpolation()` checks the time grid and optionally fills gaps |
 | Zero-growth processing | `phase.zg()` separates growth and water-deficit phases |
+| Stem-cycle processing | `phase.sc()` identifies cycles and reports the magnitude of each phase |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, write files and plot the selected quantity |
 | Additional demonstrations | Native gap plots, jump adjustment, daily statistics, stem cycles, drought indices, growth fits, wavelets and climate analyses |
 
@@ -38,11 +39,9 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
             process_series, process_period, fill_package_gaps)
 ```
 
-# Zero-growth processing
+# Zero-growth and stem-cycle processing
 
-`dm.na.interpolation()` prepares one series at the point dendrometer recording interval. The standalone run calls `phase.zg()` for zero-growth phases. The same function can call `phase.sc()` when `04_` requests stem cycles.
-
-These calls stay together in the small function below because `04_` reuses it. Unlike the reviewed treenetproc route, this route does not currently adjust jumps or use a manual-correction registry. Native jump adjustment is demonstrated separately at the end.
+`dm.na.interpolation()` prepares one series at the point dendrometer recording interval. Each method runs independently so a failure in one leaves the other method’s outcome available. Native jump adjustment is demonstrated separately at the end.
 
 ```{r native-commands}
 process_dendroanalyst <- function(x, id, fill_gaps,
@@ -80,27 +79,41 @@ run <- run_growth_tracks(list(dendroanalyst = process_dendroanalyst),
                          quantities = growth_quantities["dendroanalyst_zero_growth"])
 ```
 
+Run the native stem-cycle method on the same selection. The comparison uses the magnitude and end time of each phase-3 increment.
+
+```{r process-stem-cycle}
+stem_run <- run_growth_tracks(
+  list(dendroanalyst = function(x, id, fill_gaps) {
+    process_dendroanalyst(x, id, fill_gaps, approach = "stem_cycle")
+  }),
+  quantities = growth_quantities["dendroanalyst_stem_cycle"]
+)
+```
+
 # Review processing outcomes
 
 Review blocked inputs, native errors and warnings before using a returned result. A completed call still needs scientific review.
 
 ```{r review-status}
 print(run$status)
+print(stem_run$status)
 ```
 
 # Export and figures
 
-The project saves the complete native objects alongside its display tables. These exports remain independent of the treenetproc input to `05_`.
+The output folder holds the zero-growth result. Its `stem_cycle/` subfolder holds the stem-cycle result. Each includes native objects, values, settings and the status of every selected series for `04_`.
 
 ```{r save-results}
 out_dir <- here("03_dendRoAnalyst_output")
 save_growth_run(run, out_dir)
+save_growth_run(stem_run, file.path(out_dir, "stem_cycle"))
 ```
 
-The project plot shows dendRoAnalyst’s `ZG_phase$GRO` in millimetres. Saved results include observed and prepared data, gaps, and phase results. Check `processing_status.csv`. This standalone run uses zero-growth. `04_` also calls `phase.sc()` for its separate stem-cycle comparison with dendrometeR.
+The figures show dendRoAnalyst’s `ZG_phase$GRO` and its phase-3 increments in millimetres. Review each method’s `processing_status.csv` alongside the corresponding figure.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)
+plot_growth_comparison(stem_run)
 ```
 
 # Additional package demonstrations {#package-demonstrations}

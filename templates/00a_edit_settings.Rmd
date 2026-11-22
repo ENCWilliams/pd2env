@@ -230,7 +230,7 @@ The alignment section saves L1 data in `03a_L1_output/` for the cleaning section
 
 #### Cleaning and review
 
-Review these cleaning settings for your data. `04_` uses them for the treenetproc comparison and the export section of `03a_` records them in the export metadata. The defaults here are `treenetproc` default settings; they may not be the best fit for your specific site.
+Review these treenetproc defaults for your data. The cleaning section of `03a_` uses them and its export records them in the metadata. Stage `04_` reads the saved reviewed growth.
 
 ```{r treenetproc-settings}
 tol_jump  <- 50   # Default: jump multiplier.

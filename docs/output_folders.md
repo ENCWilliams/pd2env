@@ -43,7 +43,7 @@ The four sections of `03a_treenetproc.Rmd` keep the existing folder names below 
 |---|---|---|
 | `03a_` alignment section | `03a_L1_output/` | `<series_id>_L1.rds` files containing native time-aligned data, and an `l1_summary.csv` report of row counts, dates and missing dendrometer/temperature values. L1 review plots are displayed in the notebook or graphics device, without a separate plot export by default. |
 | `03a_` cleaning section | `03b_L2_output/` | `<series_id>_L2.rds` files containing automatically cleaned native outputs; an `l2_status.csv` report; and saved screening pages named `<series_id>_L2_review_<period>.png`. Selected year/month detail views are displayed without separate exports by default. |
-| `03a_` corrections section | `03c_L2_corrected/` | `<series_id>_L2corr.rds` files and a `corrections_status.csv` report. Series without approved registry rows are saved unchanged. Correction review plots are displayed without separate plot exports by default. |
+| `03a_` corrections section | `03c_L2_corrected/` | Reviewed `<series_id>_L2corr.rds` files, `corrections_status.csv`, and a fixed `reviewed_batch.rds` with the batch settings, checkpoint, outcomes and fingerprints of successfully written files. Series without registry rows retain their native L2 values. |
 | `03a_` export section | `03d_dendro_output/` | The combined reviewed CSV and matching metadata, a growing-season CSV, run metadata and flag summaries, and PNG summaries of native growth and tree water deficit. This is the reviewed export consumed by `05_`. |
 
 The combined export is named `combined_dendro_data_<date>.csv`, with a matching `combined_dendro_data_<date>_metadata.csv`; `<date>` is the last local observation date, written as year_month_day. `growing_season_<date>.csv` uses the same suffix. These exports keep the processing grid selected by `reso`; the later merge's point selection does not overwrite them. [Export section](../03a_treenetproc.Rmd#season-timing-export-and-figures)
@@ -55,12 +55,13 @@ Report names such as `l1_summary.csv`, `l2_status.csv`, `corrections_status.csv`
 | Created by | Folder | Contents |
 |---|---|---|
 | `03b_dendRoAnalyst.Rmd` | `03_dendRoAnalyst_output/` | `results.rds`, `processing_status.csv`, `growth.csv` and `comparison.csv` for the standalone native zero-growth run. The RDS retains native results, effective run settings and package versions. |
+| `03b_dendRoAnalyst.Rmd` | `03_dendRoAnalyst_output/stem_cycle/` | The same four files for the native stem-cycle run, including its own warnings, failures and phase-3 increments. |
 | `03c_dendrometeR.Rmd` | `03_dendrometeR_output/` | The same four filenames for native phases and cycle statistics, including reported increments and processing outcomes. |
 | `04_` | `04_growth_comparison/` | Parent folder for the two separate comparisons below. |
 | `04_` | `04_growth_comparison/zero_growth/` | `results.rds`, `processing_status.csv`, `growth.csv`, `comparison.csv` and `growth_comparison.png` for treenetproc versus dendRoAnalyst zero-growth outputs. |
 | `04_` | `04_growth_comparison/stem_cycle/` | The same five filenames for dendrometeR versus dendRoAnalyst stem-cycle outputs. |
 
-The standalone plots are displayed in the notebook or graphics device; `04_` explicitly saves its two PNG comparison figures. Status files retain workflow blocks, native errors, warnings and cases with no returned output. The comparison's treenetproc results use automatic processing from `02_` inputs; they do not include the reviewed `03a_` corrections. [Native quantities and interpretation](growth_comparison.md)
+The standalone plots appear in the notebook or graphics device. Stage `04_` saves two PNGs using the reviewed `03a_` growth and the saved `03b_` and `03c_` results. Status files retain workflow blocks, native errors, warnings and cases with no returned output. [Native quantities and interpretation](growth_comparison.md)
 
 Appended demonstrations in all three `03_` notebooks use separate in-session objects and do not replace these files or create new pipeline export folders. Their chunks are skipped during knitting. The optional dendRoAnalyst Shiny application, if started manually, uses the ignored `03_dendRoAnalyst_output/` directory for its own working files. Keep any manually saved demonstration results private.
 

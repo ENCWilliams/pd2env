@@ -1,6 +1,6 @@
 # Workflow diagram
 
-Solid arrows show implemented routes. Dashed arrows show planned work. [Settings starter](../templates/00a_edit_settings.Rmd) · [Load and check settings](../00b_load_and_check_settings.Rmd)
+The overview below shows the earlier comparison inputs. Solid arrows show implemented routes and dashed arrows show planned work. For the current run, finish the three independent package routes, then compare their saved outputs in `04_`. The `05_` environmental merge is optional. [Current run order](../README.md#choose-what-to-run-next) · [Settings starter](../templates/00a_edit_settings.Rmd) · [Load and check settings](../00b_load_and_check_settings.Rmd)
 
 ```mermaid
 flowchart TD
@@ -46,7 +46,7 @@ flowchart TD
     EXAMPLES["Bundled paired climate examples<br/>Used only where site adapters are not prepared"] --> DEMO
 ```
 
-The zero-growth comparison uses automatic treenetproc L1/L2. The standalone dendRoAnalyst run keeps zero-growth as its default. The reviewed treenetproc route supplies the export for the FLUXNET merge, where this workflow ends.
+The final comparisons use reviewed treenetproc growth, both saved dendRoAnalyst methods and saved dendrometeR stem-cycle outcomes. The reviewed treenetproc export also supplies the separate FLUXNET merge. [Native outputs](growth_comparison.md)
 
 Each package notebook keeps its current route first and appends optional demonstrations of native capabilities. Saved project results are preferred. Bundled climate examples are separate from site observations and do not implement the planned AmeriFlux routes. Their syntax and API use have been reviewed; execution and scientific validation remain pending.
 

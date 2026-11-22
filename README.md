@@ -2,7 +2,7 @@
 
 pd2env is a configurable workflow for quality control and processing of TOMST point-dendrometer data and integration with co-located environmental observations.
 
-The main route ends with a time-aligned dendrometer and environmental dataset. Independent package routes, comparisons and optional demonstrations are also included. Reproducible processing is a design aim; full integration and scientific validation remain pending.
+The main workflow ends in `04_`, which compares saved zero-growth and stem-cycle results from three independent package routes. An optional `05_` stage joins reviewed treenetproc data to environmental observations. Reproducible processing is a design aim. Full integration and scientific validation remain pending.
 
 ## Start here
 
@@ -50,9 +50,9 @@ Before `02_`, choose `package_outputs`, `process_series` and `process_period` in
 | Route | Notebook and result |
 |---|---|
 | treenetproc | [03a](03a_treenetproc.Rmd): alignment, cleaning/review, manual corrections and export |
-| dendRoAnalyst | [03b](03b_dendRoAnalyst.Rmd): native zero-growth processing |
+| dendRoAnalyst | [03b](03b_dendRoAnalyst.Rmd) saves native zero-growth and stem-cycle results |
 | dendrometeR | [03c](03c_dendrometeR.Rmd): native stem-cycle processing |
-| Method comparisons | [04](04_compare_growth.Rmd): zero-growth and stem-cycle pairs; requires all three `02_` formats |
+| Final method comparisons | After running all three `03_` notebooks for the same batch, run [04](04_compare_growth.Rmd) to compare their saved results |
 | Environmental merge | [05](05_merge_environmental_data.Rmd): reviewed `03a_` exports joined to FLUXNET; other package integrations are planned |
 
 Each `03_` notebook also includes optional demonstrations (`eval=FALSE`) for manual use. Bundled examples are labeled and separate from site results. Demonstration execution remains unverified.

@@ -55,6 +55,12 @@ growth_input_series <- function(input, package, id, bounds) {
   x
 }
 
+# Record the source of a route's observations so 04 can compare the saved batches.
+growth_batch_settings <- function(series_ids, period, checkpoint_md5) {
+  list(site_id = site_id, project_tz = project_tz, series_ids = series_ids,
+       period = period, checkpoint_md5 = checkpoint_md5)
+}
+
 run_growth_tracks <- function(processors, series_ids = process_series,
                               period = process_period, fill_gaps = fill_package_gaps,
                               quantities = NULL) {
@@ -75,6 +81,7 @@ run_growth_tracks <- function(processors, series_ids = process_series,
   all_ids <- sort(unique(format_status$series_id[format_status$package %in% packages]))
   if (is.null(series_ids)) series_ids <- all_ids
   if (!length(series_ids) || any(!series_ids %in% all_ids)) stop("process_series contains no usable or unknown series IDs.")
+  batch <- growth_batch_settings(series_ids, period, precleaned_checkpoint_checksums(precleaned_dir))
   versions <- stats::setNames(vapply(packages, function(p) as.character(utils::packageVersion(p)), ""), packages)
   if (!is.null(quantities) && length(quantities) != length(packages)) stop("Supply one quantity label per processor.")
   quantity_labels <- stats::setNames(if (is.null(quantities)) packages else unname(quantities), packages)
@@ -121,12 +128,104 @@ run_growth_tracks <- function(processors, series_ids = process_series,
     package = character(), method = character())
   status <- dplyr::bind_rows(status)
   list(status = status, growth = growth, comparison = growth, quantities = quantity_labels,
-       results = results, settings = list(site_id = site_id, project_tz = project_tz,
-       series_ids = series_ids, period = period, fill_gaps = fill_gaps,
+       results = results, settings = c(batch, list(fill_gaps = fill_gaps,
        raw_interval_minutes = expected_raw_sampling_interval_minutes, treenetproc_reso = reso,
        tol_out = tol_out, tol_jump = tol_jump, lowtemp = lowtemp, frost_thr = frost_thr,
-       interpol = interpol, versions = versions,
-       checkpoint_md5 = precleaned_checkpoint_checksums(precleaned_dir)))
+       interpol = interpol, versions = versions)))
+}
+
+# A missing or interrupted handoff identifies the producing notebook.
+read_growth_source <- function(path, stage) {
+  if (!file.exists(path)) stop("Missing ", basename(path), ". Run ", stage, " before 04_.", call. = FALSE)
+  run <- tryCatch(readRDS(path), error = function(e) {
+    stop("Run ", stage, " to produce a readable ", basename(path), ". ", conditionMessage(e), call. = FALSE)
+  })
+  if (!is.list(run) || !is.list(run$settings) || !length(run$settings$checkpoint_md5)) {
+    stop("Incomplete saved batch. Rerun ", stage, " before 04_.", call. = FALSE)
+  }
+  run
+}
+
+check_growth_batch <- function(settings, expected, stage) {
+  if (!identical(settings$site_id, expected$site_id) ||
+      !identical(settings$project_tz, expected$project_tz) ||
+      !identical(settings$checkpoint_md5, expected$checkpoint_md5) ||
+      !setequal(settings$series_ids, expected$series_ids) ||
+      !identical(as.numeric(as.POSIXct(settings$period, tz = expected$project_tz)),
+                 as.numeric(as.POSIXct(expected$period, tz = expected$project_tz)))) {
+    stop("Saved site, time zone, series, period or checkpoint differs. Rerun ",
+         stage, " for the selected batch.", call. = FALSE)
+  }
+}
+
+read_method_run <- function(path, stage, expected, quantity) {
+  run <- read_growth_source(path, stage)
+  check_growth_batch(run$settings, expected, stage)
+  if (!identical(unname(run$quantities), unname(quantity)) ||
+      !all(c("series_id", "package", "outcome", "step") %in% names(run$status)) ||
+      !all(c("ts", "value", "unit", "output", "kind", "package", "series_id") %in% names(run$comparison)) ||
+      !inherits(run$comparison$ts, "POSIXt") ||
+      !identical(unique(run$status$package), names(run$quantities)) ||
+      !setequal(run$status$series_id, expected$series_ids) ||
+      anyDuplicated(run$status$series_id)) {
+    stop("Missing method or series outcomes in ", basename(path), ". Rerun ", stage, ".", call. = FALSE)
+  }
+  run
+}
+
+# Read only successful files listed by the correction pass, preserving its failures as panel outcomes.
+read_reviewed_growth <- function(review, directory) {
+  if (!all(c("tree_id", "status", "message", "file", "md5") %in% names(review$status)) ||
+      !setequal(review$status$tree_id, review$settings$series_ids) ||
+      anyDuplicated(review$status$tree_id) ||
+      !all(review$status$status %in% c("corrected", "unchanged", "failed"))) {
+    stop("Incomplete review outcomes. Rerun the 03a_ corrections section.", call. = FALSE)
+  }
+  files <- dplyr::filter(review$status, status %in% c("corrected", "unchanged"))
+  paths <- file.path(directory, files$file)
+  if (anyNA(files$md5) || !identical(unname(tools::md5sum(paths)), files$md5)) {
+    stop("A reviewed L2 file is missing or has changed. Rerun the 03a_ corrections section.", call. = FALSE)
+  }
+  native <- purrr::map2(paths, files$tree_id, function(path, id) {
+    l2 <- readRDS(path)
+    if (!all(c("series", "ts", "gro_yr") %in% names(l2)) ||
+        !inherits(l2$ts, "POSIXct") || !is.numeric(l2$gro_yr) ||
+        (nrow(l2) && !id %in% l2$series)) {
+      stop("Incompatible reviewed growth in ", basename(path), ". Rerun 03a_.", call. = FALSE)
+    }
+    l2
+  })
+  names(native) <- files$tree_id
+  curves <- purrr::imap(native, function(l2, id) {
+    dplyr::filter(l2, series == id) |>
+      dplyr::transmute(ts, value = gro_yr, output = "gro_yr", unit = "um", kind = "line",
+                       quantity = growth_quantities[["treenetproc"]], series_id = id,
+                       package = "treenetproc", method = "treenetproc: reviewed L2")
+  })
+  counts <- purrr::map_int(curves, ~ sum(is.finite(.x$value)))
+  status <- review$status |>
+    dplyr::transmute(series_id = tree_id, package = "treenetproc",
+      status = dplyr::if_else(status == "failed", "failed", "ok"),
+      n_output = unname(counts[series_id]),
+      outcome = dplyr::case_when(status == "failed" ~ "workflow_error",
+                                 n_output > 0L ~ "completed", .default = "no_output"),
+      step = dplyr::if_else(status == "failed", "03a_ corrections", NA_character_),
+      warnings = NA_character_, message)
+  names(native) <- stringr::str_c(files$tree_id, "/treenetproc")
+  growth <- dplyr::bind_rows(curves)
+  list(settings = review$settings, status = status, results = purrr::map(native, ~ list(l2 = .x)),
+       growth = growth, comparison = growth, quantities = growth_quantities["treenetproc"])
+}
+
+pair_growth_runs <- function(first, second, settings) {
+  settings$versions <- c(first$settings$versions, second$settings$versions)
+  quantities <- c(first$quantities, second$quantities)
+  source_settings <- stats::setNames(list(first$settings, second$settings), names(quantities))
+  list(settings = settings, source_settings = source_settings,
+       status = dplyr::bind_rows(first$status, second$status),
+       results = c(first$results, second$results), quantities = quantities,
+       growth = dplyr::bind_rows(first$growth, second$growth),
+       comparison = dplyr::bind_rows(first$comparison, second$comparison))
 }
 
 save_growth_run <- function(run, directory) {
@@ -157,6 +256,7 @@ plot_growth_comparison <- function(run) {
       outcome == "workflow_blocked" ~ paste("Blocked by pd2env", step, sep = "\n"),
       outcome == "native_error" ~ paste("Native function error", step, sep = "\n"),
       outcome == "no_output" ~ "No relevant native output",
+      outcome == "workflow_error" & !is.na(step) ~ paste("Workflow error", step, sep = "\n"),
       TRUE ~ "pd2env workflow error"))
   quantity_labels <- stats::setNames(stringr::str_wrap(unname(run$quantities), width = 22), names(run$quantities))
   ggplot2::ggplot(panels, ggplot2::aes(ts, value, colour = package)) +

@@ -1,6 +1,6 @@
 # Shared setup loading, local settings, saved-stage checks, and output naming.
 
-# Evaluate R chunks in order; named chunks let comparison reuse package commands.
+# Evaluate all chunks in order, or only the requested chunk names.
 source_rmd_chunks <- function(rmd_path, envir = parent.frame(), chunks = NULL) {
   lines <- readLines(rmd_path)
   in_chunk <- FALSE

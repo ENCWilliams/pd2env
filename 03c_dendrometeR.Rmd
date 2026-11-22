@@ -42,7 +42,7 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 `is.dendro()` checks the input format. If requested, `fill_gaps()` fills missing values before `phase_def()` identifies cycle phases. `cycle_stats()` supplies the phase magnitudes and end times.
 
-These calls stay together in the small function below because `04_` reuses it. This package does not provide the same zero-growth cleaning and manual-correction route as treenetproc. Upstream QA/QC remains necessary; do not treat gap filling as correction of jumps or invalid readings.
+The function below runs those native calls for one series. Review jumps and invalid readings during upstream QA/QC. Stage `04_` reads the saved increments and processing outcomes.
 
 ```{r native-commands}
 process_dendrometer <- function(x, id, fill_gaps) {

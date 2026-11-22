@@ -5,75 +5,66 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Export all three formats in `02_` and set the comparison window in `process_period`. Use `process_series` to limit the batch. Review the suitability of native gap filling for the selected period before enabling it. [Tested versions and installation](README.md#choose-what-to-run-next)
+Run `03a_`, `03b_` and `03c_` on the same series and period. This final stage compares their saved native outputs. The separate environmental merge is available in `05_`. [Run order](README.md#choose-what-to-run-next)
 
 ```{r setup, message=FALSE}
 library(here)
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
-source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
 
-## Settings used here
+## Load the reviewed treenetproc batch
 
-Check the common series and dates selected in `00a_`. The last line lists the grid and cleaning settings for the treenetproc comparison.
+The corrections section of `03a_` records which L2 files it successfully wrote. Each successful file supplies its native `gro_yr` values, including the effect of any approved corrections. A failed correction stays visible in the status table.
 
-```{r settings-used-here}
-tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
-            project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
-            process_series, process_period, fill_package_gaps,
-            reso, tol_jump, tol_out, lowtemp, frost_thr, interpol)
+```{r load-reviewed-treenetproc}
+review <- read_growth_source(file.path(l2_corr_dir, "reviewed_batch.rds"), "03a_ corrections")
+if (is.null(process_period)) stop("Set process_period and run the three 03 routes for that period.")
+selected_ids <- if (is.null(process_series)) review$settings$series_ids else process_series
+batch <- growth_batch_settings(selected_ids, process_period, review$settings$checkpoint_md5)
+check_growth_batch(review$settings, batch, "03a_")
+treenet <- read_reviewed_growth(review, l2_corr_dir)
 ```
 
-## Run the package methods
+## Load the saved phase results
 
-The comparisons reuse the standalone package commands. Zero-growth pairs automatic treenetproc L1/L2 with dendRoAnalyst's `phase.zg()`. Stem-cycle pairs dendrometeR with dendRoAnalyst's `phase.sc()`.
+Both dendRoAnalyst methods and the dendrometeR run must match the reviewed site, project clock, selected series, period and checkpoint. The saved status rows distinguish a package failure from a successful call that returned no events.
 
-```{r native-commands}
-source_rmd_chunks(here::here("03c_dendrometeR.Rmd"), chunks = "native-commands")
-source_rmd_chunks(here::here("03b_dendRoAnalyst.Rmd"), chunks = "native-commands")
-
-process_treenetproc <- function(x, id, fill_gaps) {
-  raw <- data.frame(ts = format(x$ts, tz = project_tz, format = "%Y-%m-%d %H:%M:%S"))
-  raw[[id]] <- x$value
-  raw[[paste0(id, "_temp")]] <- x$temperature
-  l1 <- call_growth_native(treenetproc::proc_L1(raw, reso = reso, input = "wide", tz = project_tz))
-  if (!all(c(id, paste0(id, "_temp")) %in% l1$series)) {
-    stop_growth_workflow("L1 dropped dendrometer or temperature data; review missing/constant channels.", "L1 channel review")
-  }
-  l2 <- call_growth_native(treenetproc::proc_dendro_L2(l1, tol_out = tol_out, tol_jump = tol_jump,
-    lowtemp = lowtemp, frost_thr = frost_thr, interpol = interpol,
-    plot = FALSE, plot_export = FALSE, tz = project_tz))
-  valid <- which(!is.na(l2$max) & !is.na(l2$value))
-  if (!length(valid)) stop_growth_workflow("No retained L2 measurements.", "L2 output review")
-  curve <- tibble::tibble(ts = l2$ts, value = l2$gro_yr,
-    output = "gro_yr", unit = "um", kind = "line",
-    quantity = growth_quantities[["treenetproc"]])
-  list(curve = curve, native = list(observed = x, l1 = l1, l2 = l2),
-       method = "treenetproc: native gro_yr")
-}
-
-zero_growth_processors <- list(treenetproc = process_treenetproc,
-                              dendroanalyst = process_dendroanalyst)
-stem_cycle_processors <- list(dendrometer = process_dendrometer,
-  dendroanalyst = function(x, id, fill_gaps) {
-    process_dendroanalyst(x, id, fill_gaps, approach = "stem_cycle")
-  })
+```{r load-dendroanalyst}
+analyst_dir <- here("03_dendRoAnalyst_output")
+analyst_zero <- read_method_run(file.path(analyst_dir, "results.rds"),
+  "03b_ zero-growth", batch, growth_quantities["dendroanalyst_zero_growth"])
+analyst_stem <- read_method_run(file.path(analyst_dir, "stem_cycle", "results.rds"),
+  "03b_ stem-cycle", batch, growth_quantities["dendroanalyst_stem_cycle"])
 ```
 
-The project runs the two comparisons separately on the selected series and dates. The treenetproc comparison starts from `02_` inputs and uses automatic cleaning, so manual corrections from `03a_` do not enter it.
+```{r load-dendrometer}
+meter <- read_method_run(here("03_dendrometeR_output", "results.rds"),
+  "03c_", batch, growth_quantities["dendrometer"])
+```
 
-```{r process}
-zero_growth <- run_growth_tracks(zero_growth_processors,
-  quantities = growth_quantities[c("treenetproc", "dendroanalyst_zero_growth")])
-stem_cycle <- run_growth_tracks(stem_cycle_processors,
-  quantities = growth_quantities[c("dendrometer", "dendroanalyst_stem_cycle")])
+## Review the selection and outcomes
+
+```{r comparison-selection}
+tibble::lst(site_id, series = selected_ids, period = process_period, time_zone = project_tz_entered)
+```
+
+```{r pair-saved-results}
+zero_growth <- pair_growth_runs(treenet, analyst_zero, batch)
+stem_cycle <- pair_growth_runs(meter, analyst_stem, batch)
+print(zero_growth$status)
+print(stem_cycle$status)
+```
+
+## Save the comparison tables
+
+Each pair keeps its source settings, native objects, values and outcomes. Both pairs are loaded and checked before writing either comparison.
+
+```{r save-comparisons}
 out_dir <- here("04_growth_comparison")
 save_growth_run(zero_growth, file.path(out_dir, "zero_growth"))
 save_growth_run(stem_cycle, file.path(out_dir, "stem_cycle"))
-print(zero_growth$status)
-print(stem_cycle$status)
 ```
 
 ## Read the comparison plots
