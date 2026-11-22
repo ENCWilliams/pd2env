@@ -79,10 +79,10 @@ deployment_metadata_file <- NULL
 
 #### FLUXNET input for weather review and the environmental merge
 
-Select the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_START` and `TIMESTAMP_END`. In a FLUXMET download, choose the `FLUXMET_HH` file. The optional `01c_` weather review reads precipitation and air temperature for `process_period`, or the observed dendrometer span if unset, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. `05_` uses the same file with its own column and period selections.
+Select the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_START` and `TIMESTAMP_END`. In a FLUXMET download, choose the `FLUXMET_HH` file. The optional `01c_` weather review reads precipitation and air temperature for `process_period`, or the observed dendrometer span if unset, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional rain view links each saved observation to its tower half-hour. `05_` uses the same file with its own column and period selections.
 
 ```{r fluxnet-input-file}
-# Optional for the weather views in 01c_, 03a_ and 03b_. Required for 05_.
+# Optional for weather review in 01c_ and the three package routes. Required for 05_.
 fluxnet_input_file <- NULL
 ```
 

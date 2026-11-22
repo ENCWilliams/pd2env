@@ -61,6 +61,17 @@ growth_batch_settings <- function(series_ids, period, checkpoint_md5) {
        period = period, checkpoint_md5 = checkpoint_md5)
 }
 
+# Match a package's saved weather-review batch to the current export selection.
+growth_weather_batch <- function(package_name) {
+  ids <- process_series
+  if (is.null(ids)) {
+    format_status <- readr::read_csv(file.path(package_input_dir, "format_status.csv"),
+                                     col_types = readr::cols(.default = readr::col_character()))
+    ids <- format_status$series_id[format_status$package == package_name]
+  }
+  growth_batch_settings(ids, process_period, precleaned_checkpoint_checksums(precleaned_dir))
+}
+
 run_growth_tracks <- function(processors, series_ids = process_series,
                               period = process_period, fill_gaps = fill_package_gaps,
                               quantities = NULL) {

@@ -557,11 +557,11 @@ precip_bands <- tibble()
 if (nrow(weather_qc) && nrow(raw_all)) {
   signal_span <- range(raw_all$ts)
   # Combine touching half-hours with the same measured state. Gaps stay gray.
-  precip_bands <- weather_qc %>%
-    filter(precip_qc == 0, precip >= 0,
+  precip_bands <- tower_rain_intervals(weather_qc) %>%
+    filter(!is.na(rain_mm),
            interval_end > signal_span[1], interval_start < signal_span[2]) %>%
     arrange(interval_start) %>%
-    mutate(state = if_else(precip > 0, "Wet", "Zero"),
+    mutate(state = rain_state,
            new_band = interval_start != lag(interval_end) | state != lag(state),
            band = cumsum(coalesce(new_band, TRUE))) %>%
     group_by(band, state) %>%

@@ -63,6 +63,8 @@ Report names such as `l1_summary.csv`, `l2_status.csv`, `corrections_status.csv`
 
 The optional [03b weather export](../03b_dendRoAnalyst.Rmd#phase-weather) writes `phase_weather.csv` in each available dendRoAnalyst method folder. It records phase boundaries, measured temperature means and counts, rain totals, coverage and wet boundaries. Rerun the optional section to refresh these files after changing the saved phases or tower data.
 
+The optional [03c rain export](../03c_dendrometeR.Rmd#rain-context) writes `phase_rain_context.rds` in `03_dendrometeR_output/`. It holds the batch settings, series outcomes, timestamped phase observations and a separate table of tower half-hours. Use `interval_start` to look up a measured amount. Rerun the section after changing the saved phases or weather input.
+
 The standalone plots appear in the notebook or graphics device. Stage `04_` saves two PNGs using the reviewed `03a_` growth and the saved `03b_` and `03c_` results. Status files retain workflow blocks, native errors, warnings and cases with no returned output. [Native quantities and interpretation](growth_comparison.md)
 
 Appended demonstrations in all three `03_` notebooks use separate in-session objects and do not replace these files or create new pipeline export folders. Their chunks are skipped during knitting. The optional dendRoAnalyst Shiny application, if started manually, uses the ignored `03_dendRoAnalyst_output/` directory for its own working files. Keep any manually saved demonstration results private.

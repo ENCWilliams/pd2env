@@ -132,13 +132,7 @@ if (any(!available)) message("Missing 03b results for: ", paste(names(weather_di
 weather_dirs <- weather_dirs[available]
 if (!length(weather_dirs)) stop("No standalone 03b phase results are available for weather review.")
 
-weather_ids <- process_series
-if (is.null(weather_ids)) {
-  format_status <- read_csv(file.path(package_input_dir, "format_status.csv"),
-                            col_types = cols(.default = col_character()))
-  weather_ids <- filter(format_status, package == "dendRoAnalyst")$series_id
-}
-weather_batch <- growth_batch_settings(weather_ids, process_period, precleaned_checkpoint_checksums(precleaned_dir))
+weather_batch <- growth_weather_batch("dendRoAnalyst")
 phase_runs <- imap(weather_dirs, function(directory, method) {
   read_method_run(file.path(directory, "results.rds"), paste("03b_", method), weather_batch,
                   growth_quantities[paste0("dendroanalyst_", method)])
@@ -162,16 +156,16 @@ Read the half-hours once for both methods. For temperature, label each measured 
 
 ```{r read-phase-weather, eval=FALSE}
 weather_bounds <- as.POSIXct(weather_batch$period, tz = project_tz)
-print(tibble::lst(fluxnet_input_file, site_id, series = weather_ids, weather_bounds, project_tz_entered))
+print(tibble::lst(fluxnet_input_file, site_id, series = weather_batch$series_ids, weather_bounds, project_tz_entered))
 tower_intervals <- read_tower_weather(fluxnet_input_file, weather_bounds, project_tz, project_utc_offset_minutes)
 air <- tower_intervals %>% filter(air_temp_qc == 0, is.finite(air_temp)) %>%
   transmute(TIME = interval_start, air_temp)
 phase_climate <- if (nrow(air)) {
   dendRoAnalyst::read.climate(air, time_col = "TIME", vars = "air_temp", tz = project_tz, verbose = FALSE)
 }
-measured_rain <- tower_intervals %>%
-  filter(precip_qc == 0, is.finite(precip), precip >= 0) %>%
-  select(interval_start, interval_end, precip)
+measured_rain <- tower_rain_intervals(tower_intervals) %>%
+  filter(!is.na(rain_mm)) %>%
+  select(interval_start, interval_end, precip = rain_mm)
 ```
 
 ## Attach temperature with dendRoAnalyst
