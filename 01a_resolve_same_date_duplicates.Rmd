@@ -111,6 +111,8 @@ For direct identity verification, the code looks for every saved reading, includ
 
 In this context, a “Supported” file means **a download format the code knows how to read correctly**. Formats it cannot interpret get reported for review.
 
+**This function can take several minutes to complete depending on the number of files to check and the presence or absence of supporting documentation.**
+
 ```{r check-direct-identity}
 identity_time <- system.time(result <- check_file_provenance_identity(result))
 identity_time

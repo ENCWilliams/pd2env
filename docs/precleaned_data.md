@@ -82,12 +82,13 @@ Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses f
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
 | Retained error flags (`errflag_keep`) or excluded series (`series_to_exclude`) | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
-| `process_series` or `process_period` | `02_` and the chosen processing route |
+| `process_series` or `process_period` | `02_` and the chosen processing route. For a changed period, reload settings and weather in `01c_` if using the weather view. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Refresh the `01c_` gap diagnostics if used. Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
 | treenetproc L2 cleaning settings | The cleaning and review section of `03a_` onward for reviewed outputs. Recheck corrections against the new L2. Rerun `04_` if using its automatic comparison. |
 | Correction CSV | Reload the registry in `03a_`, then rerun its corrections and export sections and `05_` if used |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
-| `merge_reso`, FLUXNET input, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
+| FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05_` for a new reviewed merge. |
+| `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
 
 `focus_doy_window` adds a diagnostic view. The gap estimate assigns each gap to the window containing its ending timestamp.

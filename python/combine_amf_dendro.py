@@ -124,9 +124,82 @@ def check_grid(timestamp: datetime, minutes: int) -> None:
         raise ValueError(f"Timestamp is off the {minutes}-minute grid: {timestamp}")
 
 
+def amf_intervals(reader: csv.DictReader, zone: timezone):
+    """Read FLUXNET half-hours in order on the site's fixed local clock."""
+    previous = None
+    for row in reader:
+        start = datetime.strptime(row[AMF_START], "%Y%m%d%H%M").replace(tzinfo=zone)
+        end = datetime.strptime(row[AMF_END], "%Y%m%d%H%M").replace(tzinfo=zone)
+        check_grid(start, 30)
+        check_grid(end, 30)
+        if end - start != timedelta(minutes=30):
+            raise ValueError(f"FLUXNET interval must span 30 minutes: {row[AMF_START]}")
+        if previous is not None and start <= previous:
+            raise ValueError(f"Duplicate or unsorted FLUXNET interval: {row[AMF_START]}")
+        previous = start
+        yield start, end, row
+
+
+def seek_weather_window(src, first_key: bytes) -> None:
+    """Skip older blocks of a timestamp-sorted FLUXNET CSV before parsing rows."""
+    data_start = low = src.tell()
+    high = src.seek(0, os.SEEK_END)
+    while high - low > 65536:
+        middle = (low + high) // 2
+        src.seek(middle)
+        src.readline()  # Finish the partial row before reading a timestamp.
+        key = src.readline().partition(b",")[0].strip(b'"')
+        if not key:
+            high = middle
+        elif len(key) != 12 or not key.isdigit():
+            low = data_start
+            break
+        elif key < first_key:
+            low = src.tell()
+        else:
+            high = middle
+    src.seek(low)
+
+
+def read_qc_weather(path: str, offset_minutes: int, first_point: float, last_point: float) -> dict:
+    """Return the overlapping half-hours as columns for an R data frame."""
+    zone = timezone(timedelta(minutes=offset_minutes))
+    source = Path(path)
+    with source.open("rb") as src:
+        header = next(csv.reader([src.readline().decode("utf-8-sig")]))
+        check_header(header, [AMF_START, AMF_END], source)
+        fields = {}
+        for name, variable in (("precip", "P"), ("air_temp", "TA")):
+            field = next((c for c in (variable + "_F", variable) if c in header), None)
+            fields[name] = field
+            fields[name + "_qc"] = field + "_QC" if field else None
+        if not (fields["precip"] or fields["air_temp"]):
+            raise ValueError("The file needs precipitation (P_F or P) or air temperature (TA_F or TA).")
+
+        columns = {name: [] for name in ("interval_start", "interval_end", *fields)}
+        if first_point > last_point:
+            return columns
+        if header[0] == AMF_START:
+            first = datetime.fromtimestamp(first_point, zone)
+            first = first.replace(minute=first.minute // 30 * 30, second=0, microsecond=0)
+            seek_weather_window(src, first.strftime("%Y%m%d%H%M").encode("ascii"))
+        reader = csv.DictReader((line.decode("utf-8") for line in src), fieldnames=header)
+        for start, end, row in amf_intervals(reader, zone):
+            if start.timestamp() > last_point:
+                break
+            if end.timestamp() <= first_point:
+                continue
+            columns["interval_start"].append(start.timestamp())
+            columns["interval_end"].append(end.timestamp())
+            for name, field in fields.items():
+                raw = row.get(field) if field else None
+                value = float(raw) if raw and raw.strip() not in {"", "NA"} else float("nan")
+                columns[name].append(float("nan") if value == -9999 else value)
+    return columns
+
+
 def normalize_amf(source: Path, output: Path, settings: AlignmentSettings) -> int:
     count = 0
-    previous = None
     with source.open(newline="", encoding="utf-8-sig") as src, output.open(
         "w", newline="", encoding="utf-8"
     ) as dst:
@@ -138,16 +211,7 @@ def normalize_amf(source: Path, output: Path, settings: AlignmentSettings) -> in
         writer = csv.DictWriter(dst, fieldnames=header,
                                 extrasaction="raise" if settings.fluxnet_columns is None else "ignore")
         writer.writeheader()
-        for row in reader:
-            start = datetime.strptime(row[AMF_START], "%Y%m%d%H%M").replace(tzinfo=settings.zone)
-            end = datetime.strptime(row[AMF_END], "%Y%m%d%H%M").replace(tzinfo=settings.zone)
-            check_grid(start, 30)
-            check_grid(end, 30)
-            if end - start != timedelta(minutes=30):
-                raise ValueError(f"FLUXNET interval must span 30 minutes: {row[AMF_START]}")
-            if previous is not None and start <= previous:
-                raise ValueError(f"Duplicate or unsorted FLUXNET interval: {row[AMF_START]}")
-            previous = start
+        for start, end, row in amf_intervals(reader, settings.zone):
             anchor = start if settings.anchor == "start" else end
             if not settings.in_period(anchor):
                 continue

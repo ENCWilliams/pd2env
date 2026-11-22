@@ -36,7 +36,7 @@ Edit QC choices in `00a_`. The series exclusions are shown when you reload them 
 
 ```{r settings-used-here}
 tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
-            reso, focus_doy_window, errflag_keep, precleaned_dir,
+            reso, focus_doy_window, errflag_keep, precleaned_dir, fluxnet_input_file, process_period,
             report_prefix, add_date_suffix)
 ```
 
@@ -513,6 +513,7 @@ raw_readings <- map_dfr(files, function(f) {
         tree_id = sid,
         ts      = with_tz(ts, project_tz),   # UTC -> configured project clock
         value   = value,
+        temperature = t1,
         errflag = errflag   # preserve the code for diagnostic comparisons
       )
   }, error = function(e) {
@@ -562,6 +563,65 @@ if (nrow(flagged_points) > 0) {
 ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags,
        width = 14, height = 10, dpi = 300)
 print(p_flags)
+```
+
+### Compare a day with tower weather
+
+Read the half-hourly FLUXNET weather for `process_period`, with one extra day at each end. If the project period is unset, use the observed dendrometer span with the same buffer. The Python reader shares the half-hour and clock checks used in `05_`. It returns one R data frame, `weather_qc`, with both interval boundaries, precipitation, air temperature and their available quality codes. Missing observations stay missing. The rest of site-wide QC uses the full dendrometer record.
+
+```{r read-qc-weather}
+weather_qc <- tibble()
+if (is.null(fluxnet_input_file)) {
+  cat("Weather review skipped. Set fluxnet_input_file in 00a_ to enable it.\n")
+} else if (nrow(raw_readings)) {
+  weather_qc <- tryCatch({
+    reader <- reticulate::import_from_path("combine_amf_dendro", path = here("python"))
+    bounds <- package_input_selection(NULL, process_period, project_tz)$bounds
+    if (is.null(bounds)) bounds <- range(raw_readings$ts)
+    weather_bounds <- bounds + c(-1, 1) * ddays(1)
+    cat("Requested weather window:", format(weather_bounds[1], tz = project_tz),
+        "to", format(weather_bounds[2], tz = project_tz), project_tz_entered, "\n")
+    columns <- reader$read_qc_weather(as.character(fluxnet_input_file),
+                                      as.integer(project_utc_offset_minutes),
+                                      as.numeric(weather_bounds[1]), as.numeric(weather_bounds[2]))
+    as_tibble(columns) %>%
+      mutate(across(c(interval_start, interval_end), ~ as_datetime(as.numeric(.x), tz = project_tz)))
+  }, error = function(e) {
+    message("Optional FLUXNET review skipped: ", conditionMessage(e))
+    tibble()
+  })
+  cat(nrow(weather_qc), "weather intervals available for review.\n")
+  if (nrow(weather_qc)) {
+    cat("First interval starts", format(min(weather_qc$interval_start), "%Y-%m-%d %H:%M", tz = project_tz),
+        "and last interval ends", format(max(weather_qc$interval_end), "%Y-%m-%d %H:%M", tz = project_tz),
+        project_tz_entered, "\n")
+  }
+}
+```
+
+Choose a local date with `weather_qc_day` and any tree/organ IDs with `weather_qc_series` in `00a_`. Save the settings and rerun just the plot chunk to inspect another day or series. The defaults show all series on their first shared date with available tower weather. Points show original dendrometer readings. Tower air temperatures and precipitation totals span their reported half-hours. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value. Use the comparison to interpret a jump during review. The checkpoint uses the flag and series decisions below.
+
+```{r plot-qc-weather, fig.width=12, fig.height=8}
+load_local_settings(settings = c("weather_qc_day", "weather_qc_series"))
+print(tibble::lst(weather_qc_day, weather_qc_series))
+if (nrow(weather_qc)) {
+  signals <- filter(raw_readings, between(ts, weather_bounds[1], weather_bounds[2]))
+  if (!is.null(weather_qc_series)) signals <- filter(signals, tree_id %in% weather_qc_series)
+  weather <- filter(weather_qc, !is.na(precip) | !is.na(air_temp))
+  day <- if (is.null(weather_qc_day)) {
+    days <- sort(unique(as.Date(signals$ts, tz = project_tz)))
+    days[days %in% as.Date(weather$interval_start, tz = project_tz)][1]
+  } else as.Date(weather_qc_day)
+  day_start <- as.POSIXct(as.character(day), format = "%Y-%m-%d", tz = project_tz)
+  day_end <- day_start + ddays(1)
+  signals <- filter(signals, ts >= day_start, ts < day_end)
+  weather <- filter(weather, interval_start >= day_start, interval_start < day_end)
+  if (nrow(signals) && nrow(weather)) {
+    print(plot_qc_weather(signals, weather, project_tz))
+  } else {
+    cat("No overlapping review date with readings for the selected series and available tower weather.\n")
+  }
+}
 ```
 
 ### All series on a shared scale, by year

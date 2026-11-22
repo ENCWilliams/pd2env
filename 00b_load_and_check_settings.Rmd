@@ -25,7 +25,7 @@ Read the saved settings from `00a_`. The public starter template supplies defaul
 load_local_settings()
 ```
 
-Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. The stream and date selections in `00a_` first apply in `02_`, so you can choose them after reviewing site-wide QC.
+Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. You can choose study streams and dates for `02_` after site-wide QC. If already set, the study period also supplies the dates for the optional weather view in `01c_`, with one day of context at either end.
 
 ```{r settings-used-here}
 tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes, reso,

@@ -26,7 +26,7 @@ Files outside those patterns do not contribute package requirements when you run
 
 ### External tools
 
-R and RStudio are installed separately. HTML reports need Pandoc; RStudio includes it, and `rmarkdown::pandoc_available()` checks availability. On Windows, Rtools45 may be needed to compile packages from source for R 4.5.x. Stage `05_` runs Python through reticulate; its script uses Python's standard library. External tools need their own setup alongside the restored R packages.
+R and RStudio are installed separately. RStudio includes Pandoc for HTML reports, and `rmarkdown::pandoc_available()` checks availability. On Windows, Rtools45 may be needed to compile packages from source for R 4.5.x. The optional `01c_` weather view and `05_` environmental merge use Python through reticulate. Their shared FLUXNET reader uses Python's standard library.
 
 ### Fonts and graphics
 

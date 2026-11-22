@@ -133,6 +133,38 @@ plot_raw_overlay <- function(data, tz, date_labels = "%b") {
     legend_compact()
 }
 
+# Plot observed points and tower intervals on the same local clock.
+plot_qc_weather <- function(signals, weather, tz) {
+  panels <- c("Displacement (µm)", "Temperature (°C)", "Precipitation (mm / half-hour)")
+  points <- signals %>%
+    tidyr::pivot_longer(c(value, temperature), names_to = "field", values_to = "reading") %>%
+    mutate(panel = factor(if_else(field == "value", panels[1], panels[2]), levels = panels))
+  quality <- function(code) {
+    case_when(is.na(code) ~ "QC unavailable", code == 0 ~ "Measured", TRUE ~ "Gap-filled")
+  }
+  air <- filter(weather, !is.na(air_temp)) %>%
+    mutate(panel = factor(panels[2], levels = panels), quality = quality(air_temp_qc))
+  rain <- filter(weather, !is.na(precip)) %>%
+    mutate(panel = factor(panels[3], levels = panels), quality = quality(precip_qc))
+  colours <- c("Measured" = "#245677", "Gap-filled" = "#BC6827", "QC unavailable" = "#747474")
+
+  ggplot() +
+    geom_point(data = points, aes(ts, reading, colour = tree_id), size = 1.2, na.rm = TRUE) +
+    scale_colour_manual(name = "Tree / organ", values = tree_palette(points$tree_id)) +
+    ggnewscale::new_scale_color() +
+    geom_segment(data = air, aes(x = interval_start, xend = interval_end,
+                                 y = air_temp, yend = air_temp, colour = quality), linewidth = 0.8) +
+    geom_rect(data = rain, aes(xmin = interval_start, xmax = interval_end, ymin = 0,
+                               ymax = precip, fill = quality, colour = quality), linewidth = 0.35) +
+    scale_colour_manual(name = "Tower data", values = colours) +
+    scale_fill_manual(values = colours, guide = "none") +
+    facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
+    scale_x_datetime(timezone = tz, date_breaks = "2 hours", date_labels = "%H:%M") +
+    labs(title = paste("Dendrometer readings and tower weather on", as.Date(min(signals$ts), tz = tz)),
+         x = paste("Local time", tz), y = NULL) +
+    legend_compact()
+}
+
 # Use a white plot background so saved figures stay legible in dark-mode viewers.
 plot_bg <- element_rect(fill = "white", colour = NA)
 
