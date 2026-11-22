@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Combine `01a_` downloads by point dendrometer, assign observations to dated deployments, and write one file per tree and organ. [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
+Combine `01a_` downloads by point dendrometer, assign observations to dated deployments, and write one file per tree and organ (i.e., a tree with a trunk and a branch point dendrometer will produce two files, one for each data stream/serial number). [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -51,32 +51,23 @@ dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 ## Read the resolved manifest
 
-The manifest limits this run to the files selected by the completed `01a_` run.
+Use the filename, reviewed sensor number and download date in the completed `01a_` manifest. Read the sensor number as text to preserve leading zeros.
 
 ```{r discover}
 manifest_path <- file.path(resolved_data_dir, "resolved_file_manifest.csv")
 if (!file.exists(manifest_path)) {
   stop("Run 01a_ to create the resolved-file manifest before running 01b_.")
 }
-resolved_manifest <- read_csv(manifest_path, show_col_types = FALSE)
-if (!nrow(resolved_manifest)) {
+file_info <- read_csv(manifest_path, col_types = cols_only(
+  file = col_character(), serial = col_character(), download_date = col_date()
+)) %>%
+  mutate(path = file.path(resolved_data_dir, file))
+if (!nrow(file_info)) {
   stop("01a_ has no completed non-empty output inventory. Review and rerun 01a_.")
 }
-csv_files <- file.path(resolved_data_dir, resolved_manifest$file)
-if (any(!file.exists(csv_files))) {
+if (any(!file.exists(file_info$path))) {
   stop("A manifest-listed resolved file is missing. Rerun 01a_ before 01b_.")
 }
-
-file_info <- tibble(
-  path   = csv_files,
-  file   = basename(csv_files),
-  serial = map_chr(csv_files, get_serial)
-) %>%
-  filter(!is.na(serial)) %>%
-  mutate(download_date = as.Date(
-    map_dbl(path, ~ as.numeric(get_download_date(.x))), origin = "1970-01-01"
-  )) %>%
-  filter(!is.na(download_date))
 
 if (is.null(deployments)) {
   stop("Set deployment_metadata_file in 00a_edit_settings.Rmd before running 01b_.")
@@ -169,8 +160,6 @@ Across downloads from the same point dendrometer, each file contributes one vote
 
 Prefer the configured site time zone label only among rows that match the chosen version exactly on all three temperature fields (`t1`, `t2`, `t3`), displacement (`value`), channel 8 (`ch8`) and the error flag (`errflag`). Take the earliest matching row with that label if one is available. Otherwise, keep the earliest supporting row with its recorded label. The UTC timestamp stays as recorded. The time zone QC report summarizes the original labels in each file.
 
-Assign each selected reading to its tree and organ using the site-local deployment dates. The resulting series carry their error flags into `01c_`, where the reviewer selects the flags to retain in the checkpoint.
-
 ![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/reconcile_downloads.png)
 
 [Editable Mermaid diagram](docs/workflow.md#reconcile-readings-and-assign-deployments)
@@ -184,42 +173,39 @@ myClim can also accept three or more downloads in one call. Its `mc_join()` func
 ```{r merge}
 value_cols <- c("t1", "t2", "t3", "value", "ch8", "errflag")
 
-assigned_histories <- list()
+reconciled_histories <- list()
 timestamp_exclusions <- list()
 source_filter_log <- list()
 flag_comparisons <- list()
 
 for (sn in unique(file_info$serial)) {
-  grp <- file_info %>% filter(serial == sn) %>% arrange(download_date)
+  downloads <- file_info %>% filter(serial == sn) %>% arrange(download_date)
+  readings <- list()
 
   # Read the oldest download first to settle ties later. Drop rows dated after their source download and log the counts.
-  stacked <- map2_dfr(seq_len(nrow(grp)), grp$path, function(ord, p) {
-    rec <- read_raw_file(p, collapse = FALSE, log_exclusions = function(rows) {
-      timestamp_exclusions[[p]] <<- rows %>% mutate(serial = sn)
+  for (i in seq_len(nrow(downloads))) {
+    download <- downloads[i, ]
+    rec <- read_raw_file(download$path, collapse = FALSE, log_exclusions = function(rows) {
+      timestamp_exclusions[[download$path]] <<- rows %>% mutate(serial = sn)
     })
-    flag_comparisons[[p]] <<- compare_download_flags(
+    flag_comparisons[[download$path]] <- compare_download_flags(
       rec, errflag_keep, expected_raw_sampling_interval_minutes, project_utc_offset_minutes
     ) %>%
-      mutate(serial = sn, file = grp$file[ord], download_date = grp$download_date[ord], .before = 1)
-    if (is.null(rec)) return(NULL)
+      mutate(serial = sn, file = download$file, download_date = download$download_date, .before = 1)
+    if (is.null(rec)) next
     rec <- collapse_duplicate_timestamps(rec)
-    after_download <- as.Date(rec$ts, tz = "UTC") > grp$download_date[ord]
+    after_download <- as.Date(rec$ts, tz = "UTC") > download$download_date
     kept <- rec[!after_download, , drop = FALSE]
-    source_filter_log[[p]] <<- tibble(
-      serial = sn, source_file = grp$file[ord],
-      download_date = grp$download_date[ord], rows_parsed = nrow(rec),
-      rows_after_download = sum(after_download),
-      rows_retained = nrow(kept)
+    source_filter_log[[download$path]] <- tibble(
+      serial = sn, source_file = download$file, download_date = download$download_date,
+      rows_parsed = nrow(rec), rows_after_download = sum(after_download), rows_retained = nrow(kept)
     )
-    kept %>%
-      mutate(source_order = ord, source_file = grp$file[ord]) %>%
-      select(ts, tz, all_of(value_cols), source_order, source_file)
-  })
-
-  if (nrow(stacked) == 0) next
+    readings[[i]] <- kept %>% select(ts, tz, all_of(value_cols)) %>% mutate(source_order = i)
+  }
 
   # Each group contains exact matches on the measurement fields and flag, in download order.
-  dt <- as.data.table(stacked)
+  dt <- as.data.table(bind_rows(readings))
+  if (!nrow(dt)) next
 
   value_options <- dt[, .(
     n_sources = .N,
@@ -237,25 +223,23 @@ for (sn in unique(file_info$serial)) {
     n_sources > runner_up_n,  "majority_confirmed",
     default = "fallback_earliest_unconfirmed"
   )]
-  setorder(merged, ts)
-  merged[, idx := seq_len(.N) - 1L]
-  merged <- as_tibble(merged) %>% mutate(serial = sn, .before = 1)
-
-  # Match each chosen reading to the deployment in effect on its local date.
-  assigned <- assign_deployments(
-    merged, deployments, tz = project_tz, timestamp_col = "ts", serial_col = "serial"
-  )
-  assigned_histories[[sn]] <- assigned
-
-  counts <- count(assigned, deployment_status)
-  cat(sn, ":", paste(paste(counts$deployment_status, counts$n, sep = "="),
-                      collapse = ", "), "\n")
+  reconciled_histories[[sn]] <- as_tibble(merged) %>% mutate(serial = sn, .before = 1)
 }
 
-assigned_all <- bind_rows(assigned_histories)
-if (nrow(assigned_all) == 0L) {
-  stop("No logger histories were produced from the resolved downloads.")
+if (!length(reconciled_histories)) {
+  stop("No point dendrometer histories were produced from the resolved downloads.")
 }
+```
+
+### Assign readings and check deployment coverage
+
+Match each reconciled reading to its tree and organ using the site-local deployment dates. Review the counts for each point dendrometer and check for overlapping assignments before exporting. The retained readings carry their error flags into `01c_`.
+
+```{r assign-deployments}
+assigned_all <- assign_deployments(
+  bind_rows(reconciled_histories), deployments, tz = project_tz, serial_col = "serial"
+)
+print(count(assigned_all, serial, deployment_status), n = Inf)
 
 merge_log <- assigned_all %>%
   filter(resolution != "unambiguous") %>%
@@ -294,8 +278,13 @@ raw_completeness <- compute_annual_raw_completeness(
   expected_interval_minutes = expected_raw_sampling_interval_minutes,
   tz = project_tz
 )
+```
 
-n_written <- 0L
+### Export one file per tree and organ
+
+Sort each retained series by UTC timestamp and assign its final row index starting at zero. The manifest lists the files for `01c_`.
+
+```{r write-series}
 series_manifest <- list()
 for (sid in sort(unique(retained$series_id))) {
   series_data <- retained %>% filter(series_id == sid) %>% arrange(ts)
@@ -311,8 +300,6 @@ for (sid in sort(unique(retained$series_id))) {
 
   filename <- series_output_filename(sid)
   writeLines(out_lines, file.path(full_series_dir, filename))
-  n_written <- n_written + 1L
-
   series_manifest[[sid]] <- tibble(
     series_id = sid,
     site_id = first(series_data$site_id),
@@ -362,7 +349,7 @@ flag_filter_comparison %>%
 Start with the count of disagreements and review any rows marked `fallback_earliest_unconfirmed`. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
 
 ```{r results}
-cat("Wrote", n_written, "full-series file(s) to", full_series_dir, "\n\n")
+cat("Wrote", nrow(series_manifest), "full-series file(s) to", full_series_dir, "\n\n")
 
 # Counts precede cross-download reconciliation.
 if (nrow(source_filter_log) > 0L) {
