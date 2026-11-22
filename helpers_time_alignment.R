@@ -73,6 +73,29 @@ format_project_iso8601 <- function(x, tz) {
       format(x, tz = tz, format = "%Y-%m-%dT%H:%M:%S%z"))
 }
 
+# Read the selected FLUXNET half-hours on the project clock for optional notebook views.
+read_tower_weather <- function(path, bounds, tz, offset_minutes) {
+  columns <- if (is.null(path)) {
+    message("Set fluxnet_input_file in 00a_ to include tower weather.")
+    NULL
+  } else {
+    tryCatch({
+      reader <- reticulate::import_from_path("combine_amf_dendro", path = here::here("python"))
+      reader$read_qc_weather(as.character(path), as.integer(offset_minutes),
+                             as.numeric(bounds[1]), as.numeric(bounds[2]))
+    }, error = function(e) {
+      message("Optional FLUXNET review skipped: ", conditionMessage(e))
+      NULL
+    })
+  }
+  tibble::tibble(
+    interval_start = lubridate::as_datetime(as.numeric(columns$interval_start), tz = tz),
+    interval_end = lubridate::as_datetime(as.numeric(columns$interval_end), tz = tz),
+    precip = as.numeric(columns$precip), precip_qc = as.numeric(columns$precip_qc),
+    air_temp = as.numeric(columns$air_temp), air_temp_qc = as.numeric(columns$air_temp_qc)
+  )
+}
+
 validate_stage_cadence <- function(data, reso) {
   series <- if ("series" %in% names(data)) data$series else rep("all", nrow(data))
   for (rows in split(seq_len(nrow(data)), series)) {

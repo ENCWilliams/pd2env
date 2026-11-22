@@ -534,22 +534,13 @@ weather_qc <- tibble()
 if (is.null(fluxnet_input_file)) {
   cat("Weather review skipped. Set fluxnet_input_file in 00a_ to enable it.\n")
 } else if (nrow(raw_readings)) {
-  weather_qc <- tryCatch({
-    reader <- reticulate::import_from_path("combine_amf_dendro", path = here("python"))
-    bounds <- package_input_selection(NULL, process_period, project_tz)$bounds
-    if (is.null(bounds)) bounds <- range(raw_readings$ts)
-    weather_bounds <- bounds + c(-1, 1) * ddays(1)
-    cat("Requested weather window:", format(weather_bounds[1], tz = project_tz),
-        "to", format(weather_bounds[2], tz = project_tz), project_tz_entered, "\n")
-    columns <- reader$read_qc_weather(as.character(fluxnet_input_file),
-                                      as.integer(project_utc_offset_minutes),
-                                      as.numeric(weather_bounds[1]), as.numeric(weather_bounds[2]))
-    as_tibble(columns) %>%
-      mutate(across(c(interval_start, interval_end), ~ as_datetime(as.numeric(.x), tz = project_tz)))
-  }, error = function(e) {
-    message("Optional FLUXNET review skipped: ", conditionMessage(e))
-    tibble()
-  })
+  bounds <- package_input_selection(NULL, process_period, project_tz)$bounds
+  if (is.null(bounds)) bounds <- range(raw_readings$ts)
+  weather_bounds <- bounds + c(-1, 1) * ddays(1)
+  cat("Requested weather window:", format(weather_bounds[1], tz = project_tz),
+      "to", format(weather_bounds[2], tz = project_tz), project_tz_entered, "\n")
+  weather_qc <- read_tower_weather(fluxnet_input_file, weather_bounds, project_tz,
+                                   project_utc_offset_minutes)
   cat(nrow(weather_qc), "weather intervals available for review.\n")
   if (nrow(weather_qc)) {
     cat("First interval starts", format(min(weather_qc$interval_start), "%Y-%m-%d %H:%M", tz = project_tz),
