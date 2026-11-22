@@ -156,7 +156,9 @@ Within one download, a timestamp can appear more than once. If any of those rows
 
 When a flag-0 row remains at the same timestamp as a discarded row, removing the flagged row leaves no gap at that timestamp. The retained reading preserves the discarded row’s measurements only if all three temperature fields, displacement and channel 8 match exactly.
 
-Across downloads from the same point dendrometer, each file contributes one vote per UTC timestamp. A difference in any measurement field or in the error flag counts as a different version. The original row index is local to each file and is excluded from the comparison. Choose the version supported by the most downloads. If different versions tie, keep the one supported by the earliest download and mark the reading for review.
+Across downloads from the same point dendrometer, first check the error flags at the shared UTC timestamp. If any download has flag 0, compare only the flag-0 records. A single flag-0 record therefore wins even if two other downloads agree on a flagged record. If every download is flagged, compare all versions and carry the winning flag into `01c_` for review.
+
+Among the records still under consideration, each download gets one vote. Records agree when every measurement field and the error flag match exactly. The original row index is local to each file and is excluded from the comparison. Choose the version supported by the most eligible downloads. If the highest counts tie, keep the version supported by the earliest eligible download and mark the reading for review.
 
 Prefer the configured site time zone label only among rows that match the chosen version exactly on all three temperature fields (`t1`, `t2`, `t3`), displacement (`value`), channel 8 (`ch8`) and the error flag (`errflag`). Take the earliest matching row with that label if one is available. Otherwise, keep the earliest supporting row with its recorded label. The UTC timestamp stays as recorded. The time zone QC report summarizes the original labels in each file.
 
@@ -164,11 +166,11 @@ Prefer the configured site time zone label only among rows that match the chosen
 
 [Editable Mermaid diagram](docs/workflow.md#reconcile-readings-and-assign-deployments)
 
-**How 01b and myClim handle three or more downloads.** Stage 01b counts support across all selected downloads from the same point dendrometer at each timestamp. Suppose downloads A and C agree on a record and B differs. Stage 01b sees two votes for one version and one for the other, so it keeps the record shared by A and C.
+**How 01b and myClim handle three or more downloads.** Suppose downloads A, B and C all have flag 0 at the same timestamp. A and C agree on every measurement and B differs. All three records qualify, so `01b_` keeps the version shared by A and C.
 
 myClim can also accept three or more downloads in one call. Its `mc_join()` function joins compatible series two at a time. Given A, B and C in that order, it first joins A with B, then compares the combined history with C. If A and B disagree on the measurements used for comparison, myClim can ask the reviewer to resolve that disagreement before it considers C. [myClim joining documentation](https://labgis.ibot.cas.cz/myclim/reference/mc_join.html) · [Join implementation](https://rdrr.io/cran/myClim/src/R/join.R)
 
-**A limited check of file order.** We tried both input orders in myClim 1.5.1 on one pair of downloads that began at the same timestamp and ended on different dates. The join completed with the longer file first. With the shorter file first, the R process was still running when we stopped it after 5.7 minutes. It may have finished given more time. With only one completed order for one pair, the effect of file order on runtime and on the final values remains open.
+**A limited check of file order.** Both input orders were tried in myClim 1.5.1 on one pair of downloads that began at the same timestamp and ended on different dates. The join completed with the longer file first. With the shorter file first, the R process was still running when we stopped it after 5.7 minutes. It may have finished given more time. With only one completed order for one pair, the effect of file order on run time and on the final values remains open.
 
 ```{r merge}
 value_cols <- c("t1", "t2", "t3", "value", "ch8", "errflag")
@@ -212,14 +214,17 @@ for (sn in unique(file_info$serial)) {
     min_source_order = min(source_order),
     tz = tz[match(logger_tz_code, tz, nomatch = 1L)]
   ), by = c("ts", value_cols)]
-  # A support tie goes to the earliest supporting download and is reported for review.
-  setorder(value_options, ts, -n_sources, min_source_order)
-  value_options[, `:=`(rank = seq_len(.N), n_options = .N), by = ts]
-  value_options[, runner_up_n := if (.N > 1) n_sources[2] else 0L, by = ts]
+  # Count all versions for the log before narrowing the vote to flag 0 where available.
+  value_options[, n_options := .N, by = ts]
+  zero_flag_times <- value_options[errflag %in% 0L, ts]
+  candidates <- value_options[errflag %in% 0L | !(ts %in% zero_flag_times)]
+  setorder(candidates, ts, -n_sources, min_source_order)
+  candidates[, runner_up_n := if (.N > 1L) n_sources[2L] else 0L, by = ts]
 
-  merged <- value_options[rank == 1]
+  merged <- unique(candidates, by = "ts")
   merged[, resolution := fcase(
     n_options == 1,           "unambiguous",
+    runner_up_n == 0L,        "preferred_flag_zero",
     n_sources > runner_up_n,  "majority_confirmed",
     default = "fallback_earliest_unconfirmed"
   )]
@@ -346,7 +351,7 @@ flag_filter_comparison %>%
 
 ### Reconciliation and deployment reports
 
-Start with the count of disagreements and review any rows marked `fallback_earliest_unconfirmed`. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
+Start with the count of disagreements. A row marked `preferred_flag_zero` had one flag-0 version and at least one flagged alternative. When multiple versions qualify, check any `fallback_earliest_unconfirmed` rows for ties settled by download date. In the log, `n_options` counts all original versions across downloads and `n_sources` counts the downloads supporting the chosen version. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
 
 ```{r results}
 cat("Wrote", nrow(series_manifest), "full-series file(s) to", full_series_dir, "\n\n")
@@ -405,7 +410,7 @@ if (n_flagged > 0) {
   if (nrow(fallbacks) > 0) {
     print(fallbacks, n = Inf)
   } else {
-    cat("None -- all disagreements were resolved by support count.\n")
+    cat("None. All disagreements were resolved by flag preference or support count.\n")
   }
 } else {
   cat("All overlapping downloads agreed on the measurement fields and error flag.\n")

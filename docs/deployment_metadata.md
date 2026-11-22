@@ -115,12 +115,12 @@ A full saved-file match does not establish that every downloaded reading was sav
 ### Overlap across download dates
 
 1. Exclude rows dated after their own download date in UTC.
-2. For each point dendrometer and UTC timestamp, count one vote per resolved download. Group rows whose `t1`, `t2`, `t3`, `value`, `ch8` and `errflag` match exactly.
-3. Keep the version supported by the most downloads. If the highest count is tied, use the version supported by the earliest download and mark the fallback for review.
+2. For each point dendrometer and UTC timestamp, use only flag-0 records if any download has flag 0. Otherwise consider all records at that timestamp.
+3. Each eligible download contributes one vote. Group records whose `t1`, `t2`, `t3`, `value`, `ch8` and `errflag` match exactly. Keep the version with the most votes. If the highest count is tied, use the version supported by the earliest eligible download and mark the fallback for review.
 4. Among rows supporting that version, take the earliest row carrying the configured site `tz` code. If none carries it, keep the earliest supporting row with its recorded code. The per-file time zone QC report describes the labels in the original downloads.
-5. Rebuild `idx` from zero, then assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage.
+5. Assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage. Sort each series by timestamp and rebuild `idx` from zero for export.
 
-`majority_confirmed` means one version had more support than the runner-up. `fallback_earliest_unconfirmed` identifies equal support resolved by download order. `unambiguous` covers a single source or agreeing sources. Reconciled records carry their error flags into the `01c_` review. The site-wide `errflag_keep` filter applies when `01c_` writes the checkpoint.
+`unambiguous` covers a single source or agreement across all sources. `preferred_flag_zero` means only one flag-0 version remained after setting aside flagged alternatives. Among competing eligible versions, `majority_confirmed` identifies a winner with more votes than the runner-up and `fallback_earliest_unconfirmed` identifies a tie resolved by download order. Reconciled records carry their flags into `01c_`, where `errflag_keep` determines which can enter the checkpoint.
 
 ## Reports to review
 

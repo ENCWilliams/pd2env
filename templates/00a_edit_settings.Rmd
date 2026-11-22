@@ -172,7 +172,7 @@ floor_offset_days <- 1
 
 ### `01c_` quality control and precleaning
 
-`01b_` previews how `errflag_keep` affects duplicate and gap counts in each download. `01c_` applies the reviewed selection to the checkpoint. The default keeps only readings with error flag `0`. To keep another flag after reviewing it, include it in `errflag_keep`. For example, `c(0, 34)` keeps readings with either flag. Readings with flag 0 still need signal review.
+`01b_` previews how `errflag_keep` affects duplicate and gap counts in each download. When choosing among records at the same timestamp, `01b_` always prefers flag 0 if available. `01c_` applies `errflag_keep` to the reconciled readings when writing the checkpoint. The default keeps only flag `0`. To retain another flag after review, include it in `errflag_keep`. For example, `c(0, 34)` keeps reconciled readings with either flag. Readings with flag 0 still need signal review.
 
 In the worked comparison under “Compare flag filtering in each original download” in `01b_`, the only nonzero flag observed was `151`. Each flagged row shared a timestamp with a flag-0 row, so keeping flag 0 preserved time coverage in those downloads. The measurement values are preserved only when every measurement field matches exactly. Review flags such as `1` and `34` wherever they occur in your own downloads before choosing which flags to retain.
 
