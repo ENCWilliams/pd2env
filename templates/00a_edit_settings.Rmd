@@ -174,7 +174,7 @@ floor_offset_days <- 1
 
 ### `01c_` quality control and precleaning
 
-For the optional weather plot, choose a site-local day (for example `"2024-06-15"`) and tree/organ series IDs from the `01b_` manifest. The defaults show the first date with both dendrometer and weather data and include all available series. After editing these choices, rerun the plot chunk to reuse the weather data already in memory.
+The `01c_` raw-signal overview shows all series with full-height precipitation shading. To inspect one day in detail, choose a site-local date (for example `"2024-06-15"`) and tree/organ IDs from the `01b_` manifest. The defaults include all available series on the first date with both dendrometer and weather data. Save these settings and run `plot-qc-weather` interactively in `01c_` to reuse the loaded weather.
 
 ```{r weather-review-settings}
 weather_qc_day <- NULL

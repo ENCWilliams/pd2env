@@ -498,9 +498,9 @@ cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
 
 ## Raw signal
 
-One faceted overview shows all nonmissing readings, with coloured points and drop-lines marking nonzero error flags when present. Review flat runs, shifts, variability and drift alongside the descriptive summaries below. Each facet has its own y-axis. The yearly and change-from-start plots below give additional views of these same readings.
+Follow each raw displacement trace across the shaded tower precipitation intervals to review shifts, flat runs and drift. The overview includes all series and dates. Each panel has its own displacement scale. Points and drop-lines mark nonzero error flags.
 
-```{r raw-signal-qc-plots}
+```{r read-raw-signal}
 
 # Keep repeated timestamps and missing readings for signal and timestamp reviews.
 raw_readings <- map_dfr(files, function(f) {
@@ -525,47 +525,7 @@ raw_readings <- map_dfr(files, function(f) {
 # Signal plots use available values; timestamp review retains every parsed row.
 raw_all <- raw_readings %>% filter(!is.na(value))
 raw_clean <- raw_all %>% filter(errflag == 0)
-
-# Show the full trace; facet labels identify each series without a second legend.
-p_flags <- ggplot(raw_all, aes(ts, value)) +
-  geom_line(aes(color = tree_id), linewidth = 0.2) +
-  scale_color_tree(raw_all$tree_id, guide = "none") +
-  facet_wrap(~ tree_id, scales = "free_y") +
-  scale_x_datetime(timezone = project_tz) +
-  labs(title = "Raw signal with flagged readings",
-       subtitle = "All nonmissing readings; points and drop-lines mark nonzero error flags",
-       x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)") +
-  legend_compact()
-
-# Add the flag colour scale only when there are flagged readings to display.
-flagged_points <- raw_all %>% filter(errflag != 0)
-if (nrow(flagged_points) > 0) {
-  panel_floor <- raw_all %>%
-    group_by(tree_id) %>%
-    summarise(y_floor = min(value), .groups = "drop")
-  flagged_points <- flagged_points %>% left_join(panel_floor, by = "tree_id")
-
-  p_flags <- p_flags +
-    new_scale_color() +
-    geom_segment(
-      data = flagged_points,
-      aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
-      linewidth = 0.3
-    ) +
-    geom_point(
-      data = flagged_points,
-      aes(x = ts, y = value, color = factor(errflag)),
-      size = 1.2
-    ) +
-    scale_color_flag(flagged_points$errflag)
-}
-
-ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags,
-       width = 14, height = 10, dpi = 300)
-print(p_flags)
 ```
-
-### Compare a day with tower weather
 
 Read the half-hourly FLUXNET weather for `process_period`, with one extra day at each end. If the project period is unset, use the observed dendrometer span with the same buffer. The Python reader shares the half-hour and clock checks used in `05_`. It returns one R data frame, `weather_qc`, with both interval boundaries, precipitation, air temperature and their available quality codes. Missing observations stay missing. The rest of site-wide QC uses the full dendrometer record.
 
@@ -599,9 +559,88 @@ if (is.null(fluxnet_input_file)) {
 }
 ```
 
-Choose a local date with `weather_qc_day` and any tree/organ IDs with `weather_qc_series` in `00a_`. Save the settings and rerun just the plot chunk to inspect another day or series. The defaults show all series on their first shared date with available tower weather. Points show original dendrometer readings. Tower air temperatures and precipitation totals span their reported half-hours. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value. Use the comparison to interpret a jump during review. The checkpoint uses the flag and series decisions below.
+Blue marks half-hours with measured precipitation and white marks measured zero. Gray covers gaps, gap-filled values, intervals with unknown quality and time outside the loaded weather record. Shading shows when precipitation occurred. The optional daily plot below shows how much fell.
 
-```{r plot-qc-weather, fig.width=12, fig.height=8}
+```{r prepare-precipitation-bands}
+precip_bands <- tibble()
+if (nrow(weather_qc) && nrow(raw_all)) {
+  signal_span <- range(raw_all$ts)
+  # Combine touching half-hours with the same measured state. Gaps stay gray.
+  precip_bands <- weather_qc %>%
+    filter(precip_qc == 0, precip >= 0,
+           interval_end > signal_span[1], interval_start < signal_span[2]) %>%
+    arrange(interval_start) %>%
+    mutate(state = if_else(precip > 0, "Wet", "Zero"),
+           new_band = interval_start != lag(interval_end) | state != lag(state),
+           band = cumsum(coalesce(new_band, TRUE))) %>%
+    group_by(band, state) %>%
+    summarise(start = max(min(interval_start), signal_span[1]),
+              end = min(max(interval_end), signal_span[2]), .groups = "drop")
+}
+```
+
+```{r raw-signal-qc-plots, fig.width=14, fig.height=10}
+precip_colours <- c(Wet = "#76B4DF", Zero = "white", Unknown = "#DADADA")
+p_flags <- ggplot(raw_all, aes(ts, value)) +
+  theme(panel.background = element_rect(fill = precip_colours[["Unknown"]], colour = NA))
+
+if (nrow(precip_bands)) {
+  p_flags <- p_flags +
+    geom_rect(data = precip_bands, inherit.aes = FALSE,
+              aes(xmin = start, xmax = end, fill = state), ymin = -Inf, ymax = Inf,
+              show.legend = c(fill = TRUE)) +
+    scale_fill_manual("Tower precipitation", values = precip_colours, limits = names(precip_colours),
+                      labels = c("Measured precipitation", "Measured zero", "Unknown"),
+                      guide = guide_legend(override.aes = list(colour = "grey65")))
+  precip_note <- "Gray includes gaps, gap-filled values, unknown quality and dates outside weather coverage."
+} else {
+  precip_note <- "Gray across all panels: no verified precipitation measurements in the plotted period."
+}
+
+p_flags <- p_flags +
+  geom_line(aes(color = tree_id), linewidth = 0.2) +
+  scale_color_tree(raw_all$tree_id, guide = "none") +
+  facet_wrap(~ tree_id, scales = "free_y") +
+  scale_x_datetime(timezone = project_tz, expand = expansion(mult = 0)) +
+  labs(title = "Raw displacement and tower precipitation",
+       subtitle = "Points and drop-lines mark nonzero error flags",
+       x = paste0("Date (", project_tz_entered, ")"), y = expression("Raw displacement" ~ "(" * mu * "m)"),
+       caption = precip_note) +
+  legend_compact()
+
+# Add the flag colour scale only when there are flagged readings to display.
+flagged_points <- raw_all %>% filter(errflag != 0)
+if (nrow(flagged_points) > 0) {
+  panel_floor <- raw_all %>%
+    group_by(tree_id) %>%
+    summarise(y_floor = min(value), .groups = "drop")
+  flagged_points <- flagged_points %>% left_join(panel_floor, by = "tree_id")
+
+  p_flags <- p_flags +
+    new_scale_color() +
+    geom_segment(
+      data = flagged_points,
+      aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
+      linewidth = 0.3
+    ) +
+    geom_point(
+      data = flagged_points,
+      aes(x = ts, y = value, color = factor(errflag)),
+      size = 1.2
+    ) +
+    scale_color_flag(flagged_points$errflag)
+}
+
+ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags,
+       width = 14, height = 10, dpi = 300)
+print(p_flags)
+```
+
+### Optional single-day weather detail {#compare-a-day-with-tower-weather}
+
+For a closer look, run `plot-qc-weather` interactively in RStudio. Set `weather_qc_day` and `weather_qc_series` in `00a_` to choose a local date and tree/organ IDs. Save and rerun just this chunk to change the view. The defaults show all available series on the first date with both dendrometer and tower data. Points show raw readings. The temperature and precipitation panels show values and quality for each reported half-hour. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value.
+
+```{r plot-qc-weather, eval=FALSE, fig.width=12, fig.height=8}
 load_local_settings(settings = c("weather_qc_day", "weather_qc_series"))
 print(tibble::lst(weather_qc_day, weather_qc_series))
 if (nrow(weather_qc)) {
@@ -685,7 +724,7 @@ for (change_period in change_periods) {
 
 Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. Off-grid timestamps are marked and counted separately; timestamps are not rounded. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
 
-Run lengths count absent grid slots, rather than the entire time between neighbouring observations. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `raw-signal-qc-plots` first to refresh `raw_readings`.
+Run lengths count absent grid slots, rather than the entire time between neighbouring observations. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `read-raw-signal` first to refresh `raw_readings`.
 
 ```{r native-timestamp-gaps, fig.width=14, fig.height=5}
 raw_interval_minutes <- expected_raw_sampling_interval_minutes
