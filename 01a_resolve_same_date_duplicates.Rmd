@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to "show" to open this HTML with the R code visible.
 ---
 
-Check every raw data_ file export against its download evidence before comparing copies and shorter versions. Select one reliable, most complete available file per sensor and download date. Original files and repeated readings or other data issues within the selected files stay unchanged. Flags and conflicting readings are handled later.
+This stage checks download identity and selects one export per point dendrometer and download date. Run the chunks in order for a new inspection. To see what needs a decision and whether the selected files are ready for `01b_`, [jump to the review summary](#review-in-r).
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -16,6 +16,8 @@ source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 source(here("helpers_provenance_packets.R"))
 source(here("helpers_file_provenance.R"))
+resolved_dir <- here("01a_same_date_resolved")
+out_dir <- here("01a_resolution_reports")
 ```
 
 ## 00a_ project settings used in this stage
@@ -34,8 +36,6 @@ tibble::lst(raw_dendro_dir, deployment_metadata_file)
 if (is.null(raw_dendro_dir) || !dir.exists(raw_dendro_dir)) {
   stop("Set raw_dendro_dir in 00a_edit_settings.Rmd to an existing folder.")
 }
-resolved_dir <- here("01a_same_date_resolved")
-out_dir <- here("01a_resolution_reports")
 dir.create(resolved_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 cache_dir <- tempfile("cache_", tmpdir = out_dir)
@@ -44,6 +44,13 @@ write.csv(data.frame(file = character(), serial = character(),
                      download_date = as.Date(character())),
           file.path(resolved_dir, "resolved_file_manifest.csv"), row.names = FALSE)
 ```
+
+## Verify downloads
+
+::: {.identity-background}
+
+<details>
+<summary>How identity verification works, with a worked example and workflow diagram</summary>
 
 ## Why sensor identity verification is needed
 
@@ -81,11 +88,13 @@ The code in this stage does the following:
 
 [Mermaid source and file-selection rules](docs/deployment_metadata.md#download-identity-and-file-selection-01a)
 
+</details>
+
+:::
+
 ### Inventory
 
-Exports and supporting download records are read from `raw_dendro_dir`, including subfolders. Deployment metadata limits the output sensors based on serial numbers; without it, file names with any serial numbers are eligible. Manual review decisions are saved automatically as `approved_reviews.rds` in this stage's report folder.
-
-Every nonempty export file is checked, including sensors not selected for output or included on the metadata deployment record. This is because multiple sites can be downloaded on the same date, and the supporting documentation often captures multiple records in the same file. Excluding files that are not named with serial numbers for the site of interest risks discarding explicit confirmation of data provenance (or of data mismatch if the data from a different site's file is an exact match for an unconfirmed file from the site of interest.)
+Read exports and supporting records from `raw_dendro_dir` and its subfolders. The deployment metadata determines which sensors are eligible for output. Without it, all sensors are eligible. Files from other sensors can still provide evidence because one download log can cover several sites.
 
 ```{r inventory-exports}
 output_sns <- if (is.null(deployments)) NULL else unique(deployments$sensor_sn)
@@ -93,152 +102,168 @@ result <- inventory_file_provenance(
   data_dirs = raw_dendro_dir,
   output_sns = output_sns,
   review_path = file.path(out_dir, "approved_reviews.rds"),
-  cache_dir = cache_dir
+  cache_dir = cache_dir,
+  progress = FALSE
 )
-inventory <- result$inventory
-print(dplyr::count(inventory, role, kind, name = "files"))
 ```
 
 ### Direct identity confirmation
 
-**Identity matching**
-
-  (a) Match by timestamps and measurements.
-  (b) Omit the index and error flag from the identity comparison. Flagged readings and their flags carry forward in each selected file.
-  (c) Report timezone differences but do not use them as a deciding factor.
-
-For direct identity verification, the code looks for every saved reading, including repeated occurrences, in its original order within one readable block of a command or binary download record. It checks the sensor number in the header for that block and any connection identifier recorded for the matching readings. A cumulative log can contain several sensors, so the header associated with the matched readings matters. Timezone differences are counted for a direct match.
-
-In this context, a “Supported” file means **a download format the code knows how to read correctly**. Formats it cannot interpret get reported for review.
-
-**This function can take several minutes to complete depending on the number of files to check and the presence or absence of supporting documentation.**
+This check can take several minutes. It looks for every saved timestamp and measurement, including repeats, in order within one readable block of a command or binary download record. Direct confirmation (`direct_verified`) requires the block’s header, any connection identifier and the filename to agree on the sensor. The comparison omits the row index and error flag. The report records timezone differences and unreadable evidence. Selected exports retain their original rows and flags.
 
 ```{r check-direct-identity}
-identity_time <- system.time(result <- check_file_provenance_identity(result))
-identity_time
+result <- check_file_provenance_identity(result)
 ```
 
-There are three possible outcomes of the direct identity check:
-
-(1) Data provenance is explicitly confirmed using supporting documentation.
-(2) A data mismatch with the serial name in the data_ file is confirmed using supporting documentation or matching with data from a different sensor on the same or a different date.
-(3) No supporting documentation is available and the file is marked as data provenance unconfirmed. 
-
-Direct confirmation (`direct_verified`) requires a complete ordered match under one consistent sensor identity that agrees with the filename. An export can remain `unconfirmed` even when supporting records exist. The relevant records may be unreadable, may account for only part of the CSV, or may contain conflicting sensor identifiers. A complete match under a different sensor number can flag a filename mismatch. Conflicting identifiers can leave the file marked `unconfirmed` with a separate flag for manual review.
-
-Look at `observed_sns` and `reason` to see which sensor the download evidence supports for each file. The `deployment_note` marks unconfirmed exports whose sensor numbers are absent from deployment metadata; those files need no follow-up. Refresh the table with `show-direct-identity` without repeating the identity check.
-
-```{r show-direct-identity}
-identity <- result$files |>
-  dplyr::mutate(
-    deployment_note = dplyr::case_when(
-      identity == "unconfirmed" & !is.null(deployments) &
-        !is.na(filename_sn) & !filename_sn %in% deployments$sensor_sn ~
-        "SN absent from deployment metadata; no follow-up needed",
-      .default = ""
-    )
-  )
-print(dplyr::select(identity, file, filename_sn, identity, observed_sns, reason, deployment_note),
-      n = Inf, width = Inf)
-```
-
-A whole-file match does not prove that all downloaded readings were saved or the transfer completed, though this can be inferred from the dates within the file and the date of the site visit.
-
-The dates provide context for the expected recording span. A whole-file match accounts for every reading in the saved CSV. The download block may contain additional readings, as in the worked example above. Whether the transfer finished remains unknown from the match and visit date alone.
+A whole-file match accounts for the saved readings. The download block can contain additional readings, so transfer completeness remains unknown. An export can stay `unconfirmed` if evidence is missing, unreadable, partial or conflicting. A conflict affecting file selection appears in the review summary.
 
 ### Same-date copies and containment
 
-For files from the same day, the project checks whether their readings match or one file contains the other. The groups table shows where the choice still needs review.
-
-**Checking same-date copies** answers a separate question. Can one CSV account for every reading in another CSV for the same sensor and download date? The code first recognizes byte-identical copies and files with identical nonblank lines. For ordered containment, it compares all exported fields except the row index, including the timezone label and the error flag. A shorter file can be fully accounted for even if the longer file has additional readings between its rows. This comparison explains which copy to keep. The evidence for its sensor label is recorded separately.
+For each sensor and date, check for exact copies, files with identical nonblank lines and files that contain all readings of a shorter export in order. Containment compares every exported field except the row index, including the timezone label and error flag. The longer export can have additional readings between matches.
 
 ```{r resolve-same-date}
 result <- provenance_apply_decisions(result)
 result$stages <- c("inventory", "identity", "containment")
-same_date <- result$groups
-print(same_date, n = Inf)
-print(result$relations, n = Inf)
 ```
 
 ### Confirmed histories from other dates
 
-A confirmed download from a different date can help identify a file whose own download record is inconclusive. The history table shows which comparisons support the selection.
-
-For unconfirmed files, the workflow uses confirmed same-sensor exports from other dates to check whether either contains the other readings in order. Files marked unconfirmed retain that label but are not automatically assumed to be incorrect in terms of identity; missing confirmation alone needs no review. Byte-identical exact and padding-only-difference copies are skipped automatically. Only identity conflicts and unresolved file choices are flagged for manual review.
-
-The direction of the match matters. If a confirmed export for the same sensor from a different date contains every reading in the unconfirmed file in order, the file receives the label `history_supported`. In the other direction, `reference_in_target` means that the file being checked contains every reading from the confirmed reference in order. That check allows extra rows between matches as well as after the last match.
+If a confirmed export for the same sensor from another date contains every reading in an unconfirmed file in order, its identity becomes `history_supported`. In the reverse direction (`reference_in_target`), the reference confirms the overlap. For example, when a later download extends an older confirmed record, the additional readings proceed to QC if the later file is selected. Missing confirmation alone requires no decision.
 
 ```{r compare-confirmed-histories}
 result <- provenance_history(result)
 result <- provenance_apply_decisions(result)
 result$stages <- c("inventory", "identity", "containment", "history", "selection")
-history <- result$history
-print(history, n = Inf)
-print(result$groups, n = Inf)
 ```
 
-If the latest download begins with the complete confirmed history and adds only readings recorded afterward, those later readings are the expected continuation. The older file confirms the overlap. Once the newer file is selected, its later readings proceed to QC with the rest of the file and need no separate identity confirmation. The newer file can still carry the label `unconfirmed` because the older reference covers only part of it.
-
-### Report for review
-
-The report collects the evidence for any open decisions before you approve files in R. The final report also appears at the end of this preview.
+Save the detailed Markdown report and CSV evidence tables for review.
 
 ```{r write-review-report}
 report <- write_provenance_reports(result, out_dir)
-report
 ```
 
-## Review in R
+## Review summary {#review-in-r}
 
-Clear cases need no manual entry. For open cases, inspect the generated evidence and approve its suggested reason. Sensor corrections always require approval. Use a short reason when overriding a suggestion. Decisions are saved automatically in an R file and are checked against the input batch on rerun.
+### Are the files ready for `01b_`?
+
+Copy the selected exports, verify each copy against its source and save the inspection. The manifest lists the files that `01b_` can read.
+
+```{r write-provenance-results}
+output <- write_provenance_outputs(result, resolved_dir, out_dir, progress = FALSE)
+saveRDS(result, file.path(out_dir, "inspection_result.rds"))
+```
+
+```{r handoff-status, comment=NA}
+if (!output$complete) {
+  cat("Review required before 01b. The manifest is empty.\n")
+} else if (nrow(output$manifest) == 0L) {
+  cat("No exports were selected. 01b needs a nonempty manifest.\n")
+} else if (is.null(deployments)) {
+  cat("The manifest is complete. Set the deployment metadata file before running 01b.\n")
+} else {
+  cat("The manifest is ready for 01b.\n")
+}
+cat(sprintf("Exports inspected: %d. Files copied: %d. Files in the manifest: %d.\n",
+            nrow(result$files), nrow(output$copied), nrow(output$manifest)))
+```
+
+### Which decisions are open?
+
+To revisit a saved inspection in a fresh RStudio session, run `setup`, load `result <- readRDS(file.path(out_dir, "inspection_result.rds"))` in the Console and start here.
 
 ```{r review-cases}
 cases <- review_provenance(result)
-print(cases, n = Inf)
-```
-
-Run the following interactively after selecting a case. It is deliberately not evaluated while knitting. No CSV editing is required.
-
-```{r approve-reviewed-case, eval=FALSE}
-case_id <- cases$case_id[1]
-review_provenance(result, case_id)
-result <- approve_provenance_case(result, case_id)
-```
-
-For other choices, use `correct_provenance_identity(result, file_id, sensor_sn, reason)`, `choose_provenance_file(result, file_id, reason)`, or `exclude_provenance_file(result, file_id, reason)`. The IDs are in the R tables. Inspect `result$stale_reviews` when inputs have changed.
-
-For a proposed sensor correction, check the candidate identified by downloaded headers or supporting records against its positively confirmed histories. Full containment and agreement at shared times are reported separately; partial agreement does not establish the identity of the entire export.
-
-The automatic history check starts with the sensor number on the filename and looks for confirmed exports for that sensor on other dates. When the download evidence points to a different sensor, a reviewer can enter that candidate sensor number and compare the disputed file with its confirmed histories from other dates. The review table shows whether the whole file fits inside a reference and whether readings agree at the timestamps the two files share. A sensor-label correction requires explicit approval. Unconfirmed exports whose filename sensor is absent from the deployment metadata remain available as evidence and need no identity follow-up.
-
-```{r check-sensor-correction, eval=FALSE}
-file_id <- cases$file_id[1]
-sensor_sn <- cases$suggested_sn[1] # Or enter the candidate from the reviewed evidence.
-result <- check_provenance_identity(result, file_id, sensor_sn)
-print(result$identity_review_evidence, n = Inf)
-```
-
-After reviewing that evidence in R, run the correction explicitly with your reason. The output step below copies selected files under the corrected sensor number. Original downloads are unchanged.
-
-```{r approve-sensor-correction, eval=FALSE}
-result <- correct_provenance_identity(result, file_id, sensor_sn,
-  reason = "Describe the evidence reviewed for this correction")
-```
-
-## Copy selections and write reports
-
-Copies are verified against their source hashes. Clear selections are copied even when other groups remain open. The list used by `01b` stays empty until all required output decisions are settled. Supporting-only files do not block the run. Old unlisted output files cannot re-enter processing.
-
-```{r write-provenance-results}
-output <- write_provenance_outputs(result, resolved_dir, out_dir)
-saveRDS(result, file.path(out_dir, "inspection_result.rds"))
-if (!output$complete) {
-  message("Clear selections were copied. Review the remaining cases before running 01b_.")
+if (nrow(cases)) {
+  cases |>
+    dplyr::transmute(
+      number = dplyr::row_number(),
+      decision = dplyr::if_else(action == "identity", "Verify sensor label", "Choose or exclude an export"),
+      files = stringr::str_replace_all(file, stringr::fixed(" | "), ", "),
+      proposed_sensor = dplyr::coalesce(suggested_sn, "")
+    ) |>
+    knitr::kable(col.names = c("Case", "Decision", "Export(s)", "Proposed sensor"),
+                 caption = sprintf("Open decisions (%d)", nrow(cases)))
+} else {
+  cat("No open decisions.\n")
 }
 ```
 
-The Markdown report and detailed CSV tables are generated from the same R results. They are outputs, not review inputs. Identical exports from different download dates remain separately represented. File size and suffix alone never decide reliability; no reading-level conflict is resolved here.
+### No identity follow-up needed
 
-```{r show-provenance-report, results='asis'}
-cat(paste(readLines(output$report, warn = FALSE), collapse = "\n"))
+These unconfirmed exports have filename sensor numbers absent from the deployment metadata. They remain available as supporting evidence.
+
+```{r show-direct-identity}
+outside_deployment <- result$files |>
+  dplyr::filter(identity == "unconfirmed", disposition == "outside_output_scope",
+                !is.na(filename_sn), !filename_sn %in% result$output_sns) |>
+  dplyr::select(file, filename_sn)
+if (nrow(outside_deployment)) {
+  knitr::kable(outside_deployment, col.names = c("Unconfirmed export (no follow-up needed)", "Filename sensor"))
+} else {
+  cat("No exports in this category.\n")
+}
 ```
+
+### Inspect one case in RStudio
+
+Run `review-cases`, set `case_number` below to the number beside your case, then run `inspect-review-case`. This displays the evidence. You record a decision separately by running one of the decision chunks below in RStudio. Knitting skips these manual chunks.
+
+```{r inspect-review-case, eval=FALSE}
+case_number <- 1L  # Choose the case number shown above.
+case_id <- cases$case_id[case_number]
+evidence <- review_provenance(result, case_id)
+evidence$files |>
+  dplyr::select(file_id, file, identity, observed_sns, reason) |>
+  print(n = Inf, width = Inf)
+if (evidence$case$action == "select" && nrow(evidence$relations)) {
+  print(evidence$relations, n = Inf, width = Inf)
+}
+```
+
+The case also contains the matching download records (`evidence$direct_matches`), source rows (`evidence$examples`) and comparisons with other dates (`evidence$history`).
+
+**For a sensor label**, run `check-sensor-correction` to compare the suggested sensor with its confirmed histories. To check a different sensor, or enter one when there is no suggestion, replace `evidence$case$suggested_sn` on the `sensor_sn` line with `readline("Candidate sensor number: ")`. Run the chunk and enter the eight digits in the Console. The comparison shows whole-file matches and agreement at shared times separately.
+
+```{r check-sensor-correction, eval=FALSE}
+file_id <- evidence$case$file_id
+sensor_sn <- evidence$case$suggested_sn
+result <- check_provenance_identity(result, file_id, sensor_sn)
+result$identity_review_evidence |>
+  dplyr::filter(file_id == .env$file_id, proposed_sn == .env$sensor_sn) |>
+  print(n = Inf, width = Inf)
+```
+
+**Accept the suggestion.** If you agree with the original suggested sensor and its reason, run this chunk. It records the suggestion shown for the case.
+
+```{r accept-suggested-sensor, eval=FALSE}
+result <- approve_provenance_case(result, case_id)
+```
+
+**Record your own correction.** If you checked a different sensor or want to give your own reason, use this chunk instead. It records the `sensor_sn` from your most recent comparison for this case. The reviewed number applies to the output copy.
+
+```{r approve-sensor-correction, eval=FALSE}
+reason <- readline("What evidence supports this sensor number? ")
+result <- correct_provenance_identity(result, file_id, sensor_sn, reason)
+```
+
+**For a same-date file choice**, find the filename in the case evidence and copy the `file_id` from that row. Run just the chunk for your decision and answer its prompts in the Console.
+
+Run `choose-reviewed-file` to keep one export for that sensor and date.
+
+```{r choose-reviewed-file, eval=FALSE}
+file_id <- readline("File ID to keep: ")
+reason <- readline("Why keep this export? ")
+result <- choose_provenance_file(result, file_id, reason)
+```
+
+Run `exclude-reviewed-file` to exclude a particular export.
+
+```{r exclude-reviewed-file, eval=FALSE}
+file_id <- readline("File ID to exclude: ")
+reason <- readline("Why exclude this export? ")
+result <- exclude_provenance_file(result, file_id, reason)
+```
+
+**After each decision**, rerun `write-provenance-results`, `handoff-status` and `review-cases` in that order. Choose the next case from the refreshed list because its number can change. Decisions are saved in `approved_reviews.rds` and checked against the input batch on rerun. If inputs have changed, inspect `result$stale_reviews` for earlier decisions.
+
+The full report includes every export, the selection for each sensor and date, and the supporting comparisons and source-row examples. [Open the full Markdown report](01a_resolution_reports/file_provenance_report.md)

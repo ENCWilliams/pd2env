@@ -128,7 +128,7 @@ A full saved-file match does not establish that every downloaded reading was sav
 
 | Stage | Reports |
 |---|---|
-| `01a_` report | `file_provenance_report.md`, displayed in the notebook as well |
+| `01a_` report | `file_provenance_report.md` contains the full evidence. The notebook shows the open decisions and manifest status and links to the report. |
 | `01a_` identity and content | `empty_files_log.csv`, `identical_files_log.csv`, `file_identity_log.csv`, `downloaded_content_matches.csv`, `source_row_examples.csv` |
 | `01a_` review and selection | `same_date_resolution_log.csv`, `other_date_comparisons.csv`, `review_cases.csv`, `review_decisions.csv`, `selected_file_copies.csv` |
 | `01b_` row exclusions | `source_filter_log.csv`, `timestamp_exclusion_log.csv`, `deployment_exclusion_log.csv` |

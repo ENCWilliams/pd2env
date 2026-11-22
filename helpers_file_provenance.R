@@ -796,7 +796,7 @@ write_provenance_reports <- function(result, report_dir) {
   invisible(file.path(report_dir, "file_provenance_report.md"))
 }
 
-write_provenance_outputs <- function(result, resolved_dir, report_dir) {
+write_provenance_outputs <- function(result, resolved_dir, report_dir, progress = TRUE) {
   absolute_output <- if (grepl("^([A-Za-z]:|/|\\\\)", resolved_dir)) resolved_dir else file.path(getwd(), resolved_dir)
   absolute_output <- gsub("\\\\", "/", absolute_output)
   inside_source <- vapply(result$source_roots, function(root) {
@@ -832,7 +832,7 @@ write_provenance_outputs <- function(result, resolved_dir, report_dir) {
     manifest <- as.data.frame(copied[c("file", "serial", "download_date")])
     utils::write.csv(manifest, manifest_path, row.names = FALSE)
   }
-  provenance_counts("Output", copied_files = nrow(copied), unresolved_groups = sum(result$groups$status == "needs_review"),
+  if (progress) provenance_counts("Output", copied_files = nrow(copied), unresolved_groups = sum(result$groups$status == "needs_review"),
     files_in_completed_manifest = nrow(manifest))
   invisible(list(complete = complete, manifest = manifest, copied = copied,
     report = file.path(report_dir, "file_provenance_report.md")))
