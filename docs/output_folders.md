@@ -61,6 +61,8 @@ Report names such as `l1_summary.csv`, `l2_status.csv`, `corrections_status.csv`
 | `04_` | `04_growth_comparison/zero_growth/` | `results.rds`, `processing_status.csv`, `growth.csv`, `comparison.csv` and `growth_comparison.png` for treenetproc versus dendRoAnalyst zero-growth outputs. |
 | `04_` | `04_growth_comparison/stem_cycle/` | The same five filenames for dendrometeR versus dendRoAnalyst stem-cycle outputs. |
 
+The optional [03b weather export](../03b_dendRoAnalyst.Rmd#phase-weather) writes `phase_weather.csv` in each available dendRoAnalyst method folder. It records phase boundaries, measured temperature means and counts, rain totals, coverage and wet boundaries. Rerun the optional section to refresh these files after changing the saved phases or tower data.
+
 The standalone plots appear in the notebook or graphics device. Stage `04_` saves two PNGs using the reviewed `03a_` growth and the saved `03b_` and `03c_` results. Status files retain workflow blocks, native errors, warnings and cases with no returned output. [Native quantities and interpretation](growth_comparison.md)
 
 Appended demonstrations in all three `03_` notebooks use separate in-session objects and do not replace these files or create new pipeline export folders. Their chunks are skipped during knitting. The optional dendRoAnalyst Shiny application, if started manually, uses the ignored `03_dendRoAnalyst_output/` directory for its own working files. Keep any manually saved demonstration results private.

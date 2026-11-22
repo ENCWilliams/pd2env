@@ -63,9 +63,9 @@ Reruns replace the batch outputs. Other series continue if one series/package fa
 
 ## Environmental inputs
 
-`05_` joins treenetproc exports to FLUXNET. Planned native integrations are dendRoAnalyst's `read.climate()` and `dm_add_climate()`, and dendrometeR's `climate_seg()` after `cycle_stats()`.
+`05_` joins treenetproc exports to FLUXNET. The optional [03b phase-weather section](../03b_dendRoAnalyst.Rmd#phase-weather) uses `read.climate()` and `dm_add_climate()` for measured tower temperature. It checks rain coverage across each phase and withholds totals when a wet half-hour crosses a boundary. The planned `03c_` view will link quarter-hour phase observations to their tower intervals. Native `climate_seg()` requires environmental observations covering every required timestamp.
 
-The appended demonstrations in [03b](../03b_dendRoAnalyst.Rmd#package-demonstrations) and [03c](../03c_dendrometeR.Rmd#package-demonstrations) illustrate those native climate APIs with matching package datasets. They do not attach example climate to site observations, provide site results or complete the planned adapters. Extra daily statistics, growth fits, water-deficit indices and wavelet methods remain separate from the two `04_` comparisons.
+The appended demonstrations in [03b](../03b_dendRoAnalyst.Rmd#package-demonstrations) and [03c](../03c_dendrometeR.Rmd#package-demonstrations) illustrate native climate APIs with paired package datasets. Extra daily statistics, growth fits, water-deficit indices and wavelet methods remain separate from the two `04_` comparisons.
 
 ## Validation
 

@@ -17,6 +17,7 @@ This route calculates and saves both native methods for each selected series. Th
 | Zero-growth processing | `phase.zg()` separates growth and water-deficit phases |
 | Stem-cycle processing | `phase.sc()` identifies cycles and reports the magnitude of each phase |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, write files and plot the selected quantity |
+| Optional site weather | `dm_add_climate()` summarizes measured tower temperature for saved phases. Project code checks whether half-hour precipitation can be assigned to each phase. |
 | Additional demonstrations | Native gap plots, jump adjustment, daily statistics, stem cycles, drought indices, growth fits, wavelets and climate analyses |
 
 # Input preparation and gap review
@@ -114,6 +115,142 @@ The figures show dendRoAnalyst’s `ZG_phase$GRO` and its phase-3 increments in 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)
 plot_growth_comparison(stem_run)
+```
+
+# Optional tower weather for saved phases {#phase-weather}
+
+In a fresh RStudio session, run `setup`, then the chunks in this section in order. They use the standalone results already on disk. The selection, project clock and source checkpoint must match the saved batch. Each available method has its own table. Knitting skips this section.
+
+## Load the saved phase objects
+
+```{r load-weather-phases, eval=FALSE}
+analyst_dir <- here("03_dendRoAnalyst_output")
+weather_dirs <- c(zero_growth = analyst_dir, stem_cycle = file.path(analyst_dir, "stem_cycle"))
+available <- file.exists(file.path(weather_dirs, "results.rds"))
+if (any(!available)) message("Missing 03b results for: ", paste(names(weather_dirs)[!available], collapse = ", "),
+                             ". Run the method and the save-results chunk to include it.")
+weather_dirs <- weather_dirs[available]
+if (!length(weather_dirs)) stop("No standalone 03b phase results are available for weather review.")
+
+weather_ids <- process_series
+if (is.null(weather_ids)) {
+  format_status <- read_csv(file.path(package_input_dir, "format_status.csv"),
+                            col_types = cols(.default = col_character()))
+  weather_ids <- filter(format_status, package == "dendRoAnalyst")$series_id
+}
+weather_batch <- growth_batch_settings(weather_ids, process_period, precleaned_checkpoint_checksums(precleaned_dir))
+phase_runs <- imap(weather_dirs, function(directory, method) {
+  read_method_run(file.path(directory, "results.rds"), paste("03b_", method), weather_batch,
+                  growth_quantities[paste0("dendroanalyst_", method)])
+})
+```
+
+Each series keeps its saved method outcome, including series with no phase rows.
+
+```{r list-weather-outcomes, eval=FALSE}
+phase_sources <- imap_dfr(phase_runs, function(run, method) {
+  run$status %>%
+    transmute(method = .env$method, series_id, outcome, message,
+              phases = map(paste(series_id, package, sep = "/"), ~ pluck(run$results, .x, "phases")))
+})
+print(select(phase_sources, -phases))
+```
+
+## Read measured tower weather
+
+Read the half-hours once for both methods. For temperature, label each measured interval by its start on the project clock. For rain, retain both boundaries and the measured total in millimetres. A missing row, a gap-filled value or an unknown quality code leaves a gap in measured coverage.
+
+```{r read-phase-weather, eval=FALSE}
+weather_bounds <- as.POSIXct(weather_batch$period, tz = project_tz)
+print(tibble::lst(fluxnet_input_file, site_id, series = weather_ids, weather_bounds, project_tz_entered))
+tower_intervals <- read_tower_weather(fluxnet_input_file, weather_bounds, project_tz, project_utc_offset_minutes)
+air <- tower_intervals %>% filter(air_temp_qc == 0, is.finite(air_temp)) %>%
+  transmute(TIME = interval_start, air_temp)
+phase_climate <- if (nrow(air)) {
+  dendRoAnalyst::read.climate(air, time_col = "TIME", vars = "air_temp", tz = project_tz, verbose = FALSE)
+}
+measured_rain <- tower_intervals %>%
+  filter(precip_qc == 0, is.finite(precip), precip >= 0) %>%
+  select(interval_start, interval_end, precip)
+```
+
+## Attach temperature with dendRoAnalyst
+
+`dm_add_climate()` averages the measured air temperatures whose labels fall between native `Start` and `End`, **including both endpoints**. A label on a shared endpoint can contribute to both temperature means. `temperature_half_hours` counts the contributing measurements. A count of zero gives a missing mean. [Native climate summaries](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm_add_climate)
+
+```{r attach-phase-temperature, eval=FALSE}
+phase_temperature <- function(phases, method, climate) {
+  cycle_name <- if (method == "zero_growth") "ZG_cycle" else "SC_cycle"
+  cycles <- phases[[cycle_name]]
+  if (is.null(cycles) || !nrow(cycles)) {
+    empty_time <- as.POSIXct(character(), tz = project_tz)
+    return(tibble(phase = integer(), phase_start = empty_time, phase_end = empty_time,
+                  temperature_half_hours = integer(), mean_air_temp_c = double()))
+  }
+  if (is.null(climate)) {
+    cycles <- mutate(cycles, n_clim = 0L, air_temp_mean_phase = NA_real_)
+  } else {
+    with_air <- dendRoAnalyst::dm_add_climate(phases, climate, scale = "phase", mean_vars = "air_temp")
+    cycles <- with_air[[cycle_name]]
+  }
+  transmute(cycles, phase = Phases, phase_start = Start, phase_end = End,
+            temperature_half_hours = n_clim, mean_air_temp_c = air_temp_mean_phase)
+}
+
+phase_windows <- phase_sources %>%
+  mutate(windows = map2(phases, method, phase_temperature, climate = phase_climate)) %>%
+  select(-phases) %>%
+  unnest(windows, keep_empty = TRUE) %>%
+  mutate(phase_row = row_number(), phase_seconds = as.numeric(difftime(phase_end, phase_start, units = "secs")))
+```
+
+## Assign rain to phase intervals
+
+For rain, count only the time shared by the tower interval and the phase. An interval ending exactly at a phase start has zero overlap with that phase. If a wet interval straddles a phase boundary, the gauge cannot tell how much fell on either side. A measured zero establishes dry conditions on both sides. A phase receives a total when `rain_coverage` is `complete` and `wet_boundary` is `FALSE`. Incomplete coverage and a measured wet boundary can both occur in the same phase.
+
+```{r assign-phase-precipitation, eval=FALSE}
+rain_coverage <- phase_windows %>%
+  filter(phase_seconds > 0) %>%
+  select(phase_row, phase_start, phase_end) %>%
+  inner_join(measured_rain, by = join_by(phase_start < interval_end, phase_end > interval_start),
+             relationship = "many-to-many") %>%
+  mutate(overlap_seconds = as.numeric(difftime(pmin(phase_end, interval_end),
+                                               pmax(phase_start, interval_start), units = "secs")),
+         crosses_boundary = interval_start < phase_start | interval_end > phase_end) %>%
+  summarise(measured_seconds = sum(overlap_seconds),
+            wet_boundary = any(crosses_boundary & precip > 0),
+            contained_mm = sum(precip[!crosses_boundary]), .by = phase_row)
+
+phase_weather <- phase_windows %>%
+  left_join(rain_coverage, by = "phase_row") %>%
+  mutate(rain_coverage = case_when(is.na(phase_start) ~ "no phase",
+                                   phase_seconds == 0 ~ "no duration",
+                                   measured_seconds == phase_seconds ~ "complete",
+                                   .default = "incomplete"),
+         wet_boundary = if_else(phase_seconds > 0, coalesce(wet_boundary, FALSE), NA),
+         rain_mm = if_else(rain_coverage == "complete" & !wet_boundary, contained_mm, NA_real_)) %>%
+  select(method, series_id, phase, phase_start, phase_end, mean_air_temp_c, temperature_half_hours,
+         rain_mm, rain_coverage, wet_boundary, outcome, message)
+
+print(count(phase_weather, method, rain_coverage, wet_boundary, name = "rows"))
+print(head(phase_weather))
+```
+
+## Save the optional summaries
+
+Inspect `phase_weather` in RStudio. Run this last chunk to save `phase_weather.csv` beside each available method's native result. Phase times carry the site UTC offset. Rows without a native phase retain the series outcome.
+
+```{r save-phase-weather, eval=FALSE}
+if (nrow(tower_intervals)) {
+  iwalk(weather_dirs, function(directory, method_name) {
+    phase_weather %>%
+      filter(method == method_name) %>%
+      mutate(across(c(phase_start, phase_end), ~ format_project_iso8601(.x, project_tz))) %>%
+      write_csv(file.path(directory, "phase_weather.csv"), na = "")
+  })
+} else {
+  message("No tower intervals were loaded. Check the weather file and period before saving.")
+}
 ```
 
 # Additional package demonstrations {#package-demonstrations}
@@ -256,7 +393,7 @@ if (!is.null(analyst_demo_native)) {
 
 ## Climate joins using bundled paired examples
 
-The project does not yet prepare this package's site climate input. The following examples therefore use only the package's paired `gf_nepa17` and `ktm_clim_hourly` datasets, kept in a separate environment. They demonstrate APIs, not site results or a completed FLUXNET adapter. Keep their supplied clocks separate from the project's clock assumptions.
+For site observations, use [tower weather for saved phases](#phase-weather). The examples below use the package's paired `gf_nepa17` and `ktm_clim_hourly` datasets with their supplied clocks to illustrate additional climate analyses.
 
 ```{r demo-bundled-climate-inputs, eval=FALSE}
 analyst_demo_examples <- new.env()

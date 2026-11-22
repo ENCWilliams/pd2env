@@ -30,7 +30,7 @@ renv::status()
 
 Review reported differences, then restart R. Restore dependencies separately in each checkout. When changing dependencies, review [which source files renv scans](docs/project_setup.md#dependency-discovery) and the resulting lockfile.
 
-RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools45. The optional weather views in `01c_` and `03a_` and the `05_` environmental merge use Python through reticulate and share a standard-library FLUXNET interval reader. For interactive RStudio plots, select **AGG** under **Tools > Global Options > General > Graphics > Backend**.
+RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools45. The optional weather views in `01c_`, `03a_` and `03b_` share the Python FLUXNET interval reader with the `05_` environmental merge through reticulate. For interactive RStudio plots, select **AGG** under **Tools > Global Options > General > Graphics > Backend**.
 
 ## Shared stages
 
@@ -50,10 +50,10 @@ Before `02_`, choose `package_outputs`, `process_series` and `process_period` in
 | Route | Notebook and result |
 |---|---|
 | treenetproc | [03a](03a_treenetproc.Rmd): alignment, cleaning/review, manual corrections and export |
-| dendRoAnalyst | [03b](03b_dendRoAnalyst.Rmd) saves native zero-growth and stem-cycle results |
+| dendRoAnalyst | [03b](03b_dendRoAnalyst.Rmd) saves native zero-growth and stem-cycle results with optional [phase weather summaries](03b_dendRoAnalyst.Rmd#phase-weather) |
 | dendrometeR | [03c](03c_dendrometeR.Rmd): native stem-cycle processing |
 | Final method comparisons | After running all three `03_` notebooks for the same batch, run [04](04_compare_growth.Rmd) to compare their saved results |
-| Environmental merge | [05](05_merge_environmental_data.Rmd): reviewed `03a_` exports joined to FLUXNET; other package integrations are planned |
+| Environmental merge | [05](05_merge_environmental_data.Rmd) joins reviewed `03a_` exports to FLUXNET |
 
 Each `03_` notebook also includes optional demonstrations (`eval=FALSE`) for manual use. Bundled examples are labeled and separate from site results. Demonstration execution remains unverified.
 
