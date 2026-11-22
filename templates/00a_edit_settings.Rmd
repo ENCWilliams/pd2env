@@ -270,7 +270,7 @@ The cleaning section saves L2 data and screening plots in `03b_L2_output/` for r
 
 #### Manual corrections
 
-`corrections_csv` points to the private CSV where you record approved corrections in `03a_`. The default is `dendro_corrections.csv` in the project root.
+`corrections_csv` points to the private CSV where you record approved corrections in `03a_`. The default is `dendro_corrections.csv` in the project root. The [cleaning and review section](../03a_treenetproc.Rmd#record-corrections) prepares a missing file and offers an interactive table editor. Save your decisions there, then reload them in the manual-corrections section.
 
 ```{r treenetproc-correction-file}
 corrections_csv <- here::here("dendro_corrections.csv")

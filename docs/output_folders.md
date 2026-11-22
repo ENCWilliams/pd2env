@@ -42,7 +42,7 @@ The four sections of `03a_treenetproc.Rmd` keep the existing folder names below 
 | Created by | Folder | Contents |
 |---|---|---|
 | `03a_` alignment section | `03a_L1_output/` | `<series_id>_L1.rds` files containing native time-aligned data, and an `l1_summary.csv` report of row counts, dates and missing dendrometer/temperature values. L1 review plots display in the notebook or graphics device. The optional [sensor and tower temperature views](../03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature) display interactively. |
-| `03a_` cleaning section | `03b_L2_output/` | `<series_id>_L2.rds` files containing automatically cleaned native outputs; an `l2_status.csv` report; and saved screening pages named `<series_id>_L2_review_<period>.png`. Selected year/month detail views are displayed without separate exports by default. |
+| `03a_` cleaning section | `03b_L2_output/` | Automatically cleaned `<series_id>_L2.rds` files, the `l2_status.csv` report and one `<series_id>_L2_review_full.png` per series showing aligned and cleaned displacement with automatic cleaning flags. Year and month close-ups appear in the notebook. The optional native diagnostics open in RStudio. |
 | `03a_` corrections section | `03c_L2_corrected/` | Reviewed `<series_id>_L2corr.rds` files, `corrections_status.csv`, and a fixed `reviewed_batch.rds` with the batch settings, checkpoint, outcomes and fingerprints of successfully written files. Series without registry rows retain their native L2 values. |
 | `03a_` export section | `03d_dendro_output/` | The combined reviewed CSV and matching metadata, a growing-season CSV, run metadata and flag summaries, and PNG summaries of native growth and tree water deficit. This is the reviewed export consumed by `05_`. |
 
@@ -96,7 +96,7 @@ FLUXNET keeps its half-hourly rows even when `merge_reso = 60` selects hourly de
 | `.Rproj.user/` | Local RStudio project/session metadata, created by RStudio. |
 | `python/__pycache__/` | Compiled Python-module cache files if the local module is imported. |
 
-Project startup creates a missing private `00a_edit_settings.Rmd` from the public starter. The corrections section of `03a_` creates a missing correction registry with its header at `corrections_csv` (default `dendro_corrections.csv`). At their default locations, these are private root-level files rather than result folders.
+Project startup creates a missing private `00a_edit_settings.Rmd` from the public starter. During cleaning and review, `03a_` prepares the private correction CSV at `corrections_csv` (default `dendro_corrections.csv`). The manual-corrections section reloads the saved rows before applying them. Both private files default to the project root.
 
 Raw-download folders, the deployment CSV and the FLUXNET input are supplied by the user; the workflow does not download or populate them. Keep raw data and supporting download records under the same `raw_dendro_dir` parent, with subfolders as needed.
 

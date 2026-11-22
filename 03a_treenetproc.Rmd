@@ -37,6 +37,7 @@ source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
+source(here("helpers_figures.R"))
 source(here("helpers_dendro_review.R"))
 ```
 
@@ -342,33 +343,41 @@ rebuild_l2()
 
 ## Screen all series
 
-Review the full-record L1, L2, automatic changes, and tree water deficit (TWD). Screening PNGs are saved in `l2_dir`.
+Start with one project plot per series. Gray shows the aligned point dendrometer readings (L1) and blue shows the automatically cleaned readings (L2), both in µm. Red ticks along the time axis mark timestamps where treenetproc recorded a cleaning flag, including readings it removed. Look for steps that survive cleaning as well as changes the package made. Each full-record plot is saved in `l2_dir`.
 
-treenetproc draws these pages with `plot_proc_L2()`. A project helper selects and saves pages from the full record so correction IDs stay consistent when you zoom in.
+To review previously saved data in a fresh session, run `setup` and `l2-directories`, then start here. You can zoom in on a year or month below and open [treenetproc’s detailed diagnostics](#native-l2-diagnostics) for correction IDs, frost and tree water deficit.
 
 ![Stage 03a uses aligned (L1) and automatically cleaned (L2) records to review candidate corrections before export.](docs/treenetproc_review.png)
 
 [Editable Mermaid diagram](docs/workflow.md#review-treenetproc-corrections)
 
-```{r screening-overview, fig.width=11, fig.height=10, fig.keep="high"}
+```{r screening-overview, fig.width=10, fig.height=4, fig.keep="high"}
 for (id in l2_tree_ids) {
   screening_data <- read_dendro_review(id, l1_dir, l2_dir)
-  plot_dendro_review(screening_data$l1, screening_data$l2, tz = project_tz,
-                    export_dir = l2_dir) # NULL for inline plots only
+  overview <- plot_l2_overview(screening_data$readings, id, project_tz)
+  ggsave(file.path(l2_dir, paste0(id, "_L2_review_full.png")), plot = overview,
+         device = ragg::agg_png, width = 10, height = 4, dpi = 150)
+  print(overview)
 }
 ```
 
 ## Load review settings
 
-Set `review_tree` and `review_year` in `00a_edit_settings.Rmd` for detail plots. Leave them blank for full-record screening only.
+Set `review_tree` in `00a_edit_settings.Rmd` to inspect one saved series. Add `review_year` and optionally `review_months` for close-ups in the project time zone.
 
 ```{r review-settings}
 load_local_settings(settings = c("review_tree", "review_year", "review_months"))
 tibble::lst(review_tree, review_year, review_months)
-review_selected <- !is.null(review_tree) && !is.null(review_year)
-if (!review_selected) {
-  message("Set review_tree and review_year in 00a_edit_settings.Rmd for a detailed review.")
+if (!is.null(review_year)) {
+  stopifnot("review_year must be one whole calendar year." =
+              is.numeric(review_year) && length(review_year) == 1L &&
+              is.finite(review_year) && review_year == trunc(review_year))
 }
+if (length(review_months)) {
+  stopifnot("Choose a year and month numbers from 1 through 12." =
+              !is.null(review_year) && is.numeric(review_months) && all(review_months %in% 1:12))
+}
+review_selected <- !is.null(review_tree) && !is.null(review_year)
 ```
 
 ## Load the selected series
@@ -376,7 +385,7 @@ if (!review_selected) {
 Load the saved L1 and L2 for the chosen series so you can compare the same readings before and after automatic cleaning.
 
 ```{r review-data}
-if (review_selected) {
+if (!is.null(review_tree)) {
   stopifnot("review_tree must be one available series ID." =
               is.character(review_tree) && length(review_tree) == 1L &&
               review_tree %in% l2_tree_ids)
@@ -386,29 +395,88 @@ if (review_selected) {
 
 ## Review the selected year
 
-Inspect the year around a possible jump before choosing months for a closer look.
+Inspect the saved values around a possible jump before choosing months for a closer look. Each close-up fits its axes to the selected period and shows the saved displacement in µm.
 
-```{r annual-review, fig.width=11, fig.height=10, fig.keep="last"}
+```{r annual-review, fig.width=10, fig.height=4}
 if (review_selected) {
-  plot_dendro_review(review_data$l1, review_data$l2, year = review_year,
-                    tz = project_tz)
+  year_readings <- review_data$readings |>
+    filter(format(ts, "%Y", tz = project_tz) == as.character(review_year))
+  print(plot_l2_overview(year_readings, paste(review_tree, review_year), project_tz))
 }
 ```
 
 ## Review selected months
 
-Set `review_months` in `00a_edit_settings.Rmd` and rerun Load review settings and Review selected months. For a new tree or year, rerun Load review settings, Load the selected series and Review the selected year first.
+After changing the months in `00a_`, rerun `review-settings` and `monthly-review`. For a different series or year, rerun all four chunks from `review-settings` through `monthly-review`.
 
-```{r monthly-review, fig.width=11, fig.height=10, fig.keep="high"}
+```{r monthly-review, fig.width=10, fig.height=4, fig.keep="high"}
 if (review_selected && length(review_months)) {
-  plot_dendro_review(review_data$l1, review_data$l2, year = review_year,
-                    months = review_months, tz = project_tz)
+  for (month in sort(unique(review_months))) {
+    period <- sprintf("%04d-%02d", review_year, month)
+    month_readings <- review_data$readings |> filter(format(ts, "%Y-%m", tz = project_tz) == period)
+    print(plot_l2_overview(month_readings, paste(review_tree, period), project_tz))
+  }
 }
+```
+
+## Inspect native diagnostics {#native-l2-diagnostics}
+
+For treenetproc’s labeled changes, frost and tree water deficit panels, run `review-settings` and `review-data` for the selected series, then run this chunk manually. Browse the monthly pages and growth summary in RStudio. The package receives the entire saved series so its correction numbers correspond to the full history. Knitting skips this optional view.
+
+```{r native-l2-diagnostics, eval=FALSE, fig.width=11, fig.height=10}
+if (is.null(review_tree)) stop("Choose review_tree in 00a_ and rerun review-settings and review-data.")
+withr::with_options(list(warn = getOption("warn")), {
+  treenetproc::plot_proc_L2(dendro_L1 = review_data$l1, dendro_L2 = review_data$l2,
+                            plot_period = "monthly", plot_show = "all",
+                            plot_export = FALSE, tz = project_tz)
+})
 ```
 
 ## Record corrections
 
-Use exact series IDs and timestamps on the `r reso`-minute grid in `r project_tz_entered`. Record approved actions in the registry and keep other review decisions in local notes. [Correction fields and examples](#manual-corrections)
+Run `prepare-correction-file` to see the private CSV path from `00a_`. On first use it copies the five-column header from the [correction template](templates/dendro_corrections.csv). An existing file is ready to edit as it stands.
+
+```{r prepare-correction-file}
+if (!file.exists(corrections_csv)) {
+  dir.create(dirname(corrections_csv), recursive = TRUE, showWarnings = FALSE)
+  if (!file.copy(here("templates", "dendro_corrections.csv"), corrections_csv, overwrite = FALSE)) {
+    stop("Could not prepare the correction file at ", corrections_csv)
+  }
+}
+cat("Correction file:", corrections_csv, "\n")
+```
+
+To enter a decision in RStudio, run `edit-corrections` manually. Use one row per approved action and the five existing column names. Enter the exact series ID, `delete` or `force`, the timestamp(s) on the `r reso`-minute grid in `r project_tz_entered`, and your reason. A series needing no correction needs no row. [Actions, fields and examples](#manual-corrections)
+
+```{r edit-corrections, eval=FALSE}
+registry_version <- tools::md5sum(corrections_csv)
+saved_corrections <- read_csv(corrections_csv, col_types = cols(.default = col_character()),
+                              na = "", show_col_types = FALSE)
+correction_draft <- NULL
+correction_draft <- utils::edit(as.data.frame(saved_corrections), edit.row.names = FALSE)
+print(correction_draft)
+```
+
+Close the table editor and check the printed draft. Run `save-corrections` to save it, or run `edit-corrections` again to start from the file on disk. You can also edit and save the CSV directly. Knitting skips both manual chunks.
+
+```{r save-corrections, eval=FALSE}
+if (is.null(correction_draft) || !identical(names(correction_draft), names(saved_corrections))) {
+  stop("Reopen the editor and keep the original correction columns.")
+}
+if (!identical(registry_version, tools::md5sum(corrections_csv))) {
+  stop("The correction file changed. Reopen the editor to work from the saved version.")
+}
+draft_path <- tempfile("corrections-", tmpdir = dirname(corrections_csv), fileext = ".tmp")
+tryCatch({
+  write_csv(correction_draft, draft_path, na = "")
+  if (!file.rename(draft_path, corrections_csv)) {
+    stop("Could not replace the correction file. Close any program holding it open and retry.")
+  }
+}, finally = unlink(draft_path))
+cat("Saved", nrow(correction_draft), "approved correction row(s) to", corrections_csv, "\n")
+```
+
+Continue with [Read the registry](#read-the-registry) after setting up the correction directories below. Reload the CSV and check the displayed rows before running `apply-corrections`. A header-only CSV records zero actions.
 
 # Manual corrections (L2 to corrected L2) {#manual-corrections}
 
@@ -456,8 +524,6 @@ Correction IDs can change after reprocessing. Review changes that remain in L2 s
 Find the L2 files for the current selection and prepare a separate folder for the reviewed copies. This keeps the automatic L2 result available for comparison.
 
 ```{r correction-directories}
-l1_dir  <- l1_dir
-l2_dir  <- l2_dir
 dir.create(l2_corr_dir, showWarnings = FALSE, recursive = TRUE)
 
 l2_files <- treenetproc_stage_files(l2_dir, "_L2.rds")
@@ -473,20 +539,15 @@ print(paste("Found", length(l2_files), "L2 file(s). Series:",
 
 ## Read the registry
 
-A missing registry is created with its header. Invalid rows stop this step.
+Run `read-corrections` after each save. This chunk reads the CSV from disk, checks the actions against the selected series and displays the rows that `apply-corrections` will use.
 
 ```{r read-corrections}
+loaded_registry_version <- NULL
 if (!file.exists(corrections_csv)) {
-  dir.create(dirname(corrections_csv), recursive = TRUE, showWarnings = FALSE)
-  write_csv(
-    tibble(series = character(), type = character(),
-           date_start = character(), date_end = character(),
-           reason = character()),
-    corrections_csv
-  )
-  message("No corrections registry found -- created an empty one at ", corrections_csv)
+  stop("Missing correction file. Run prepare-correction-file in the cleaning and review section.")
 }
 
+registry_at_read <- tools::md5sum(corrections_csv)
 corrections <- read_csv(corrections_csv, col_types = cols(.default = col_character()))
 
 stopifnot(all(c("series", "type", "date_start", "date_end", "reason") %in% names(corrections)))
@@ -511,16 +572,21 @@ if (nrow(corrections) > 0) {
   }
 }
 
+loaded_registry_version <- registry_at_read
 print(as.data.frame(corrections))
 ```
 
 ## Apply and review
 
-The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first. Series without registry rows are saved unchanged.
+After checking the reloaded rows, run `apply-corrections`. The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first. Series without registry rows are saved unchanged.
 
 The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. This section also writes the batch, correction outcomes and fingerprints of the reviewed files for `04_`. If an older L2 file lacks its input batch, rerun `03a_` from alignment. Check for a failed series in the status table before exporting.
 
 ```{r apply-corrections, fig.width=11, fig.height=10, message=FALSE, warning=FALSE}
+if (!file.exists(corrections_csv) ||
+    !identical(get0("loaded_registry_version"), tools::md5sum(corrections_csv))) {
+  stop("Run read-corrections and review the saved rows before applying them.")
+}
 review_file <- file.path(l2_corr_dir, "reviewed_batch.rds")
 # An interrupted correction pass must not authorize files from an earlier pass.
 saveRDS(NULL, review_file)
@@ -591,7 +657,6 @@ When accepted, continue to [season timing, export and figures](#season-timing-ex
 # Season timing, export and figures {#season-timing-export-and-figures}
 
 ```{r export-figure-setup}
-source(here("helpers_figures.R"))
 theme_set(theme_paper())
 ```
 
