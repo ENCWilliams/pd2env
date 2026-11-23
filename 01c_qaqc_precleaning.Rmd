@@ -629,11 +629,14 @@ print(p_flags)
 
 ### Optional single-day weather detail {#compare-a-day-with-tower-weather}
 
-For a closer look, run `plot-qc-weather` interactively in RStudio. Set `weather_qc_day` and `weather_qc_series` in `00a_` to choose a local date and tree/organ IDs. Save and rerun just this chunk to change the view. The defaults show all available series on the first date with both dendrometer and tower data. Points show raw readings. The temperature and precipitation panels show values and quality for each reported half-hour. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value.
+Run this chunk in RStudio to inspect the first local date with both point dendrometer and tower data for all available series. To inspect another day or a subset of series, edit the first two lines below and rerun just this chunk. Enter a date as `"YYYY-MM-DD"` and use tree/organ IDs from the `01b_` manifest. The plot reuses the weather already loaded for the overview.
+
+Points show raw readings. The temperature and precipitation panels show values and quality for each reported half-hour. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value.
 
 ```{r plot-qc-weather, eval=FALSE, fig.width=12, fig.height=8}
-load_local_settings(settings = c("weather_qc_day", "weather_qc_series"))
-print(tibble::lst(weather_qc_day, weather_qc_series))
+weather_qc_day <- NULL
+weather_qc_series <- NULL
+
 if (nrow(weather_qc)) {
   signals <- filter(raw_readings, between(ts, weather_bounds[1], weather_bounds[2]))
   if (!is.null(weather_qc_series)) signals <- filter(signals, tree_id %in% weather_qc_series)
