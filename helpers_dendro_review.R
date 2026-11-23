@@ -34,3 +34,29 @@ plot_l2_overview <- function(readings, title, tz) {
          caption = "Red ticks mark automatic cleaning actions recorded by treenetproc.") +
     theme_paper() + theme(legend.position = "top")
 }
+
+# The reviewed history uses native L2 values at their recorded times.
+plot_reviewed_history <- function(l2, id, tz) {
+  panels <- c(value = "Displacement", max = "Displacement",
+              gro_yr = "Annual growth", twd = "Tree water deficit")
+  history <- l2 |>
+    dplyr::filter(series == id) |>
+    dplyr::select(ts, value, max, gro_yr, twd) |>
+    tidyr::pivot_longer(-ts, names_to = "field", values_to = "reading") |>
+    dplyr::mutate(panel = factor(panels[field], levels = unique(panels)),
+                  trace = dplyr::if_else(field == "gro_yr", paste(field, format(ts, "%Y", tz = tz)), field))
+  span <- lubridate::with_tz(range(history$ts), tz)
+  new_years <- seq(lubridate::floor_date(span[1], "year"), span[2], by = "year")
+  ggplot(history, aes(ts, reading, colour = field, group = trace)) +
+    geom_vline(xintercept = new_years[new_years > span[1]], colour = "grey65", linetype = "dashed") +
+    geom_line(linewidth = 0.45, na.rm = TRUE) +
+    facet_wrap(vars(panel), ncol = 1, scales = "free_y") +
+    scale_colour_manual(values = c(value = "#21618C", max = "#C35819", gro_yr = "#276749", twd = "#614478"),
+                        breaks = c("value", "max"), labels = c("Cleaned displacement", "Running maximum"),
+                        name = NULL) +
+    scale_x_datetime(timezone = tz, breaks = scales::breaks_pretty(n = 7),
+                     labels = scales::label_date_short(tz = tz), expand = expansion(mult = 0)) +
+    labs(title = paste("Reviewed treenetproc history for", id), x = paste("Time in", tz),
+         y = "Micrometres", caption = "Dashed lines mark January 1. Each panel has its own vertical scale.") +
+    theme_paper() + theme(legend.position = "top")
+}

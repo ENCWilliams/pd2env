@@ -201,7 +201,7 @@ series_to_exclude <- character()
 
 ### `02_` package inputs and processing window
 
-Before running `02_`, set `process_series` to choose the tree/organ streams you want to process and `process_period` to choose the date range. `02_` uses those choices to create the data files that each selected R package will read. The bounds are inclusive local timestamps in `project_tz`. Their `NULL` defaults retain the full record for export. The standalone packages and comparison require one growing season. Changing either selection requires rerunning `02_` onward.
+Before running `02_`, choose the tree/organ streams with `process_series` and the inclusive local timestamps with `process_period` in `project_tz`. Their `NULL` defaults retain the full record for export. For a three-package demonstration, choose one explicit continuous period after site-wide QC. Two growing seasons and the intervening winter let you see how the packages handle a year boundary. Changing the processing selection requires rerunning `02_` and the producing routes before `04_`.
 
 `process_series` lists the exact `series_id` values for the tree/organ streams you want to process, for example `c("tree_01t", "tree_01bl", "tree_01bu")`. A series ID combines the tree ID and an organ code: `t` for trunk, `b` for branch, `bl` for lower branch and `bu` for upper branch. Other organ labels use their first lowercase letter. Replacement point dendrometers on the same tree and organ share that series. Leave the site's deployment CSV complete; this selection keeps the other usable streams available in the shared checkpoint for future runs.
 
@@ -295,10 +295,16 @@ The export section writes the combined dendrometer export, matching metadata and
 
 ### `03b_` dendRoAnalyst, `03c_` dendrometeR and `04_` growth comparison
 
-Both standalone packages and the comparison use the series and period selected for `02_`. Gap filling is optional for dendRoAnalyst and dendrometeR. Review gaps in the selected growing season before enabling it.
+Both standalone packages and the comparison use the series and period selected for `02_`. Gap filling is optional for dendRoAnalyst and dendrometeR. Review gap lengths and the package's seasonal assumptions before enabling it across a winter.
 
 ```{r native-gap-filling}
 fill_package_gaps <- FALSE
+```
+
+`stem_cycle_zoom_period` controls only the extra `04_` stem-cycle figure. The default `NULL` shows up to seven days around the earliest saved increment, or the opening week if there are no increments. To override it, enter two inclusive local timestamps within `process_period`, for example `c("2030-06-10 00:00:00", "2030-06-15 23:59:59")`. Changing this view requires only the window and zoom chunks in `04_`.
+
+```{r stem-cycle-display-settings}
+stem_cycle_zoom_period <- NULL
 ```
 
 ### `05_` environmental merge

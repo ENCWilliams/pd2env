@@ -147,7 +147,7 @@ run_growth_tracks <- function(processors, series_ids = process_series,
 
 # A missing or interrupted handoff identifies the producing notebook.
 read_growth_source <- function(path, stage) {
-  if (!file.exists(path)) stop("Missing ", basename(path), ". Run ", stage, " before 04_.", call. = FALSE)
+  if (!file.exists(path)) stop("Missing ", basename(path), ". Run ", stage, " to create it.", call. = FALSE)
   run <- tryCatch(readRDS(path), error = function(e) {
     stop("Run ", stage, " to produce a readable ", basename(path), ". ", conditionMessage(e), call. = FALSE)
   })
@@ -184,8 +184,8 @@ read_method_run <- function(path, stage, expected, quantity) {
   run
 }
 
-# Read only successful files listed by the correction pass, preserving its failures as panel outcomes.
-read_reviewed_growth <- function(review, directory) {
+# A failed correction can leave an older L2 file in the same directory.
+reviewed_l2_files <- function(review, directory) {
   if (!all(c("tree_id", "status", "message", "file", "md5") %in% names(review$status)) ||
       !setequal(review$status$tree_id, review$settings$series_ids) ||
       anyDuplicated(review$status$tree_id) ||
@@ -193,11 +193,16 @@ read_reviewed_growth <- function(review, directory) {
     stop("Incomplete review outcomes. Rerun the 03a_ corrections section.", call. = FALSE)
   }
   files <- dplyr::filter(review$status, status %in% c("corrected", "unchanged"))
-  paths <- file.path(directory, files$file)
-  if (anyNA(files$md5) || !identical(unname(tools::md5sum(paths)), files$md5)) {
+  files$path <- file.path(directory, files$file)
+  if (anyNA(files$md5) || !identical(unname(tools::md5sum(files$path)), files$md5)) {
     stop("A reviewed L2 file is missing or has changed. Rerun the 03a_ corrections section.", call. = FALSE)
   }
-  native <- purrr::map2(paths, files$tree_id, function(path, id) {
+  files
+}
+
+read_reviewed_growth <- function(review, directory) {
+  files <- reviewed_l2_files(review, directory)
+  native <- purrr::map2(files$path, files$tree_id, function(path, id) {
     l2 <- readRDS(path)
     if (!all(c("series", "ts", "gro_yr") %in% names(l2)) ||
         !inherits(l2$ts, "POSIXct") || !is.numeric(l2$gro_yr) ||
@@ -250,9 +255,14 @@ save_growth_run <- function(run, directory) {
   }
 }
 
-plot_growth_comparison <- function(run) {
+plot_growth_comparison <- function(run, display_period = NULL) {
   x <- run$comparison
-  bounds <- as.POSIXct(run$settings$period, tz = run$settings$project_tz)
+  tz <- run$settings$project_tz
+  bounds <- as.POSIXct(run$settings$period, tz = tz)
+  if (!is.null(display_period)) {
+    bounds <- display_period
+    x <- dplyr::filter(x, ts >= bounds[1], ts <= bounds[2])
+  }
   midpoint <- bounds[1] + as.numeric(difftime(bounds[2], bounds[1], units = "secs")) / 2
   packages <- sort(unique(run$status$package))
   panels <- run$status |>
@@ -260,30 +270,41 @@ plot_growth_comparison <- function(run) {
                   package = factor(package, levels = packages), ts = midpoint, value = NA_real_)
   x$series_id <- factor(x$series_id, levels = run$settings$series_ids)
   x$package <- factor(x$package, levels = packages)
-  notes <- panels |>
-    dplyr::filter(outcome != "completed") |>
+  notes <- dplyr::filter(panels, outcome != "completed")
+  if (!is.null(display_period)) {
+    no_events <- dplyr::filter(panels, outcome == "completed") |>
+      dplyr::anti_join(dplyr::filter(x, is.finite(value)), by = c("series_id", "package"))
+    notes <- dplyr::bind_rows(notes, dplyr::mutate(no_events, outcome = "empty_window"))
+  }
+  notes <- notes |>
     dplyr::mutate(label_y = ifelse(package %in% x$package[is.finite(x$value)], Inf, 0),
                   label = dplyr::case_when(
       outcome == "workflow_blocked" ~ paste("Blocked by pd2env", step, sep = "\n"),
       outcome == "native_error" ~ paste("Native function error", step, sep = "\n"),
       outcome == "no_output" ~ "No relevant native output",
+      outcome == "empty_window" ~ "No increment ends\nin this window",
       outcome == "workflow_error" & !is.na(step) ~ paste("Workflow error", step, sep = "\n"),
       TRUE ~ "pd2env workflow error"))
   quantity_labels <- stats::setNames(stringr::str_wrap(unname(run$quantities), width = 22), names(run$quantities))
+  # Each treenetproc annual total starts a separate line. GRO keeps its full-history baseline.
+  lines <- dplyr::filter(x, kind == "line") |>
+    dplyr::mutate(trace = dplyr::if_else(package == "treenetproc" & output == "gro_yr",
+                                         format(ts, "%Y", tz = tz), as.character(package)))
   ggplot2::ggplot(panels, ggplot2::aes(ts, value, colour = package)) +
     ggplot2::geom_blank(na.rm = TRUE) +
-    ggplot2::geom_line(data = dplyr::filter(x, kind == "line"), linewidth = 0.6, na.rm = TRUE) +
+    ggplot2::geom_line(data = lines, ggplot2::aes(group = trace), linewidth = 0.6, na.rm = TRUE) +
     ggplot2::geom_point(data = dplyr::filter(x, kind == "point"), size = 1.2, na.rm = TRUE) +
     ggplot2::geom_text(data = notes, ggplot2::aes(x = ts, y = label_y, label = label),
                       inherit.aes = FALSE, vjust = 1.4, size = 2.6) +
     ggplot2::facet_grid(package ~ series_id, scales = "free_y", drop = FALSE,
                         labeller = ggplot2::labeller(package = quantity_labels)) +
-    ggplot2::scale_x_datetime(timezone = run$settings$project_tz, limits = bounds,
-                               breaks = scales::breaks_pretty(n = 4), date_labels = "%b %d",
+    ggplot2::scale_x_datetime(timezone = tz, limits = bounds,
+                               breaks = scales::breaks_pretty(n = 4), labels = scales::label_date_short(tz = tz),
                                expand = ggplot2::expansion(mult = 0)) +
     ggplot2::labs(x = paste0("Time (", run$settings$project_tz, ")"),
       y = "Native package output (units in row labels)", colour = NULL,
-      subtitle = paste(format(bounds[1], "%Y-%m-%d"), "to", format(bounds[2], "%Y-%m-%d")),
+      subtitle = paste(format(bounds, if (is.null(display_period)) "%Y-%m-%d" else "%Y-%m-%d %H:%M:%S",
+                              tz = tz), collapse = " to "),
       caption = "Panel notes identify unavailable outputs. Full messages and warnings: processing_status.csv.") +
     ggplot2::theme_bw(base_size = 10) + ggplot2::theme(legend.position = "none",
       strip.text.y = ggplot2::element_text(angle = 0), axis.text.x = ggplot2::element_text(size = 7))

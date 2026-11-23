@@ -31,6 +31,8 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
 
 Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
+For a multi-year comparison, export one continuous period across the winter so each route receives the preceding growing season. The shorter stem-cycle view is chosen later in `04_`.
+
 This project function prepares a separate input for each package. treenetproc gets a table per series with a temperature column. dendRoAnalyst gets one column per series in millimetres. dendrometeR gets regularly spaced rows in micrometres, with missing slots marked `NA`.
 
 ![Stage 02 applies the study selection once and formats the selected checkpoint observations independently for each requested package.](docs/package_input_split.png)

@@ -57,6 +57,30 @@ print(zero_growth$status)
 print(stem_cycle$status)
 ```
 
+## Choose the stem-cycle close-up
+
+This display window selects saved phase-3 increments by their native end times. The default shows seven days around the earliest reported increment, starting on its local date where the batch bounds allow. If neither method returned an increment, it starts at the beginning of the batch. Shorter batches use their full span. To inspect another interval, set `stem_cycle_zoom_period` in the private `00a_`, then rerun this chunk and `compare-stem-cycle-zoom`.
+
+```{r stem-cycle-window}
+load_local_settings(settings = "stem_cycle_zoom_period")
+batch_bounds <- as.POSIXct(stem_cycle$settings$period, tz = project_tz)
+if (is.null(stem_cycle_zoom_period)) {
+  events <- stem_cycle$comparison |>
+    filter(kind == "point", is.finite(value), between(ts, batch_bounds[1], batch_bounds[2]))
+  first_event <- if (nrow(events)) min(events$ts) else batch_bounds[1]
+  first_day <- floor_date(with_tz(first_event, project_tz), "day")
+  zoom_start <- max(batch_bounds[1], min(first_day, batch_bounds[2] - days(7)))
+  zoom_bounds <- c(zoom_start, min(batch_bounds[2], zoom_start + days(7)))
+} else {
+  zoom_bounds <- as.POSIXct(stem_cycle_zoom_period, format = "%Y-%m-%d %H:%M:%S", tz = project_tz)
+  if (length(zoom_bounds) != 2L || anyNA(zoom_bounds) || zoom_bounds[1] >= zoom_bounds[2] ||
+      zoom_bounds[1] < batch_bounds[1] || zoom_bounds[2] > batch_bounds[2]) {
+    stop("Set stem_cycle_zoom_period to two increasing local timestamps inside process_period.")
+  }
+}
+tibble::lst(stem_cycle_zoom_period, displayed_period = zoom_bounds, time_zone = project_tz)
+```
+
 ## Save the comparison tables
 
 Each pair keeps its source settings, native objects, values and outcomes. Both pairs are loaded and checked before writing either comparison.
@@ -73,6 +97,8 @@ The project draws both figures using values returned by the packages. A line fol
 
 Read each row in its native units and baseline. Every selected series stays visible, including workflow blocks, native errors, and absent events. Warnings and complete error messages are saved with the outcomes. The zero-growth plot shows growth lines; the stem-cycle plot shows native phase-3 increment magnitudes. Cycle boundaries can differ between packages. [Native output definitions](docs/growth_comparison.md)
 
+Across a January boundary, treenetproc begins a new `gro_yr` line for that calendar year. The dendRoAnalyst `GRO` line retains its running maximum across the processed record. Both full-period comparisons use the shared `process_period`.
+
 ```{r compare-zero-growth, fig.width=12, fig.height=6}
 p_zero <- plot_growth_comparison(zero_growth)
 p_zero
@@ -84,6 +110,14 @@ ggplot2::ggsave(file.path(out_dir, "zero_growth", "growth_comparison.png"), p_ze
 p_stem <- plot_growth_comparison(stem_cycle)
 p_stem
 ggplot2::ggsave(file.path(out_dir, "stem_cycle", "growth_comparison.png"), p_stem,
+               width = 12, height = 6, dpi = 150)
+```
+
+```{r compare-stem-cycle-zoom, fig.width=12, fig.height=6}
+p_stem_zoom <- plot_growth_comparison(stem_cycle, display_period = zoom_bounds) +
+  ggplot2::labs(title = "Stem-cycle increments by end time")
+print(p_stem_zoom)
+ggplot2::ggsave(file.path(out_dir, "stem_cycle", "stem_cycle_zoom.png"), p_stem_zoom,
                width = 12, height = 6, dpi = 150)
 ```
 

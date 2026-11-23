@@ -45,7 +45,7 @@ Stages create their output folders automatically. See [generated folders and con
 
 ## Choose what to run next
 
-Before `02_`, choose `package_outputs`, `process_series` and `process_period` in `00a_`. Use an explicit period for `03b_`, `03c_` and `04_`; treenetproc can use the full exported record. Review gaps and seasonal assumptions before enabling filling.
+Before `02_`, choose `package_outputs`, `process_series` and `process_period` in `00a_`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Review gaps and seasonal assumptions before enabling filling.
 
 | Route | Notebook and result |
 |---|---|

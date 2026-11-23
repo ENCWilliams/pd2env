@@ -652,6 +652,26 @@ cat("Wrote", sum(corr_status$status != "failed"), "corrected L2 file(s) to", l2_
 
 Reruns start from the original L2. After editing the CSV, rerun the registry and correction chunks, then review the status and native plots. The output flags include `fjump`, `del`, and `rev` for manual actions.
 
+## Read the reviewed history across years
+
+Follow one series through winter on a continuous time axis. The top panel shows cleaned displacement (`value`) and the highest displacement reached so far (`max`). The middle panel shows growth accumulated within each calendar year (`gro_yr`). The bottom panel shows the distance below the running maximum (`twd`). If the stem enters January below its previous peak, recovery toward that peak reduces the deficit. Growth accumulates once the stem exceeds the peak. [treenetproc calculations](https://github.com/treenet/treenetproc/blob/master/R/functions_L2.R#L529-L605)
+
+This project figure uses all timestamps in each successfully reviewed L2 file, including series that needed no correction. Its date axis spans the saved history independently of the annual and monthly review zooms. To redraw it in a fresh session, run `setup` and this chunk. The PNG for each series is saved beside its reviewed L2 file.
+
+```{r reviewed-history, fig.width=10, fig.height=7, fig.keep="high"}
+history_batch <- read_growth_source(file.path(l2_corr_dir, "reviewed_batch.rds"), "03a_ corrections")
+history_files <- reviewed_l2_files(history_batch, l2_corr_dir)
+print(history_batch$status[c("tree_id", "status")])
+for (i in seq_len(nrow(history_files))) {
+  id <- history_files$tree_id[i]
+  history_plot <- plot_reviewed_history(read_stage_rds(history_files$path[i]), id,
+                                       history_batch$settings$project_tz)
+  history_path <- report_path(paste0(id, "_reviewed_history.png"), dir = l2_corr_dir)
+  ggsave(history_path, history_plot, device = ragg::agg_png, width = 10, height = 7, dpi = 150)
+  print(history_plot)
+}
+```
+
 When accepted, continue to [season timing, export and figures](#season-timing-export-and-figures) and, if used, [05 Merge](05_merge_environmental_data.Rmd).
 
 # Season timing, export and figures {#season-timing-export-and-figures}
