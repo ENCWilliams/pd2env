@@ -347,7 +347,7 @@ Start with one project plot per series. Gray shows the aligned point dendrometer
 
 To review previously saved data in a fresh session, run `setup` and `l2-directories`, then start here. You can zoom in on a year or month below and open [treenetproc’s detailed diagnostics](#native-l2-diagnostics) for correction IDs, frost and tree water deficit.
 
-![Stage 03a uses aligned (L1) and automatically cleaned (L2) records to review candidate corrections before export.](docs/treenetproc_review.png)
+![Stage 03a uses aligned (L1) and automatically cleaned (L2) records to review candidate corrections before export.](docs/03a_treenetproc_review.png)
 
 [Editable Mermaid diagram](docs/workflow.md#review-treenetproc-corrections)
 

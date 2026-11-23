@@ -1,124 +1,184 @@
-# Workflow diagram
+# Workflow diagrams
 
-The overview below shows the earlier comparison inputs. Solid arrows show implemented routes and dashed arrows show planned work. For the current run, finish the three independent package routes, then compare their saved outputs in `04_`. The `05_` environmental merge is optional. [Current run order](../README.md#choose-what-to-run-next) · [Settings starter](../templates/00a_edit_settings.Rmd) · [Load and check settings](../00b_load_and_check_settings.Rmd)
+The main workflow runs from raw TOMST point dendrometer downloads through the package comparisons in `04_`. An export-only run can finish at `02_`. The dashed branch in the appendix figures shows the optional `05_` environmental merge. These diagrams describe the implemented code. Full integration and scientific validation remain open. [Run order](../README.md#choose-what-to-run-next) · [Generated files](output_folders.md)
+
+For the report, insert the linked PNGs at their original size and keep their proportions. Each is 300 dpi and fits within 6.5 × 8.4 inches on a portrait US Letter page. With one-inch margins, this leaves at least 0.6 inch for a caption.
+
+## Appendix A — Workflow overview
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":20,"rankSpacing":48,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    DEPLOY["Site deployment CSV<br/>Organ codes: trunk t, branch b, lower branch bl, upper branch bu"] --> SETUP["00b: load settings and validate deployments"]
-    OPEN["Open pd2env.Rproj<br/>Startup creates missing private settings"] --> LOCAL["00a: edit site and run settings<br/>Project-root notebook ignored by Git"]
-    STARTER["Public templates/00a_edit_settings.Rmd<br/>Defaults and setting explanations"] -->|copied on first open| LOCAL
-    STARTER -->|defaults for newly added settings| SETUP
-    LOCAL --> SETUP
-    SETUP --> SCREEN["01a: list inputs and empty exports<br/>Match each nonempty CSV to downloaded readings"]
-    RAW["Raw TOMST downloads and supporting files<br/>under raw_dendro_dir"] --> SCREEN
-    SCREEN --> CONTENT["01a: skip exact and padding-only copies<br/>Explain same-date ordered containment"]
-    CONTENT --> HISTORY["Unconfirmed file: find a confirmed same-sensor export on another date<br/>Check ordered containment in both directions"]
-    HISTORY --> REVIEW["Review conflicting identity, file choices and proposed SN corrections in R<br/>Keep full matches separate from partial history agreement"]
-    REVIEW --> RESOLVE["Copy selections under their reviewed sensor labels<br/>Keep unconfirmed labels explicit; preserve originals<br/>Write reports and complete the manifest when decisions are settled"]
-    RESOLVE --> SHARED["01b–01c: merge manifest-listed histories<br/>Assign deployments, review QA/QC, preclean"]
-    SHARED --> CHECK["Shared checkpoint<br/>Flag 0 by default, zero measurements retained<br/>Observed timestamps, dendrometer µm and T1 °C"]
-    CHECK --> SELECT{"02: select series and dates before widening/gridding<br/>package_outputs"}
-
-    SELECT -->|treenetproc| T["µm and T1 °C<br/>Per-series tables; character timestamps"]
-    SELECT -->|dendRoAnalyst| A["mm; wide table<br/>POSIXct Time; observed timestamps"]
-    SELECT -->|dendrometeR| D["µm; regular raw-cadence grid<br/>Missing measurements NA; no interpolation<br/>Incompatible series reported in format_status.csv"]
-
-    T --> TP["03a: treenetproc<br/>Sections: L1, L2, reviewed corrections, export<br/>reso defaults to instrument cadence; keep full-resolution outputs"]
-    CORR["Private correction CSV"] --> TP
-    TP -->|combined CSV and metadata in agg_dir| MERGE["05: select existing dendrometer boundary points<br/>merge_reso 30/60 min; no averaging<br/>Select FLUXNET columns and merge dates"]
-    AMF["AmeriFlux FLUXNET<br/>Intended source for all three tracks"] --> MERGE
-    MERGE --> END["Time-aligned dendrometer<br/>and environmental dataset"]
-
-    A --> AP["03b: dendRoAnalyst 2.0.0<br/>Native zero-growth processing"]
-    D --> DP["03c: dendrometeR<br/>Native phases and cycle statistics"]
-    AMF -.-> PREP["Planned shared environmental preparation<br/>Package-native input formats"]
-    PREP -.-> AP
-    PREP -.-> DP
-    T --> COMP["04_compare_growth<br/>Zero-growth: treenetproc / dendRoAnalyst phase.zg<br/>Stem-cycle: dendrometeR / dendRoAnalyst phase.sc"]
-    A --> COMP
-    D --> COMP
-    COMP --> PLOT["Two comparisons saved separately<br/>All selected series; native quantities in separate rows<br/>Workflow blocks, native errors, no-output outcomes and warnings retained"]
-    AP -.-> FUTURE["Planned environmental integration<br/>Architecture undecided"]
-    DP -.-> FUTURE
-    TP -->|optional, manual| DEMO["Appended native capability demonstrations<br/>Separate objects; skipped during knitting<br/>No outputs feed the processing or merge routes"]
-    AP -->|optional, manual| DEMO
-    DP -->|optional, manual| DEMO
-    EXAMPLES["Bundled paired climate examples<br/>Used only where site adapters are not prepared"] --> DEMO
+    accTitle: Appendix A. From TOMST downloads to package comparisons
+    raw["Raw TOMST downloads<br/>and site deployment records"] --> setup["00a_ Configure the site<br/>00b_ Validate settings and deployments"]
+    setup --> verify["01a_ Verify and select downloads"]
+    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review site-wide QC and save the checkpoint"]
+    prep --> fmt["02_ Select study series and dates<br/>Export inputs for each package"]
+    fmt --> tree["03a_ treenetproc<br/>Reviewed growth"]
+    fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
+    fmt --> meter["03c_ dendrometeR<br/>Stem cycles"]
+    tree -.-> merge["05_ Optional merge<br/>Reviewed points and FLUXNET"]
+    tree --> compare["04_ Compare saved results<br/>Zero growth and stem-cycle increments"]
+    analyst --> compare
+    meter --> compare
+    class compare,merge output
+    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
 ```
 
-The final comparisons use reviewed treenetproc growth, both saved dendRoAnalyst methods and saved dendrometeR stem-cycle outcomes. The reviewed treenetproc export also supplies the separate FLUXNET merge. [Native outputs](growth_comparison.md)
+[Download the overview figure (PNG)](appendix_a_workflow.png)
 
-Each package notebook keeps its current route first and appends optional demonstrations of native capabilities. Saved project results are preferred. Bundled climate examples are separate from site observations and do not implement the planned AmeriFlux routes. Their syntax and API use have been reviewed; execution and scientific validation remain pending.
+## Appendix B — Detailed workflow
 
-[Run order](../README.md) · [Deployments and reconciliation](deployment_metadata.md) · [Checkpoint and formats](precleaned_data.md) · [Native outputs](growth_comparison.md)
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":215,"nodeSpacing":18,"rankSpacing":18,"padding":12,"curve":"linear"}}}%%
+flowchart TD
+    accTitle: Appendix B. Data and decisions at each stage
+    settings["00a_ Set site options<br/>00b_ Validate settings and deployments"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
+    verify --> reconcile["01b_ Reconcile readings in UTC<br/>Assign by local deployment dates"]
+    reconcile --> qc["01c_ Review flags, signals and gaps<br/>Use tower rain for context when available"]
+    qc --> checkpoint["Save the dendrometer checkpoint<br/>Time, displacement, T1 and flag"]
+    checkpoint --> choose["02_ Select series, dates and packages<br/>Review coverage and export status"]
+    choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
+    choose --> ainput["dendRoAnalyst input<br/>Observed times, mm"]
+    choose --> dinput["dendrometeR input<br/>Instrument grid, µm"]
+    tinput --> tproc["03a_ Align and clean<br/>Save reviewed L2<br/>Optional T1–tower check"]
+    ainput --> aproc["03b_ Run phase.zg and phase.sc<br/>Save results and outcomes<br/>Optional weather by phase"]
+    dinput --> dproc["03c_ Run phase_def and cycle_stats<br/>Save phases, increments and outcomes<br/>Optional rain by observation"]
+    tproc -.-> env["05_ Optional merge<br/>Reviewed points and FLUXNET intervals"]
+    tproc --> zg["04_ Zero growth<br/>Annual growth and running maximum"]
+    aproc --> zg
+    aproc --> sc["04_ Stem cycles<br/>Full-period increments and close-up"]
+    dproc --> sc
+    class env,zg,sc output
+    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
+    classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
+```
+
+[Download the detailed figure (PNG)](appendix_b_workflow.png)
+
+All three packages start with independently formatted observations from the same checkpoint. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
+
+The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals. In `03a_`, tower air can be compared with sensor T1, the frost reference. In `03b_`, measured weather can be summarized for saved phases. In `03c_`, each observation can be linked to its original rain interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
+
+## Verify download identity and select exports
+
+The [01a_ decision diagram and file-selection rules](deployment_metadata.md#download-identity-and-file-selection-01a) cover sensor identity, competing exports and the completed manifest. [01a_download_identity.png](01a_download_identity.png) · [01a_download_identity.svg](01a_download_identity.svg)
 
 ## Reconcile readings and assign deployments
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":365,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    input["Read selected 01a downloads with their error flags.<br/>Check time zone labels separately for QC."]
-    input --> within{"Within one file, does<br/>the timestamp repeat?"}
-    within -->|No| single["Keep the single row with its flag."]
-    within -->|Yes| duplicates["Use flag-0 rows if present, otherwise use all repeats.<br/>For each field, take the most frequent value.<br/>Break ties by first occurrence."]
-    single --> valid
-    duplicates --> valid["Drop rows dated after their download in UTC."]
-    valid --> count["Across downloads, count support for each version<br/>at the same point dendrometer and timestamp."]
-    count --> highest{"Is there a tie for<br/>the highest count?"}
-    highest -->|No| best["Keep the sole or best-supported version."]
-    highest -->|Yes| earliest["Use the earliest download supporting a tied version.<br/>Mark the choice for review."]
-    best --> assign
-    earliest --> assign["Assign by sensor and site-local deployment date."]
-    assign -->|Outside usable dates| omit["Log the exclusion."]
-    assign -->|Unique series and time| handoff["Write the series with its flags.<br/>01c applies the selected flag filter."]
-    assign -->|Series and time collide| stopRun["Stop and review the<br/>deployment boundaries."]
+    accTitle: How 01b reconciles readings and assigns deployments
+    input["01b_ Read the selected downloads<br/>Parse UTC times and report time-zone labels per file"] --> within["Within a download at a repeated time, use flag 0 if present, otherwise all rows<br/>For each field use the most frequent eligible value<br/>Break field ties by first occurrence"]
+    within --> cutoff["Omit readings after the UTC download date"]
+    cutoff --> vote["Across downloads at each sensor and UTC time, use flag 0 if present, otherwise all records<br/>Count one vote per eligible download matching all measurements and the flag"]
+    vote --> tie{"Tie for most votes?"}
+    tie -->|Yes| early["Use the earliest supporting download<br/>Mark the tie for review"]
+    tie -->|No| best["Use the best-supported version"]
+    early --> zone["Within the winning version, prefer the configured zone code<br/>Otherwise keep the earliest supporting row"]
+    best --> zone
+    zone --> assign["Assign by sensor and site-local deployment dates"]
+    assign -->|Outside usable dates| exclusions["Log the exclusion"]
+    assign -->|Overlap or collision| stoprun["Stop for deployment review"]
+    assign -->|Unique assignment| save["Save the tree and organ series<br/>Carry flags into 01c_"]
+    class tie decision
+    class save output
+    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
+    classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
+
+A timestamp occurring once in a download keeps its row and flag. The per-download flag comparison shows how filtering would change duplicates and gaps before reconciliation. The final retained-flag filter is applied in `01c_`. [01b_reconcile_downloads.png](01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
 
 ## Decide what enters the QC checkpoint
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    review["Review signals, flags, missing values, gaps and structural checks.<br/>Choose the error flags to retain for this run."]
-    review --> series{"Exclude the whole<br/>series on QC grounds?"}
-    series -->|Yes| exclude["Record the series ID and reason.<br/>List it in the excluded manifest."]
-    series -->|No| keep["Retain the series and check each row."]
-    keep --> flag{"Keep this<br/>error flag?"}
-    flag -->|No| dropFlag["Omit the row.<br/>Count a flag exclusion."]
-    flag -->|Yes| measured{"Dendrometer value<br/>or T1 present?"}
-    measured -->|No| dropEmpty["Omit the row.<br/>Count both measurements missing."]
-    measured -->|Yes| save["Save the row at the observed time.<br/>A recorded zero counts."]
-    save --> checkpoint["Review the site-wide checkpoint and series status.<br/>Choose study streams and dates in 02."]
+    accTitle: How 01c decides what enters the QC checkpoint
+    raw["01c_ Review tree and organ series from 01b_<br/>Check structure, flags, signal and gaps at instrument cadence"]
+    rain["Optional tower precipitation<br/>Use the processing period or observed span, plus one day at each end"] -.-> context["Shade raw traces for rain, measured zero and unknown coverage"]
+    raw --> exclude{"Exclude the series<br/>on QC grounds?"}
+    context -.-> exclude
+    exclude -->|Yes| record["Record the excluded series and reason"]
+    exclude -->|No| rows["For each row in a retained series,<br/>check its flag first, then its measurements"]
+    rows -->|Flag excluded| omit["Count the flag exclusion"]
+    rows -->|Flag retained| has{"Displacement or T1 present?"}
+    has -->|No| missing["Count the row with both values missing"]
+    has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
+    keep --> checkpoint["Save the dendrometer-only checkpoint and per-series status"]
+    class exclude,has decision
+    class checkpoint output
+    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
+    classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
+
+The default checkpoint retains flag 0. The precipitation overview distinguishes measured rain, measured zero and unknown coverage. Its optional single-day detail reuses the loaded weather. Study series are selected after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
 
 ## Format three independent package inputs
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":180,"nodeSpacing":20,"rankSpacing":48,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    checkpoint["Read the reviewed 01c checkpoint."]
-    checkpoint --> selectStreams["Select tree–organ series, dates and packages in 00a.<br/>Apply the series and date filters before formatting."]
-    selectStreams --> tree["treenetproc<br/>One table per series<br/>Observed times<br/>Dendrometer in µm and T1 in °C"]
-    selectStreams --> analyst["dendRoAnalyst<br/>One column per series<br/>All observed times across series<br/>Dendrometer in mm"]
-    selectStreams --> meter["dendrometeR<br/>One column per on-grid series<br/>Instrument cadence, missing slots NA<br/>Dendrometer in µm"]
-    tree --> a["03a · Alignment and cleaning"]
-    analyst --> b["03b · Zero-growth processing"]
-    meter --> c["03c · Phases and cycle statistics"]
+    accTitle: How 02 formats independent package inputs
+    qc["02_ Read the reviewed 01c_ checkpoint<br/>and source manifests"] --> select["Apply process_series and process_period<br/>before widening or gridding"]
+    select --> packages["Format each requested package independently"]
+    packages --> tree["treenetproc<br/>Per-series observed times<br/>Displacement in µm<br/>T1 in °C"]
+    packages --> analyst["dendRoAnalyst<br/>Wide table at observed times<br/>Displacement in mm"]
+    packages --> meter["dendrometeR<br/>Wide instrument grid in µm<br/>Missing slots stay NA"]
+    tree --> review["Review usable spans and blocked series<br/>Read export_coverage.csv and format_status.csv"]
+    analyst --> review
+    meter --> review
+    review --> handoff["Finish with the exported inputs, or run<br/>the independent 03_ routes on the selected batch"]
+    class handoff output
+    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
 ```
+
+The dendrometeR export reports grid incompatibilities by series. For the final comparison, run all three packages on the same selection. [02_package_input_split.png](02_package_input_split.png) · [Package-input formats](precleaned_data.md#package-formatting)
 
 ## Review treenetproc corrections
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"16px","primaryColor":"#DDF2DE","primaryTextColor":"#174A2C","primaryBorderColor":"#578263","textColor":"#174A2C","lineColor":"#456E50","edgeLabelBackground":"#FFFFFF"},"flowchart":{"htmlLabels":true,"diagramPadding":12,"nodeSpacing":22,"rankSpacing":30,"padding":13,"curve":"linear","wrappingWidth":440}}}%%
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":300,"nodeSpacing":55,"rankSpacing":20,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    screen["Compare aligned L1 and automatic L2, flagged changes<br/>and tree water deficit. Zoom to a year or month as needed."]
-    screen --> finding{"What does the<br/>evidence support?"}
-    finding -->|Plausible or uncertain signal| keep["Note the decision.<br/>Carry automatic L2 forward."]
-    finding -->|Invalid interval or lasting offset| edit["Add or revise the registry entry.<br/>Use delete for an interval or force for an offset."]
-    finding -->|Undo an automatic correction| reverse["Document a separate native reverse call<br/>using the current correction ID."]
-    edit --> apply["Apply the registry to the original L2.<br/>Check the status and native plots."]
-    apply --> accepted{"Accept the<br/>correction?"}
-    accepted -->|No| edit
-    accepted -->|Yes| export["Export the reviewed series at processing resolution."]
-    keep --> export
+    accTitle: How 03a reviews treenetproc outputs before comparison and export
+    align["03a_ Align displacement and T1 to L1 at the configured cadence<br/>Run native L2 cleaning and retain its flags"] --> screen["Compare L1, L2 and flags<br/>Inspect a year, month or native diagnostic as needed"]
+    screen --> needs{"Does the series need<br/>a registry correction?"}
+    needs -->|Yes| draft["Enter delete or force with dates and reason<br/>Save and reload the private registry"]
+    needs -->|No| keep["Accept automatic L2 for this series"]
+    draft --> apply["Apply saved decisions to the original L2<br/>Review correction status and series history"]
+    keep --> apply
+    apply -->|Revise| draft
+    apply --> batch["Save batch outcomes and successful reviewed files"]
+    batch --> compare["04_ Comparison<br/>Read reviewed annual growth"]
+    batch --> export["03a_ Full-resolution export<br/>The combined CSV and metadata can feed 05_"]
+    class needs decision
+    class compare,export output
+    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
+    classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
+
+A native `reverse` action requires separate review using the current correction ID. The registry accepts `delete` and `force`. The reviewed-history figure shows cleaned displacement, the running maximum, annual growth and tree water deficit across years. [03a_treenetproc_review.png](03a_treenetproc_review.png) · [Correction decisions](../03a_treenetproc.Rmd#manual-corrections)
+
+## Align reviewed points with FLUXNET intervals
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":215,"nodeSpacing":55,"rankSpacing":20,"padding":12,"curve":"linear"}}}%%
+flowchart TD
+    accTitle: How 05 joins a reviewed noon point to a tower interval
+    point["05_ Read the reviewed 03a_ export and metadata<br/>Select existing points at :00 and :30 for 30 min, or :00 for 60 min"]
+    tower["Read the FLUXNET half-hours<br/>Keep both interval boundaries"] --> anchor{"Which boundary is the join key?"}
+    anchor -->|Start| start["12:00 begins the interval<br/>12:00–12:30"]
+    anchor -->|End| finish["12:00 ends the interval<br/>11:30–12:00"]
+    start --> match["Use the selected interval for 12:00"]
+    finish --> match
+    point --> join["Join the noon point on the configured clock<br/>Use the inclusive merge period"]
+    match --> join
+    join --> outputfile["Save the joined table and coverage reports<br/>Unmatched rows retain missing values"]
+    class anchor decision
+    class outputfile output
+    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
+    classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
+```
+
+The example uses site-local times. The default interval anchor is provisionally `start`. Selection preserves the measured dendrometer values and their full-resolution source. Tower half-hours remain in the combined output even at hourly dendrometer spacing. [05_environmental_merge.png](05_environmental_merge.png) · [Alignment choices](../05_merge_environmental_data.Rmd#inputs-and-alignment)

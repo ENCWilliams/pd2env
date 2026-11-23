@@ -85,7 +85,7 @@ The code in this stage does the following:
   (2) Flag empty ones.
   (3) Check sensor identities and compare copies and reading sequences before selecting exports. 
 
-![Download identity and file selection from raw exports to the completed 01b manifest.](docs/download_identity.png)
+![Stage 01a verifies download identity and selects files for the completed 01b manifest.](docs/01a_download_identity.png)
 
 [Mermaid source and file-selection rules](docs/deployment_metadata.md#download-identity-and-file-selection-01a)
 

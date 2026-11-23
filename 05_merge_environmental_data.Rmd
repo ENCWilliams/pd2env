@@ -35,6 +35,10 @@ Keep the reviewed export at its processing resolution, `reso`. `merge_reso` sele
 
 FLUXNET retains its half-hourly rows at either merge setting, so the combined table can include environmental rows without a dendrometer point. Both FLUXNET boundaries receive the fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with `TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the join key without shifting timestamps. The default `start` is provisional.
 
+![Stage 05 joins a reviewed noon point to the preceding or following FLUXNET half-hour according to the interval anchor.](docs/05_environmental_merge.png)
+
+[Editable Mermaid diagram](docs/workflow.md#align-reviewed-points-with-fluxnet-intervals)
+
 ```{r merge-resolution}
 validate_merge_resolution(merge_reso)
 ```

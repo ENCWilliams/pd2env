@@ -162,7 +162,7 @@ Among the records still under consideration, each download gets one vote. Record
 
 Prefer the configured site time zone label only among rows that match the chosen version exactly on all three temperature fields (`t1`, `t2`, `t3`), displacement (`value`), channel 8 (`ch8`) and the error flag (`errflag`). Take the earliest matching row with that label if one is available. Otherwise, keep the earliest supporting row with its recorded label. The UTC timestamp stays as recorded. The time zone QC report summarizes the original labels in each file.
 
-![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/reconcile_downloads.png)
+![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/01b_reconcile_downloads.png)
 
 [Editable Mermaid diagram](docs/workflow.md#reconcile-readings-and-assign-deployments)
 

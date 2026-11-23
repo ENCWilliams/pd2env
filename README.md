@@ -67,7 +67,7 @@ treenetproc processing follows instrument cadence by default. The merge separate
 
 ## Reference
 
-[Setup and maintenance](docs/project_setup.md) · [Workflow diagram](docs/workflow.md) · [Generated folders and contents](docs/output_folders.md) · [Deployments and reconciliation](docs/deployment_metadata.md) · [Checkpoint and export formats](docs/precleaned_data.md) · [Native growth outputs](docs/growth_comparison.md) · [Preprocessing comparison plan](docs/preprocessing_comparison.md)
+[Setup and maintenance](docs/project_setup.md) · [Workflow diagrams and report appendices](docs/workflow.md) · [Generated folders and contents](docs/output_folders.md) · [Deployments and reconciliation](docs/deployment_metadata.md) · [Checkpoint and export formats](docs/precleaned_data.md) · [Native growth outputs](docs/growth_comparison.md) · [Preprocessing comparison plan](docs/preprocessing_comparison.md)
 
 ## License and reuse
 
