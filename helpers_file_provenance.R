@@ -710,6 +710,73 @@ correct_provenance_identity <- function(result, file_id, sensor_sn, reason) prov
 choose_provenance_file <- function(result, file_id, reason) provenance_record_decision(result, file_id, "select", NA_character_, reason)
 exclude_provenance_file <- function(result, file_id, reason) provenance_record_decision(result, file_id, "exclude", NA_character_, reason)
 
+# Use the same short evidence tables in the knitted report and the interactive review.
+provenance_case_tables <- function(evidence) {
+  files <- evidence$files
+  if (anyDuplicated(files$file)) files$file <- files$path
+  tables <- list("Exports" = dplyr::select(files, export = file, readings = records,
+    recorded_sensor = observed_sns, reason))
+  problems <- files |>
+    dplyr::filter(invalid_rows > 0 | nzchar(read_problem)) |>
+    dplyr::select(export = file, invalid_rows, read_problem)
+  if (nrow(problems)) tables[["Input problems"]] <- problems
+  if (evidence$case$action == "identity" && nrow(evidence$direct_matches)) {
+    tables[["Download records matching the whole export"]] <- evidence$direct_matches |>
+      dplyr::transmute(export = files$file[match(file_id, files$file_id)], recorded_sn,
+        connection_sns, saved_records, downloaded_records)
+  }
+  if (nrow(evidence$relations)) {
+    comparisons <- evidence$relations |>
+      dplyr::filter(file_a %in% files$file_id, file_b %in% files$file_id) |>
+      dplyr::transmute(first_export = files$file[match(file_a, files$file_id)],
+        second_export = files$file[match(file_b, files$file_id)], finding, skip_reason)
+    if (nrow(comparisons)) tables[["Same-date comparison"]] <- comparisons
+  }
+  tables
+}
+
+# Offer the actions that apply to the selected case.
+review_provenance_decision <- function(result, evidence) {
+  case <- evidence$case
+  files <- evidence$files
+  action <- if (case$action == "identity") "Check a sensor label" else "Keep one export for this date"
+  choice <- utils::menu(c(action, "Exclude an export"), title = "Choose an action, or enter 0 to leave this case open.")
+  if (choice == 0L) return(result)
+
+  if (choice == 1L && case$action == "identity") {
+    sensor <- case$suggested_sn
+    prompt <- if (is.na(sensor)) "Candidate sensor number (blank to cancel): " else
+      paste0("Candidate sensor number (Enter for ", sensor, "): ")
+    entered <- trimws(readline(prompt))
+    if (nzchar(entered)) sensor <- entered
+    if (is.na(sensor)) return(result)
+    result <- check_provenance_identity(result, case$file_id, sensor)
+    result$identity_review_evidence |>
+      dplyr::filter(file_id == case$file_id, proposed_sn == sensor) |>
+      print(n = Inf, width = Inf)
+    if (utils::menu(paste("Use sensor", sensor, "for", case$file), title = "Enter 0 to leave the label open.") == 0L) return(result)
+    if (identical(sensor, case$suggested_sn)) {
+      cat("Suggested reason:", case$suggested_reason, "\n")
+      reason <- trimws(readline("Reason (Enter to use the suggestion): "))
+      if (!nzchar(reason)) return(approve_provenance_case(result, case$case_id))
+    } else {
+      reason <- trimws(readline("Reason for this label (blank to cancel): "))
+      if (!nzchar(reason)) return(result)
+    }
+    return(correct_provenance_identity(result, case$file_id, sensor, reason))
+  }
+
+  candidates <- dplyr::filter(files, eligible, !empty, !review_excluded, disposition != "redundant")
+  labels <- if (anyDuplicated(candidates$file)) candidates$path else candidates$file
+  verb <- if (choice == 1L) "keep" else "exclude"
+  at <- utils::menu(labels, title = paste("Choose the export to", verb, "or enter 0 to cancel."))
+  if (at == 0L) return(result)
+  reason <- trimws(readline(paste0("Reason to ", verb, " ", labels[at], " (blank to cancel): ")))
+  if (!nzchar(reason)) return(result)
+  if (choice == 1L) return(choose_provenance_file(result, candidates$file_id[at], reason))
+  exclude_provenance_file(result, candidates$file_id[at], reason)
+}
+
 provenance_assert_sources <- function(result, hashes = TRUE) {
   info <- file.info(result$inventory$path)[c("size", "mtime")]
   if (!identical(info, result$state$source_info)) stop("An input changed or disappeared. Rerun inspection and review.")
@@ -784,7 +851,8 @@ write_provenance_reports <- function(result, report_dir) {
     "## Other-date evidence", "", "Only positively confirmed same-sensor exports from other dates are references. Ordered containment is checked in both directions using recorded times and measurements. Complete target containment supports its identity; reverse containment confirms only the shared history. Missing confirmation alone does not require review.", "",
     provenance_markdown_table(result$history), "", "### Other-date source-row examples", "",
     provenance_markdown_table(result$history_examples), "", "## Decisions needing review", "",
-    provenance_markdown_table(review_provenance(result)), "", "## sensor correction evidence", "",
+    provenance_markdown_table(review_provenance(result)), "",
+    "For a choice between same-date exports, open the companion `same_date_<sensor>_<date>.html` in this folder. The 01a notebook generates it when displaying the open cases or inspecting a saved case in RStudio. It compares the alternatives and links to the readings and sensor-match tables.", "", "## sensor correction evidence", "",
     "Candidate checks do not approve a correction. Shared-time agreement does not confirm the entire file. Review the evidence in R before correcting the sensor label and copying the file.", "",
     provenance_markdown_table(result$identity_review_evidence), "", "## Limits and skipped checks", "",
     "- Empty and already explained files do not require further history comparisons.",
@@ -836,4 +904,23 @@ write_provenance_outputs <- function(result, resolved_dir, report_dir, progress 
     files_in_completed_manifest = nrow(manifest))
   invisible(list(complete = complete, manifest = manifest, copied = copied,
     report = file.path(report_dir, "file_provenance_report.md")))
+}
+
+# Save the review and explain whether the next stage has a usable list of files.
+save_provenance_handoff <- function(result, resolved_dir, report_dir) {
+  output <- write_provenance_outputs(result, resolved_dir, report_dir, progress = FALSE)
+  saveRDS(result, file.path(report_dir, "inspection_result.rds"))
+  open <- nrow(review_provenance(result))
+  cat(sprintf("%d exports inspected. %d files copied. %d files in the manifest.\n",
+              nrow(result$files), nrow(output$copied), nrow(output$manifest)))
+  if (!output$complete) {
+    cat(sprintf("Review required before 01b. Open decisions: %d. The manifest stays empty until review is complete.\n", open))
+  } else if (!nrow(output$manifest)) {
+    cat("No exports were selected. 01b needs a nonempty manifest.\n")
+  } else if (is.null(result$output_sns)) {
+    cat("The manifest is complete. Set the deployment metadata file before running 01b.\n")
+  } else {
+    cat("The manifest is ready for 01b.\n")
+  }
+  invisible(output)
 }

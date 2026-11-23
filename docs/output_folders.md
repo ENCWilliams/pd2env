@@ -23,6 +23,8 @@ The two copy-folder names in `01c_` do not represent an automatic pass/fail deci
 
 `01a_` can copy clear selections while other cases remain open, but its completed manifest stays empty until the required output decisions are settled. Folder contents alone therefore do not establish that the next stage is ready. [Download review reports](deployment_metadata.md#reports-to-review)
 
+Each open same-date choice between multiple exports also produces a private `same_date_<sensor>_<date>.html` in `01a_resolution_reports/`. Open it to compare the consequences of keeping each export. Its `_readings.csv` lists the individual readings, comparisons and source rows. Its `_sensor_matches.csv` traces ordered runs to reference files, sensor labels and connection tags. The report is refreshed when the scan runs or the case is inspected in RStudio. A saved report can be revisited after a decision. The current list of open cases is in `review_cases.csv`.
+
 ## Package inputs: `02_`
 
 `02_package_inputs/` contains shared `input_settings.csv`, `checkpoint_checksums.csv`, `export_coverage.csv`, `format_status.csv`, and copies of the checkpoint's series/deployment manifests and precleaning status. Its package subfolders are created for the formats selected in `package_outputs`.

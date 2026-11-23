@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to "show" to open this HTML with the R code visible.
 ---
 
-This stage checks download identity and selects one export per point dendrometer and download date. Run the chunks in order for a new inspection. To see what needs a decision and whether the selected files are ready for `01b_`, [jump to the review summary](#review-in-r).
+This stage checks which point dendrometer produced each download and selects one export per instrument and date. Run the notebook from the top for a new scan. Read the [inspection summary](#review-in-r) to see whether `01b_` can start. If you already ran the scan, go straight to [Review an open case in RStudio](#inspect-one-case-in-rstudio).
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -16,6 +16,7 @@ source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 source(here("helpers_provenance_packets.R"))
 source(here("helpers_file_provenance.R"))
+source(here("helpers_same_date_review.R"))
 resolved_dir <- here("01a_same_date_resolved")
 out_dir <- here("01a_resolution_reports")
 ```
@@ -136,61 +137,103 @@ result <- provenance_apply_decisions(result)
 result$stages <- c("inventory", "identity", "containment", "history", "selection")
 ```
 
-Save the detailed Markdown report and CSV evidence tables for review.
-
-```{r write-review-report}
-report <- write_provenance_reports(result, out_dir)
-```
-
-## Review summary {#review-in-r}
+## Review the inspection {#review-in-r}
 
 ### Are the files ready for `01b_`?
 
-Copy the selected exports, verify each copy against its source and save the inspection. The manifest lists the files that `01b_` can read.
+The scan copies the exports it can already select and saves the evidence. The manifest is the list of files `01b_` will read. When a decision is open, the list stays empty even if the folder already contains copies.
 
-```{r write-provenance-results}
-output <- write_provenance_outputs(result, resolved_dir, out_dir, progress = FALSE)
-saveRDS(result, file.path(out_dir, "inspection_result.rds"))
-```
-
-```{r handoff-status, comment=NA}
-if (!output$complete) {
-  cat("Review required before 01b. The manifest is empty.\n")
-} else if (nrow(output$manifest) == 0L) {
-  cat("No exports were selected. 01b needs a nonempty manifest.\n")
-} else if (is.null(deployments)) {
-  cat("The manifest is complete. Set the deployment metadata file before running 01b.\n")
-} else {
-  cat("The manifest is ready for 01b.\n")
-}
-cat(sprintf("Exports inspected: %d. Files copied: %d. Files in the manifest: %d.\n",
-            nrow(result$files), nrow(output$copied), nrow(output$manifest)))
+```{r write-provenance-results, comment=NA}
+output <- save_provenance_handoff(result, resolved_dir, out_dir)
 ```
 
 ### Which decisions are open?
 
-To revisit a saved inspection in a fresh RStudio session, run `setup`, load `result <- readRDS(file.path(out_dir, "inspection_result.rds"))` in the Console and start here.
+In the HTML report, expand a case to read its evidence. For a sensor-label question, compare the filename with the sensor recorded in the download. For a same-date choice, read the row for the file you would keep. It shows how many readings agree, how many differ at shared times and how many timestamps the other file alone contains. Compare those timestamps with the sensor evidence before choosing. The linked case report includes the detailed CSVs.
 
-```{r review-cases}
+```{r review-cases, results='asis'}
 cases <- review_provenance(result)
-if (nrow(cases)) {
-  cases |>
-    dplyr::transmute(
-      number = dplyr::row_number(),
-      decision = dplyr::if_else(action == "identity", "Verify sensor label", "Choose or exclude an export"),
-      files = stringr::str_replace_all(file, stringr::fixed(" | "), ", "),
-      proposed_sensor = dplyr::coalesce(suggested_sn, "")
-    ) |>
-    knitr::kable(col.names = c("Case", "Decision", "Export(s)", "Proposed sensor"),
-                 caption = sprintf("Open decisions (%d)", nrow(cases)))
-} else {
-  cat("No open decisions.\n")
+if (!nrow(cases)) cat("No open decisions.\n")
+for (i in seq_len(nrow(cases))) {
+  action <- if (cases$action[i] == "identity") "Verify sensor label" else "Choose or exclude an export"
+  label <- paste0(i, ". ", action, " — ", cases$file[i])
+  evidence <- review_provenance(result, cases$case_id[i])
+  choice <- if (cases$action[i] == "select") review_file_choice(result, evidence, out_dir)
+  if (knitr::is_html_output()) {
+    cat("<details><summary>", htmltools::htmlEscape(label), "</summary>\n\n", sep = "")
+    tables <- if (is.null(choice)) provenance_case_tables(evidence) else choice$tables
+    if (!is.null(choice)) {
+      for (note in choice$notes) cat(as.character(htmltools::tags$p(note)), "\n")
+      cat(as.character(htmltools::tags$a(href = file.path("01a_resolution_reports", basename(choice$path)),
+        "Open the case report and detailed CSVs")), "\n\n")
+    }
+    for (name in names(tables)) {
+      cat(knitr::kable(tables[[name]], format = "html", caption = name,
+        col.names = gsub("_", " ", names(tables[[name]])), format.args = list(big.mark = ",")), "\n\n")
+    }
+    cat("</details>\n\n")
+  } else {
+    cat(label, "\n")
+    if (!is.null(choice)) cat("Case report:", choice$path, "\n")
+  }
 }
 ```
 
-### No identity follow-up needed
+### Review an open case in RStudio {#inspect-one-case-in-rstudio}
 
-These unconfirmed exports have filename sensor numbers absent from the deployment metadata. They remain available as supporting evidence.
+After running or knitting the scan, run **only the chunk below** to review its saved results. Choose a case by its filenames. R shows the evidence, then offers the applicable actions. Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
+
+```{r review-saved-cases, eval=FALSE}
+source(here::here("helpers_provenance_packets.R"))
+source(here::here("helpers_file_provenance.R"))
+source(here::here("helpers_same_date_review.R"))
+out_dir <- here::here("01a_resolution_reports")
+resolved_dir <- here::here("01a_same_date_resolved")
+result <- readRDS(file.path(out_dir, "inspection_result.rds"))
+
+# Recover an approval saved just before an interrupted output write.
+if (file.exists(result$review_path)) {
+  saved <- readRDS(result$review_path)
+  if (!identical(saved, result$decisions)) {
+    result$decisions <- saved
+    result <- provenance_apply_decisions(result)
+    output <- save_provenance_handoff(result, resolved_dir, out_dir)
+  }
+}
+
+repeat {
+  cases <- review_provenance(result)
+  if (!nrow(cases)) {
+    cat("No open decisions.\n")
+    break
+  }
+  labels <- ifelse(cases$action == "identity", "Verify sensor label", "Choose or exclude an export")
+  at <- utils::menu(paste(labels, cases$file, sep = " — "), title = "Choose a case to inspect, or enter 0 to finish.")
+  if (at == 0L) break
+  evidence <- review_provenance(result, cases$case_id[at])
+  choice <- if (cases$action[at] == "select") review_file_choice(result, evidence, out_dir)
+  tables <- if (is.null(choice)) provenance_case_tables(evidence) else
+    choice$tables[intersect(c("What each whole-file choice would leave out (pairwise)",
+      "Timestamps lost if you keep the named file"), names(choice$tables))]
+  for (name in names(tables)) {
+    cat("\n", name, "\n", sep = "")
+    print(tables[[name]], n = Inf, width = Inf)
+  }
+  if (!is.null(choice)) cat(paste(choice$notes, collapse = "\n"), "\nFull comparison and CSVs:", choice$path, "\n")
+  reviewed <- review_provenance_decision(result, evidence)
+  if (!identical(reviewed$decisions, result$decisions)) {
+    output <- save_provenance_handoff(reviewed, resolved_dir, out_dir)
+  } else if (!identical(reviewed$identity_review_evidence, result$identity_review_evidence)) {
+    write_provenance_reports(reviewed, out_dir)
+    saveRDS(reviewed, file.path(out_dir, "inspection_result.rds"))
+  }
+  result <- reviewed
+}
+```
+
+### Exports outside the deployment metadata
+
+These unconfirmed exports have filename sensor numbers absent from the deployment metadata. They remain available as supporting evidence and require no identity follow-up.
 
 ```{r show-direct-identity}
 outside_deployment <- result$files |>
@@ -203,67 +246,5 @@ if (nrow(outside_deployment)) {
   cat("No exports in this category.\n")
 }
 ```
-
-### Inspect one case in RStudio
-
-Run `review-cases`, set `case_number` below to the number beside your case, then run `inspect-review-case`. This displays the evidence. You record a decision separately by running one of the decision chunks below in RStudio. Knitting skips these manual chunks.
-
-```{r inspect-review-case, eval=FALSE}
-case_number <- 1L  # Choose the case number shown above.
-case_id <- cases$case_id[case_number]
-evidence <- review_provenance(result, case_id)
-evidence$files |>
-  dplyr::select(file_id, file, identity, observed_sns, reason) |>
-  print(n = Inf, width = Inf)
-if (evidence$case$action == "select" && nrow(evidence$relations)) {
-  print(evidence$relations, n = Inf, width = Inf)
-}
-```
-
-The case also contains the matching download records (`evidence$direct_matches`), source rows (`evidence$examples`) and comparisons with other dates (`evidence$history`).
-
-**For a sensor label**, run `check-sensor-correction` to compare the suggested sensor with its confirmed histories. To check a different sensor, or enter one when there is no suggestion, replace `evidence$case$suggested_sn` on the `sensor_sn` line with `readline("Candidate sensor number: ")`. Run the chunk and enter the eight digits in the Console. The comparison shows whole-file matches and agreement at shared times separately.
-
-```{r check-sensor-correction, eval=FALSE}
-file_id <- evidence$case$file_id
-sensor_sn <- evidence$case$suggested_sn
-result <- check_provenance_identity(result, file_id, sensor_sn)
-result$identity_review_evidence |>
-  dplyr::filter(file_id == .env$file_id, proposed_sn == .env$sensor_sn) |>
-  print(n = Inf, width = Inf)
-```
-
-**Accept the suggestion.** If you agree with the original suggested sensor and its reason, run this chunk. It records the suggestion shown for the case.
-
-```{r accept-suggested-sensor, eval=FALSE}
-result <- approve_provenance_case(result, case_id)
-```
-
-**Record your own correction.** If you checked a different sensor or want to give your own reason, use this chunk instead. It records the `sensor_sn` from your most recent comparison for this case. The reviewed number applies to the output copy.
-
-```{r approve-sensor-correction, eval=FALSE}
-reason <- readline("What evidence supports this sensor number? ")
-result <- correct_provenance_identity(result, file_id, sensor_sn, reason)
-```
-
-**For a same-date file choice**, find the filename in the case evidence and copy the `file_id` from that row. Run just the chunk for your decision and answer its prompts in the Console.
-
-Run `choose-reviewed-file` to keep one export for that sensor and date.
-
-```{r choose-reviewed-file, eval=FALSE}
-file_id <- readline("File ID to keep: ")
-reason <- readline("Why keep this export? ")
-result <- choose_provenance_file(result, file_id, reason)
-```
-
-Run `exclude-reviewed-file` to exclude a particular export.
-
-```{r exclude-reviewed-file, eval=FALSE}
-file_id <- readline("File ID to exclude: ")
-reason <- readline("Why exclude this export? ")
-result <- exclude_provenance_file(result, file_id, reason)
-```
-
-**After each decision**, rerun `write-provenance-results`, `handoff-status` and `review-cases` in that order. Choose the next case from the refreshed list because its number can change. Decisions are saved in `approved_reviews.rds` and checked against the input batch on rerun. If inputs have changed, inspect `result$stale_reviews` for earlier decisions.
 
 The full report includes every export, the selection for each sensor and date, and the supporting comparisons and source-row examples. [Open the full Markdown report](01a_resolution_reports/file_provenance_report.md)
