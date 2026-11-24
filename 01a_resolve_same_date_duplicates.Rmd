@@ -41,9 +41,9 @@ dir.create(resolved_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 cache_dir <- tempfile("cache_", tmpdir = out_dir)
 # A failed or partial run must not leave an older completed inventory active.
-write.csv(data.frame(file = character(), serial = character(),
-                     download_date = as.Date(character())),
-          file.path(resolved_dir, "resolved_file_manifest.csv"), row.names = FALSE)
+write_csv(tibble(file = character(), serial = character(),
+                 download_date = as.Date(character())),
+          file.path(resolved_dir, "resolved_file_manifest.csv"))
 ```
 
 ## Verify downloads
@@ -169,7 +169,7 @@ for (i in seq_len(nrow(cases))) {
     }
     for (name in names(tables)) {
       cat(knitr::kable(tables[[name]], format = "html", caption = name,
-        col.names = gsub("_", " ", names(tables[[name]])), format.args = list(big.mark = ",")), "\n\n")
+        col.names = str_replace_all(names(tables[[name]]), "_", " "), format.args = list(big.mark = ",")), "\n\n")
     }
     cat("</details>\n\n")
   } else {
@@ -189,11 +189,11 @@ source(here::here("helpers_file_provenance.R"))
 source(here::here("helpers_same_date_review.R"))
 out_dir <- here::here("01a_resolution_reports")
 resolved_dir <- here::here("01a_same_date_resolved")
-result <- readRDS(file.path(out_dir, "inspection_result.rds"))
+result <- readr::read_rds(file.path(out_dir, "inspection_result.rds"))
 
 # Recover an approval saved just before an interrupted output write.
 if (file.exists(result$review_path)) {
-  saved <- readRDS(result$review_path)
+  saved <- readr::read_rds(result$review_path)
   if (!identical(saved, result$decisions)) {
     result$decisions <- saved
     result <- provenance_apply_decisions(result)
@@ -207,7 +207,7 @@ repeat {
     cat("No open decisions.\n")
     break
   }
-  labels <- ifelse(cases$action == "identity", "Verify sensor label", "Choose or exclude an export")
+  labels <- dplyr::if_else(cases$action == "identity", "Verify sensor label", "Choose or exclude an export")
   at <- utils::menu(paste(labels, cases$file, sep = " — "), title = "Choose a case to inspect, or enter 0 to finish.")
   if (at == 0L) break
   evidence <- review_provenance(result, cases$case_id[at])
@@ -225,7 +225,7 @@ repeat {
     output <- save_provenance_handoff(reviewed, resolved_dir, out_dir)
   } else if (!identical(reviewed$identity_review_evidence, result$identity_review_evidence)) {
     write_provenance_reports(reviewed, out_dir)
-    saveRDS(reviewed, file.path(out_dir, "inspection_result.rds"))
+    readr::write_rds(reviewed, file.path(out_dir, "inspection_result.rds"), compress = "gz", version = 3)
   }
   result <- reviewed
 }
