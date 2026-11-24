@@ -498,7 +498,7 @@ cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
 
 ## Raw signal
 
-Follow each raw displacement trace across the shaded tower precipitation intervals to review shifts, flat runs and drift. The overview includes all series and dates. Each panel has its own displacement scale. Points and drop-lines mark nonzero error flags.
+Review each raw displacement trace for shifts, flat runs and drift. A narrow strip below the trace shows tower precipitation on the same date axis. Each tree/organ has its own displacement scale, and every page spans the full site record. Points and drop-lines mark nonzero error flags.
 
 ```{r read-raw-signal}
 
@@ -548,23 +548,23 @@ if (is.null(fluxnet_input_file)) {
 }
 ```
 
-Blue marks half-hours with measured precipitation and white marks measured zero. Gray covers gaps, gap-filled values, intervals with unknown quality and time outside the loaded weather record. Shading shows when precipitation occurred. The optional daily plot below shows how much fell.
+In the precipitation strip, dark blue marks half-hours with measured rain and white marks measured zero. Light gray covers gaps, gap-filled values, intervals with unknown quality and time outside the loaded weather record. The optional daily plot below shows how much rain fell.
 
 ```{r prepare-precipitation-bands}
 precip_bands <- tibble()
-if (nrow(weather_qc) && nrow(raw_all)) {
-  signal_span <- range(raw_all$ts)
+record_span <- range(raw_readings$ts)
+if (nrow(weather_qc) && nrow(raw_readings)) {
   # Combine touching half-hours with the same measured state. Gaps stay gray.
   precip_bands <- tower_rain_intervals(weather_qc) %>%
     filter(!is.na(rain_mm),
-           interval_end > signal_span[1], interval_start < signal_span[2]) %>%
+           interval_end > record_span[1], interval_start < record_span[2]) %>%
     arrange(interval_start) %>%
     mutate(state = rain_state,
            new_band = interval_start != lag(interval_end) | state != lag(state),
            band = cumsum(coalesce(new_band, TRUE))) %>%
     group_by(band, state) %>%
-    summarise(start = max(min(interval_start), signal_span[1]),
-              end = min(max(interval_end), signal_span[2]), .groups = "drop")
+    summarise(start = max(min(interval_start), record_span[1]),
+              end = min(max(interval_end), record_span[2]), .groups = "drop")
 }
 ```
 
@@ -603,62 +603,64 @@ A sensor that reports the same displacement every day has 100% coverage even if 
 
 ### Raw displacement traces
 
-```{r raw-signal-qc-plots, fig.width=14, fig.height=10}
-precip_colours <- c(Wet = "#76B4DF", Zero = "white", Unknown = "#DADADA")
-p_flags <- ggplot(raw_all, aes(ts, value)) +
-  theme(panel.background = element_rect(fill = precip_colours[["Unknown"]], colour = NA))
+The notebook displays each tree/organ separately and saves the same plots in one PDF, one page per series.
 
-if (nrow(precip_bands)) {
-  p_flags <- p_flags +
-    geom_rect(data = precip_bands, inherit.aes = FALSE,
-              aes(xmin = start, xmax = end, fill = state), ymin = -Inf, ymax = Inf,
-              show.legend = c(fill = TRUE)) +
-    scale_fill_manual("Tower precipitation", values = precip_colours, limits = names(precip_colours),
-                      labels = c("Measured precipitation", "Measured zero", "Unknown"),
-                      guide = guide_legend(override.aes = list(colour = "grey65")))
-  precip_note <- "Gray includes gaps, gap-filled values, unknown quality and dates outside weather coverage."
-} else {
-  precip_note <- "Gray across all panels: no verified precipitation measurements in the plotted period."
-}
+```{r raw-signal-qc-plots, fig.width=11, fig.height=8.5}
+panels <- c("Displacement", "Rain")
+rain_bands <- bind_rows(
+  tibble(start = record_span[1], end = record_span[2], state = "No data available"),
+  precip_bands
+) %>% mutate(panel = factor("Rain", levels = panels))
+rain_colours <- c(Wet = "#084594", Zero = "white", "No data available" = "#DADADA")
+# I(0) and I(1) span the height of the rain strip without assigning rain a displacement value.
+rain_plot <- ggplot() +
+  geom_rect(data = rain_bands, aes(xmin = start, xmax = end, ymin = I(0), ymax = I(1),
+                                   fill = state), show.legend = TRUE) +
+  facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
+  scale_fill_manual("Tower precipitation", values = rain_colours, limits = names(rain_colours),
+                    labels = c("Measured precipitation", "Measured zero", "No data available"),
+                    guide = guide_legend(order = 1, override.aes = list(colour = "grey65"))) +
+  scale_x_datetime(timezone = project_tz, limits = record_span, expand = expansion(mult = 0)) +
+  labs(x = paste0("Date (", project_tz_entered, ")"),
+       y = expression("Raw displacement" ~ "(" * mu * "m)"),
+       caption = "Gray marks intervals without a verified precipitation measurement.") +
+  theme_paper(base_size = 13) +
+  legend_compact() +
+  theme(panel.heights = grid::unit(c(1, 0.055), "null"),
+        strip.text.y = element_blank(),
+        panel.border = element_rect(fill = NA, colour = "grey70", linewidth = 0.3))
 
-p_flags <- p_flags +
-  geom_line(aes(color = tree_id), linewidth = 0.2) +
-  scale_color_tree(raw_all$tree_id, guide = "none") +
-  facet_wrap(~ tree_id, scales = "free_y") +
-  scale_x_datetime(timezone = project_tz, expand = expansion(mult = 0)) +
-  labs(title = "Raw displacement and tower precipitation",
-       subtitle = "Points and drop-lines mark nonzero error flags",
-       x = paste0("Date (", project_tz_entered, ")"), y = expression("Raw displacement" ~ "(" * mu * "m)"),
-       caption = precip_note) +
-  legend_compact()
+series_ids <- sort(series_manifest$series_id)
+trace_colours <- tree_palette(series_ids)
+flag_codes <- unique(raw_all$errflag[!is.na(raw_all$errflag) & raw_all$errflag != 0])
 
-# Add the flag colour scale only when there are flagged readings to display.
-flagged_points <- raw_all %>% filter(errflag != 0)
-if (nrow(flagged_points) > 0) {
-  panel_floor <- raw_all %>%
-    group_by(tree_id) %>%
-    summarise(y_floor = min(value), .groups = "drop")
-  flagged_points <- flagged_points %>% left_join(panel_floor, by = "tree_id")
+raw_signal_plots <- map(series_ids, function(sid) {
+  readings <- raw_all %>%
+    filter(tree_id == sid) %>%
+    mutate(panel = factor("Displacement", levels = panels))
+  flagged <- filter(readings, errflag != 0)
+  p <- rain_plot +
+    geom_line(data = readings, aes(ts, value), colour = trace_colours[[sid]], linewidth = 0.35) +
+    labs(title = paste(sid, "- Raw displacement and tower precipitation"))
 
-  p_flags <- p_flags +
-    new_scale_color() +
-    geom_segment(
-      data = flagged_points,
-      aes(x = ts, xend = ts, y = y_floor, yend = value, color = factor(errflag)),
-      linewidth = 0.3
-    ) +
-    geom_point(
-      data = flagged_points,
-      aes(x = ts, y = value, color = factor(errflag)),
-      size = 1.2
-    ) +
-    scale_color_flag(flagged_points$errflag)
-}
+  if (!nrow(readings)) return(p + labs(subtitle = "No displacement readings available"))
+  if (!nrow(flagged)) return(p)
 
-ggsave(report_path("00_raw_signal_qc_facets_error_flags.png"), plot = p_flags,
-       width = 14, height = 10, dpi = 300)
-print(p_flags)
+  p +
+    geom_segment(data = flagged, aes(x = ts, xend = ts, y = value, colour = factor(errflag)),
+                 yend = min(readings$value), linewidth = 0.3) +
+    geom_point(data = flagged, aes(ts, value, colour = factor(errflag)), size = 1.6) +
+    scale_color_flag(flag_codes) +
+    labs(subtitle = "Points and drop-lines mark nonzero error flags")
+})
+
+raw_signal_pdf <- report_path("00_raw_displacement_and_rain_by_series.pdf")
+ggsave(raw_signal_pdf, plot = raw_signal_plots, width = 11, height = 8.5,
+       device = grDevices::cairo_pdf, onefile = TRUE, bg = "white")
+walk(raw_signal_plots, print)
 ```
+
+[Open the full-record plots as a PDF](`r file.path(basename(out_dir), basename(raw_signal_pdf))`)
 
 ### Optional single-day weather detail {#compare-a-day-with-tower-weather}
 
@@ -716,6 +718,8 @@ for (plot_year in sort(unique(year(raw_all$ts)))) {
 
 Subtract each series' first available reading to compare signed changes in micrometres on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
 
+Each line is labeled with its tree/organ ID at the last reading available in that period.
+
 ```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
 change_periods <- c(as.character(sort(unique(year(raw_all$ts)))), "full_record")
 
@@ -732,13 +736,28 @@ for (change_period in change_periods) {
     mutate(value = value - first(value)) %>%
     ungroup()
 
+  # Keep nearby labels legible and connect them to the observed endpoints.
+  label_gap <- 0.04 * max(diff(range(change_data$value)), 1)
+  end_labels <- change_data %>%
+    slice_tail(n = 1, by = tree_id) %>%
+    arrange(value) %>%
+    mutate(label_y = accumulate(value, function(previous, current) max(current, previous + label_gap)),
+           label_ts = ts + 0.02 * diff(range(as.numeric(change_data$ts))))
+
   change_label <- if (change_period == "full_record") "full record" else change_period
   p_change <- plot_raw_overlay(change_data, tz = project_tz, date_labels = "%b %Y") +
     geom_hline(yintercept = 0, color = "grey65", linewidth = 0.3) +
+    geom_segment(data = end_labels, aes(xend = label_ts, yend = label_y),
+                 colour = "grey40", linewidth = 0.25) +
+    geom_point(data = end_labels, size = 1.4) +
+    geom_label(data = end_labels, aes(x = label_ts, y = label_y, label = tree_id),
+               hjust = 0, colour = "grey15", fill = "white", linewidth = 0,
+               size = 3.2, label.padding = grid::unit(0.12, "lines")) +
+    guides(colour = "none") +
     labs(title = paste("Change from each series' first reading -", change_label),
          subtitle = "Each series starts at 0 at its first available reading in this period",
          caption = "Signed changes in raw readings; black crosses mark nonzero error flags; retained steps remain",
-         y = "Change from starting reading (µm)")
+         y = expression("Change from starting reading" ~ "(" * mu * "m)"))
 
   change_filename <- paste0("00_raw_signal_qc_change_from_start_", change_period, ".png")
   ggsave(report_path(change_filename), plot = p_change,

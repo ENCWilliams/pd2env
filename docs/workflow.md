@@ -97,7 +97,7 @@ A timestamp occurring once in a download keeps its row and flag. The per-downloa
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
     raw["01c_ Review tree and organ series from 01b_<br/>Check structure, flags and gaps at instrument cadence<br/>Review annual coverage alongside displacement traces"]
-    rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Shade raw traces for rain, measured zero and unknown coverage"]
+    rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show rain in a narrow strip below each trace on its date axis"]
     raw --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
     exclude -->|Yes| record["Record the excluded series and reason"]
@@ -113,7 +113,7 @@ flowchart TD
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-The default checkpoint retains flag 0. The precipitation overview distinguishes measured rain, measured zero and unknown coverage. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
+The default checkpoint retains flag 0. The raw displacement and rain overview shows one tree/organ per PDF page, with a precipitation strip below its trace. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
 
 ## Format three independent package inputs
 
