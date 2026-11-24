@@ -54,7 +54,7 @@ format_package_inputs <- function(precleaned, tz,
     mutate(status = "ok", message = NA_character_)
   if ("treenetproc" %in% outputs) {
     if (any(precleaned$series_id %in% c("ts", "series")) ||
-        any(grepl("temp|prec", precleaned$series_id, ignore.case = TRUE))) {
+        any(str_detect(precleaned$series_id, regex("temp|prec", ignore_case = TRUE)))) {
       stop("treenetproc reserves 'ts', 'series', and names containing 'temp' or 'prec'; change the tree ID.")
     }
     result$treenetproc <- precleaned %>%
@@ -99,8 +99,11 @@ format_package_inputs <- function(precleaned, tz,
       distinct(series_id) %>%
       pull(series_id)
     blocked <- format_status$package == "dendrometeR" & format_status$series_id %in% off_grid_series
-    format_status$status[blocked] <- "blocked"
-    format_status$message[blocked] <- "Off-grid observations prevent regular dendrometeR input formatting. Review cadence; shared observations were not rounded or removed."
+    format_status <- format_status %>%
+      mutate(
+        status = if_else(blocked, "blocked", status),
+        message = if_else(blocked, "Off-grid observations prevent regular dendrometeR input formatting. Review cadence; shared observations were not rounded or removed.", message)
+      )
     compatible_series <- setdiff(names(dendro_wide)[-1], off_grid_series)
     result$dendrometer <- dendro_wide %>%
       select(ts, all_of(compatible_series)) %>%
@@ -155,24 +158,24 @@ walk(names(package_inputs), function(package) {
 })
 if ("treenetproc" %in% names(package_inputs)) {
   treenetproc_dir <- file.path(package_input_dir, "treenetproc")
-  saveRDS(list(data = package_inputs$treenetproc, settings = input_settings,
-               format_version = package_input_format_version, checkpoint_md5 = checkpoint_md5),
-          file.path(treenetproc_dir, "inputs.rds"))
+  write_rds(list(data = package_inputs$treenetproc, settings = input_settings,
+                 format_version = package_input_format_version, checkpoint_md5 = checkpoint_md5),
+            file.path(treenetproc_dir, "inputs.rds"), compress = "gz", version = 3)
   iwalk(package_inputs$treenetproc, function(data, id) {
     write_csv(data, file.path(treenetproc_dir, paste0(id, ".csv")))
   })
 }
 
 if ("dendroanalyst" %in% names(package_inputs)) {
-  saveRDS(package_inputs$dendroanalyst,
-          file.path(package_input_dir, "dendRoAnalyst", "inputs.rds"))
+  write_rds(package_inputs$dendroanalyst,
+            file.path(package_input_dir, "dendRoAnalyst", "inputs.rds"), compress = "gz", version = 3)
   package_inputs$dendroanalyst %>%
     mutate(Time = format(Time, tz = project_tz, format = "%Y-%m-%d %H:%M:%S")) %>%
     write_csv(file.path(package_input_dir, "dendRoAnalyst", "inputs.csv"))
 }
 if ("dendrometer" %in% names(package_inputs)) {
-  saveRDS(package_inputs$dendrometer,
-          file.path(package_input_dir, "dendrometeR", "inputs.rds"))
+  write_rds(package_inputs$dendrometer,
+            file.path(package_input_dir, "dendrometeR", "inputs.rds"), compress = "gz", version = 3)
   package_inputs$dendrometer %>%
     rownames_to_column("timestamp") %>%
     write_csv(file.path(package_input_dir, "dendrometeR", "inputs.csv"))
