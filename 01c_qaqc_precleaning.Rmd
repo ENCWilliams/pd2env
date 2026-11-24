@@ -77,7 +77,7 @@ missing_files <- files[!file.exists(files)]
 if (length(missing_files) > 0) {
   stop("Missing series files: ", paste(basename(missing_files), collapse = ", "))
 }
-series_for_file <- setNames(series_manifest$series_id, series_manifest$file)
+series_for_file <- set_names(series_manifest$series_id, series_manifest$file)
 cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 ```
 
@@ -97,27 +97,16 @@ The merged CSV has nine semicolon-delimited fields. These checks report issues f
 
 Run the checks below, then review the results under **Review formatting issues**.
 
-```{r parse-flex-numeric-fn}
-# The shared decimal parser lives in helpers_raw_data.R.
-stopifnot(is.function(parse_flex_numeric))
-```
-
 ```{r make-issues-fn}
 make_issues <- function(rows, field, values, problem) {
-  if (length(rows) == 0) {
-    return(data.frame(row = integer(0), field = character(0),
-                       value = character(0), problem = character(0),
-                       stringsAsFactors = FALSE))
-  }
-  data.frame(row = rows, field = field, value = as.character(values),
-             problem = problem, stringsAsFactors = FALSE)
+  tibble(row = rows, field = field, value = as.character(values), problem = problem)
 }
 ```
 
 ```{r check-datetime-col-fn}
 check_datetime_col <- function(df, orig_row) {
   dt_pattern <- "^\\d{4}\\.\\d{2}\\.\\d{2} \\d{2}:\\d{2}$"
-  bad_fmt <- which(!grepl(dt_pattern, df$v2))
+  bad_fmt <- which(!str_detect(df$v2, dt_pattern))
   issues_fmt <- make_issues(orig_row[bad_fmt], "col2_datetime", df$v2[bad_fmt],
                              "does not match 'yyyy.mm.dd HH:mm'")
 
@@ -127,7 +116,7 @@ check_datetime_col <- function(df, orig_row) {
   issues_parse <- make_issues(orig_row[bad_parse], "col2_datetime", df$v2[bad_parse],
                                "matches pattern but is not a valid date/time")
 
-  rbind(issues_fmt, issues_parse)
+  bind_rows(issues_fmt, issues_parse)
 }
 ```
 
@@ -145,7 +134,7 @@ check_timezone_col <- function(df, orig_row) {
                              paste0("expected a quarter-hour offset in ",
                                     paste(tomst_tz_label_range, collapse = "..")))
 
-  rbind(issues_na, issues_range)
+  bind_rows(issues_na, issues_range)
 }
 ```
 
@@ -188,7 +177,7 @@ check_errflag_col <- function(df, orig_row) {
                                            paste(tomst_recognized_errflags, collapse = ","),
                                            "} - note only, verify if new/valid"))
 
-  rbind(issues_na, issues_unexpected)
+  bind_rows(issues_na, issues_unexpected)
 }
 ```
 
@@ -225,7 +214,7 @@ check_csv_file <- function(path) {
   names(df) <- paste0("v", seq_len(tomst_ncol))
   orig_row <- good_rows  # map back to original line numbers
 
-  issues <- rbind(
+  issues <- bind_rows(
     ncol_issues,
     check_datetime_col(df, orig_row),
     check_timezone_col(df, orig_row),
@@ -249,28 +238,26 @@ batch_check_csv <- function(files) {
     return(invisible(NULL))
   }
 
-  results <- lapply(files, function(f) {
+  results <- map(files, function(f) {
     tryCatch(check_csv_file(f), error = function(e) {
       list(n_rows = NA, n_cols_mode = NA, ok = FALSE,
-           issues = data.frame(row = NA_integer_, field = "file",
-                                value = "", problem = conditionMessage(e),
-                                stringsAsFactors = FALSE))
+           issues = tibble(row = NA_integer_, field = "file",
+                           value = "", problem = conditionMessage(e)))
     })
   })
 
-  rows <- Map(function(f, res) {
-    data.frame(
+  rows <- map2(files, results, function(f, res) {
+    tibble(
       file        = basename(f),
       n_rows      = res$n_rows,
       n_cols_mode = res$n_cols_mode,
       ok          = res$ok,
-      n_issues    = nrow(res$issues),
-      stringsAsFactors = FALSE
+      n_issues    = nrow(res$issues)
     )
-  }, files, results)
+  })
 
-  summary_df <- do.call(rbind, rows)
-  summary_df$issues <- lapply(results, function(res) res$issues)
+  summary_df <- list_rbind(rows)
+  summary_df$issues <- map(results, "issues")
   summary_df
 }
 ```
@@ -316,9 +303,9 @@ compact_row_ranges <- function(rows, max_runs = 10) {
 
   run_id <- cumsum(c(1, diff(rows) != 1))
   runs <- split(rows, run_id)
-  run_strs <- vapply(runs, function(r) {
+  run_strs <- map_chr(runs, function(r) {
     if (length(r) == 1) as.character(r) else paste(min(r), max(r), sep = "-")
-  }, character(1))
+  })
 
   if (length(run_strs) > max_runs) {
     paste0(paste(run_strs[seq_len(max_runs)], collapse = ", "),
@@ -896,7 +883,7 @@ if (nrow(gaps) == 0) {
     ) %>%
     rename(missing_slots = total_missing_slots)
 
-  print(as.data.frame(gap_summary))
+  print(gap_summary, n = Inf)
   p <- report_path("gap_summary.csv")
   fwrite(gap_summary, p)
   cat("Wrote", basename(p), "to", out_dir, "\n")
@@ -993,8 +980,8 @@ if (any(is_excluded)) {
             overwrite = TRUE)
 }
 
-write_csv(series_manifest[!is_excluded, ], file.path(verified_dir, "series_manifest.csv"))
-write_csv(series_manifest[is_excluded, ], file.path(excluded_dir, "series_manifest.csv"))
+write_csv(filter(series_manifest, !is_excluded), file.path(verified_dir, "series_manifest.csv"))
+write_csv(filter(series_manifest, is_excluded), file.path(excluded_dir, "series_manifest.csv"))
 
 print(paste(sum(!is_excluded), "file(s) copied to", verified_dir))
 print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
@@ -1006,11 +993,11 @@ print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
 Keep rows with a selected error flag and at least one measurement. A recorded zero counts as a measurement. Save the observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
 
 ```{r save-precleaned-checkpoint}
-verified_manifest <- series_manifest[!is_excluded, ]
+verified_manifest <- filter(series_manifest, !is_excluded)
 preclean_results <- map(seq_len(nrow(verified_manifest)), function(i) {
   preclean_series_file(
     file = file.path(full_series_dir, verified_manifest$file[i]),
-    identity = verified_manifest[i, ], tz = project_tz,
+    identity = slice(verified_manifest, i), tz = project_tz,
     errflag_keep = errflag_keep
   )
 })
