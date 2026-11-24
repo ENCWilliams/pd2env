@@ -32,7 +32,7 @@ out_dir <- here("03_dendrometeR_output")
 
 ## Settings used here
 
-Check the series and gap-filling choice from `00a_` and the period saved in `01c_` before running dendrometeR.
+Check the gap-filling choice from `00a_` and the series and period saved in `01c_` before running dendrometeR.
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,

@@ -9,7 +9,7 @@
 | File | Contents |
 |---|---|
 | `precleaned_data.rds`, `precleaned_data.csv` | Long observations with typed R timestamps or explicit fixed-offset CSV timestamps |
-| `process_period.rds` | Package processing dates chosen after QC, or `NULL` for an all-date export. The complete observation checkpoint is independent of this selection. |
+| `processing_selection.rds` | Tree/organ series and inclusive processing dates chosen after QC. A `NULL` value selects all retained series or all dates. The complete observation checkpoint is independent of this selection. |
 | `precleaning_settings.csv` | Format version, site, timezone, retained error flags and the record of zero handling |
 | `precleaning_status.csv` | Row counts and status by series, including empty or failed series |
 | `series_manifest.csv`, `deployment_manifest.csv` | Series identity and deployment metadata |
@@ -25,7 +25,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-Select `package_outputs` and `process_series` in the private `00a_`. Choose `process_period` at the end of `01c_`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
+Select `package_outputs` in the private `00a_`. Choose `process_series` and `process_period` together at the end of `01c_`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
@@ -64,7 +64,7 @@ dm[] <- lapply(dm, as.numeric)
 Reuse the same [package environment](../README.md#r-package-environment) for new measurements. Save the current run's settings, correction CSV and results together before refreshing outputs.
 
 1. Put the later original downloads and available supporting files under the same `raw_dendro_dir` set in `00a_edit_settings.Rmd`. Keep vendor filenames, file contents and earlier originals needed for the full history. Data and supporting files can occupy separate subfolders. `01a_` searches them recursively.
-2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the study streams, figure settings and `merge_period` in the private `00a_`. Revisit the saved `process_period` at the end of `01c_` to include later dates.
+2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings and `merge_period` in the private `00a_`. Revisit the study streams and dates at the end of `01c_` to include new coverage.
 3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02_` for package-input handoff.
 4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in the manual-corrections section of `03a_`; rerun its registry-reading chunk after editing. Complete the export section before `05_` and confirm the selected dated export when several are present.
 
@@ -83,7 +83,7 @@ Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses f
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
 | Retained error flags (`errflag_keep`) or excluded series (`series_to_exclude`) | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
-| `process_series` or `process_period` | For new dates, run **Choose the package processing period** in `01c_`. Rerun `02_` and the chosen processing routes. |
+| `process_series` or `process_period` | Run **Choose the package processing series and dates** in `01c_`. Rerun `02_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Refresh the `01c_` gap diagnostics if used. Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |

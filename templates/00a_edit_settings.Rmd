@@ -52,7 +52,7 @@ raw_dendro_dir <- NULL
 
 Copy the [deployment CSV template](templates/deployment_metadata.csv) into your private `data/` folder, for example as `data/deployments.csv`. Fill in one row per physical deployment, keep all eight column headers, and save it as a CSV. Set `deployment_metadata_file` below to that copy's location using `here::here()` as shown above.
 
-Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when point dendrometers are installed, moved, replaced or removed. Choose the streams for a particular run later with `process_series` in the `02_` settings below.
+Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when point dendrometers are installed, moved, replaced or removed. Choose the streams for a particular run at the end of `01c_`, after reviewing the site record.
 
 All eight column headers must be present, but some values may be missing. Leave optional cells blank or enter `NA` (uppercase); the loader treats both as missing.
 
@@ -86,7 +86,7 @@ Select the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_S
 fluxnet_input_file <- NULL
 ```
 
-For a package comparison, choose the processing dates at the end of `01c_` after reviewing the full site record.
+For a package comparison, choose the series and processing dates together at the end of `01c_`.
 
 ## Optional Settings with Defaults - User Can Edit
 
@@ -194,15 +194,11 @@ Choose whole-series QC exclusions in the **Reviewed series exclusions** section 
 
 ### `02_` package inputs
 
-Before running `02_`, choose the tree/organ streams with `process_series`. Its `NULL` default exports every retained series. `02_` applies the dates saved at the end of `01c_`. Changing either selection requires rerunning `02_` and the producing routes before `04_`.
-
-`process_series` lists the exact `series_id` values for the tree/organ streams you want to process, for example `c("tree_01t", "tree_01bl", "tree_01bu")`. A series ID combines the tree ID and an organ code: `t` for trunk, `b` for branch, `bl` for lower branch and `bu` for upper branch. Other organ labels use their first lowercase letter. Replacement point dendrometers on the same tree and organ share that series. Leave the site's deployment CSV complete; this selection keeps the other usable streams available in the shared checkpoint for future runs.
+Choose which package formats `02_` writes. The default includes all three. `02_` uses the tree/organ series and dates saved at the end of `01c_`.
 
 ```{r package-processing-settings}
 # Select the formats to write in 02_. The default includes all three packages.
 package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
-
-process_series <- NULL  # Default: export every retained tree/organ series.
 ```
 
 `02_` writes the selected package inputs to `02_package_inputs/` for the processing notebooks.

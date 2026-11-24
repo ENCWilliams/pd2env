@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Use this stage to review the full site record, write the shared precleaned checkpoint and choose the processing period for `02_`. The checks, raw-signal plots and gap summaries are project code.
+Use this stage to review the full site record, write the shared precleaned checkpoint and choose the series and dates for `02_`. The checks, raw-signal plots and gap summaries are project code.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -568,6 +568,41 @@ if (nrow(weather_qc) && nrow(raw_all)) {
 }
 ```
 
+### Annual displacement coverage
+
+The columns run from the project start year through the last download year for sensors in the deployment manifest. Each cell shows the percentage of all 365 or 366 days with at least one local displacement reading that passes the current error-flag setting. Coverage includes all series under review. If a sensor was replaced, the percentages follow the serial numbers in the order shown.
+
+```{r annual-displacement-coverage}
+downloads <- read_csv(here("01a_same_date_resolved", "resolved_file_manifest.csv"),
+  col_types = cols_only(serial = col_character(), download_date = col_date()))
+last_download <- max(downloads$download_date[downloads$serial %in% deployments$sensor_sn])
+years <- seq(year(project_start_date), year(last_download))
+
+sensor_dates <- raw_all %>%
+  filter(errflag %in% errflag_keep) %>%
+  select(series_id = tree_id, ts) %>%
+  retained_displacement_dates(deployments, series_manifest, project_tz)
+days_per_sensor <- sensor_dates %>%
+  count(series_id, sensor_sn, year = year(date), name = "days")
+
+annual_coverage <- deployments %>%
+  distinct(series_id, sensor_sn) %>%
+  crossing(year = years) %>%
+  left_join(days_per_sensor, by = c("series_id", "sensor_sn", "year")) %>%
+  mutate(coverage = scales::percent(coalesce(days, 0L) / if_else(leap_year(year), 366L, 365L),
+                                    accuracy = 0.1)) %>%
+  arrange(series_id, year, sensor_sn) %>%
+  summarise(serials = paste(sensor_sn, collapse = " / "), coverage = paste(coverage, collapse = " / "),
+            .by = c(series_id, year)) %>%
+  pivot_wider(names_from = year, values_from = coverage, names_sort = TRUE)
+
+knitr::kable(annual_coverage, col.names = c("Tree + organ", "Sensor SN", years))
+```
+
+A sensor that reports the same displacement every day has 100% coverage even if it was stuck all year. Check each candidate tree and year against the raw signal plots below. Leave any interval where the sensor appears stuck out of the comparison.
+
+### Raw displacement traces
+
 ```{r raw-signal-qc-plots, fig.width=14, fig.height=10}
 precip_colours <- c(Wet = "#76B4DF", Zero = "white", Unknown = "#DADADA")
 p_flags <- ggplot(raw_all, aes(ts, value)) +
@@ -949,7 +984,7 @@ cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 
 [Editable Mermaid diagram](docs/workflow.md#decide-what-enters-the-qc-checkpoint)
 
-Choose whole series to exclude here. Leave `character()` to keep every series, or enter exact IDs from the tables above, for example `c("tree_01t", "tree_02b")`. Record the reason beside each excluded ID as an R comment. This choice applies to the entire history of each listed series. Choose the processing dates after the checkpoint and the study streams with `process_series` in `00a_`.
+Choose whole series to exclude here. Leave `character()` to keep every series, or enter exact IDs from the tables above, for example `c("tree_01t", "tree_02b")`. Record the reason beside each excluded ID as an R comment. This choice applies to the entire history of each listed series. After writing the checkpoint, choose which retained series and dates to use for the package comparison.
 
 ```{r choose-series-exclusions}
 series_to_exclude <- character()
@@ -1028,16 +1063,17 @@ if (nrow(precleaned) == 0L) {
 }
 ```
 
-## Choose the package processing period
+## Choose the package processing series and dates {#choose-the-package-processing-period}
 
-After reviewing the signals and gaps, choose two inclusive timestamps in the project clock. For a multi-year comparison, look for two growing seasons and the winter between them. Enter your dates on the first commented line below and remove its `#`, or enter the assignment in the RStudio Console to keep site dates private. Use `NULL` to export all dates in `02_`. The standalone phase routes and `04_` need explicit dates.
+Choose `process_series` from the exact `series_id` values with retained readings in the checkpoint table above. IDs distinguish trunk (`t`), branch (`b`), lower branch (`bl`) and upper branch (`bu`). Set `process_period` to two inclusive timestamps in the project clock. For a multi-year comparison, use the [coverage table and raw signal plots](#annual-displacement-coverage) to look for two growing seasons and the intervening winter with usable readings.
 
-Run this chunk to display and save the choice. On a later run, setup reloads the saved period. To change just the dates, run setup and this chunk, then rerun `02_` and the selected package routes.
+To change the saved choices, enter your assignments in the RStudio Console or edit the example lines below and remove the leading `#`. Set `process_series <- NULL` to export all retained series, or `process_period <- NULL` to export all dates. The standalone phase routes and `04_` need explicit dates. Run this chunk to save and display the pair. To revisit the selection later, run setup and this chunk, then rerun `02_` and your package routes.
 
-```{r choose-processing-period}
+```{r choose-processing-selection}
+# process_series <- c("tree_01t", "tree_02bu")
 # process_period <- c("2030-01-01 00:00:00", "2031-12-31 23:59:59")
-# process_period <- NULL
-package_input_selection(NULL, process_period, project_tz)$settings %>%
-  select(process_start, process_end)
-saveRDS(process_period, process_period_file)
+selection <- package_input_selection(process_series, process_period, project_tz)
+saveRDS(list(process_series = selection$series_ids, process_period = process_period),
+        processing_selection_file)
+selection$settings
 ```

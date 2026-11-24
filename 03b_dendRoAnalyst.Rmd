@@ -32,7 +32,7 @@ source(here("helpers_growth_processing.R"))
 
 ## Settings used here
 
-Check the series and gap-filling choice from `00a_` and the period saved in `01c_` before running dendRoAnalyst.
+Check the gap-filling choice from `00a_` and the series and period saved in `01c_` before running dendRoAnalyst.
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,

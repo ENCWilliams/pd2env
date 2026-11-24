@@ -22,11 +22,12 @@ source(here("helpers_setup.R"))
 Read the saved settings from `00a_`. The public starter template supplies defaults for any settings added after your private copy was created. Values in your private notebook take precedence.
 
 ```{r local-settings}
+process_series <- NULL
 process_period <- NULL
 load_local_settings()
 ```
 
-Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. Review the full site record in `01c_`, then choose the package processing dates at the end of that notebook.
+Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. Choose the package processing series and dates at the end of `01c_` after reviewing the full site record.
 
 ```{r settings-used-here}
 tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes, reso,
@@ -46,8 +47,16 @@ l2_corr_dir <- here("03c_L2_corrected")
 agg_dir <- here("03d_dendro_output")
 python_output_dir <- here("05_environmental_output")
 
-process_period_file <- file.path(precleaned_dir, "process_period.rds")
-if (file.exists(process_period_file)) process_period <- readRDS(process_period_file)
+processing_selection_file <- file.path(precleaned_dir, "processing_selection.rds")
+if (file.exists(processing_selection_file)) {
+  saved_selection <- readRDS(processing_selection_file)
+  process_series <- saved_selection$process_series
+  process_period <- saved_selection$process_period
+} else {
+  # Older runs saved the period separately and kept the series in private settings.
+  previous_period_file <- file.path(precleaned_dir, "process_period.rds")
+  if (file.exists(previous_period_file)) process_period <- readRDS(previous_period_file)
+}
 
 tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
             l2_corr_dir, agg_dir, python_output_dir)

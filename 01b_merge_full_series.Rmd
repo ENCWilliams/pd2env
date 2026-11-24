@@ -301,6 +301,7 @@ Sort each retained series by UTC timestamp and assign its final row index starti
 
 ```{r write-series}
 series_manifest <- list()
+provenance_path <- report_path("series_observation_provenance.csv")
 for (sid in sort(unique(retained$series_id))) {
   series_data <- retained %>% filter(series_id == sid) %>% arrange(ts)
   stopifnot(all(lubridate::second(series_data$ts) == 0))
@@ -321,6 +322,7 @@ for (sid in sort(unique(retained$series_id))) {
     tree_id = first(series_data$tree_id),
     organ = first(series_data$organ),
     file = filename,
+    provenance_file = basename(provenance_path),
     rows = nrow(series_data),
     first_ts_utc = format(min(series_data$ts), "%Y-%m-%d %H:%M:%S", tz = "UTC"),
     last_ts_utc = format(max(series_data$ts), "%Y-%m-%d %H:%M:%S", tz = "UTC"),
@@ -385,7 +387,7 @@ p <- report_path("deployment_manifest.csv")
 fwrite(deployments, p)
 cat("Normalized deployment manifest:", p, "\n")
 
-p <- report_path("series_observation_provenance.csv")
+p <- provenance_path
 fwrite(retained %>%
          select(series_id, site_id, tree_id, organ, serial, deployment_id, ts,
                 resolution, n_sources, n_options, dbh, dbh_date, dbh_unit), p)

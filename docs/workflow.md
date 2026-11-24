@@ -12,7 +12,7 @@ flowchart TD
     accTitle: Appendix A. From TOMST downloads to package comparisons
     raw["Raw TOMST downloads<br/>and site deployment records"] --> setup["00a_ Configure the site<br/>00b_ Validate settings and deployments"]
     setup --> verify["01a_ Verify and select downloads"]
-    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review the site, save the checkpoint and choose dates"]
+    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review the site, save the checkpoint and choose series and dates"]
     prep --> fmt["02_ Apply the selected series and dates<br/>Export inputs for each package"]
     fmt --> tree["03a_ treenetproc<br/>Reviewed growth"]
     fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
@@ -36,7 +36,7 @@ flowchart TD
     settings["00a_ Set site options<br/>00b_ Validate settings and deployments"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Assign by local deployment dates"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower rain across the record"]
-    qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose the processing dates for export"]
+    qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose series and dates for export"]
     checkpoint --> choose["02_ Apply series and dates to each package<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Observed times, mm"]
@@ -96,7 +96,7 @@ A timestamp occurring once in a download keeps its row and flag. The per-downloa
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
-    raw["01c_ Review tree and organ series from 01b_<br/>Check structure, flags, signal and gaps at instrument cadence"]
+    raw["01c_ Review tree and organ series from 01b_<br/>Check structure, flags and gaps at instrument cadence<br/>Review annual coverage alongside displacement traces"]
     rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Shade raw traces for rain, measured zero and unknown coverage"]
     raw --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
@@ -106,14 +106,14 @@ flowchart TD
     rows -->|Flag retained| has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
-    keep --> checkpoint["Save the full checkpoint and status<br/>Then choose dates for package processing"]
+    keep --> checkpoint["Save the full checkpoint and status<br/>Then choose series and dates for processing"]
     class exclude,has decision
     class checkpoint output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-The default checkpoint retains flag 0. The precipitation overview distinguishes measured rain, measured zero and unknown coverage. Its optional single-day detail reuses the loaded weather. Save the package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
+The default checkpoint retains flag 0. The precipitation overview distinguishes measured rain, measured zero and unknown coverage. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
 
 ## Format three independent package inputs
 
