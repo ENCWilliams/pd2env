@@ -1,21 +1,9 @@
-# Shared fonts, palettes, scales, and report styling for 01c_ and 03a_.
+# Shared palettes, scales, and report styling for 01c_ and 03a_.
 
 library(ggplot2)
 library(dplyr)
 library(scico)
-library(systemfonts)
 library(ragg)
-# Use separate colour scales for tree traces and flag marks.
-library(ggnewscale)
-
-# Register bundled Lato under a project name to avoid clashes with installed fonts.
-font_family <- "pd2env_lato"
-register_font(
-  name    = font_family,
-  plain   = here::here("fonts", "Lato-Regular.ttf"),
-  bold    = here::here("fonts", "Lato-Bold.ttf"),
-  italic  = here::here("fonts", "Lato-Italic.ttf")
-)
 
 # Use a font-aware PNG device for notebook figures.
 knitr::opts_chunk$set(dev = "ragg_png")
@@ -169,7 +157,7 @@ plot_qc_weather <- function(signals, weather, tz) {
 plot_bg <- element_rect(fill = "white", colour = NA)
 
 theme_paper <- function(base_size = 11) {
-  theme_classic(base_size = base_size, base_family = font_family) +
+  theme_classic(base_size = base_size, base_family = "sans") +
     theme(
       axis.text.x     = element_text(angle = 45, hjust = 1),
       plot.background = plot_bg

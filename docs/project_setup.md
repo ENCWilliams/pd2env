@@ -30,7 +30,7 @@ R and RStudio are installed separately. RStudio includes Pandoc for HTML reports
 
 ### Fonts and graphics
 
-Figures in `01c_` and `03a_` use bundled Lato fonts through `systemfonts` and `ragg`. Notebook figures use the `ragg_png` device; `ggsave()` selects ragg for PNGs when it is installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**. [Font rendering](https://systemfonts.r-lib.org/articles/systemfonts.html)
+The shared figure theme in `01c_` and `03a_` uses the graphics device’s standard sans-serif font. Notebook figures use the `ragg_png` device, and `ggsave()` uses ragg for PNGs when installed. For interactive plots in RStudio, select **AGG** under **Tools > Global Options > General > Graphics > Backend**.
 
 ## Notebook previews
 
