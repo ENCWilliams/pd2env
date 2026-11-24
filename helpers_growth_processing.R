@@ -103,8 +103,8 @@ run_growth_tracks <- function(processors, series_ids = process_series,
     key <- paste(id, package, sep = "/")
     warnings <- character()
     result <- tryCatch(withCallingHandlers({
-      issue <- format_status[format_status$series_id == id & format_status$package == package &
-                               format_status$status != "ok", , drop = FALSE]
+      issue <- dplyr::filter(format_status, series_id == .env$id,
+                             package == .env$package, status != "ok")
       if (nrow(issue)) stop_growth_workflow(paste("pd2env input formatting:", issue$message[1]), "input formatting")
       x <- growth_input_series(inputs[[tolower(package)]], package, id, bounds)
       processors[[tolower(package)]](x, id, fill_gaps)

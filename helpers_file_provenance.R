@@ -17,10 +17,13 @@ provenance_inventory <- function(roots, role) {
   parsed <- stringr::str_match(name, stringr::regex(
     "^(?:data|command|binary)_([0-9]{8})_([0-9]{4}_[0-9]{2}_[0-9]{2})(?:_([0-9]+))?(?: \\(([0-9]+)\\))?\\.csv$", ignore_case = TRUE))
   date <- as.Date(gsub("_", "-", parsed[, 3], fixed = TRUE), format = "%Y-%m-%d")
-  kind <- ifelse(grepl("^data_.*\\.csv$", name, ignore.case = TRUE), "data",
-    ifelse(grepl("^command_", name, ignore.case = TRUE), "command",
-    ifelse(grepl("^binary_", name, ignore.case = TRUE), "binary",
-    ifelse(grepl("^logsave.*\\.csv$", name, ignore.case = TRUE), "ledger", "support"))))
+  kind <- dplyr::case_when(
+    stringr::str_detect(name, stringr::regex("^data_.*\\.csv$", ignore_case = TRUE)) ~ "data",
+    stringr::str_detect(name, stringr::regex("^command_", ignore_case = TRUE)) ~ "command",
+    stringr::str_detect(name, stringr::regex("^binary_", ignore_case = TRUE)) ~ "binary",
+    stringr::str_detect(name, stringr::regex("^logsave.*\\.csv$", ignore_case = TRUE)) ~ "ledger",
+    .default = "support"
+  )
   info <- file.info(paths)
   fingerprints <- lapply(paths, function(path) tryCatch(list(hash = provenance_hash(path), problem = ""),
     error = function(e) list(hash = NA_character_, problem = conditionMessage(e))))

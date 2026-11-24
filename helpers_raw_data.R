@@ -241,8 +241,7 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL) {
   df$ts[date_only] <- paste(df$ts[date_only], "00:00:00")
 
   df <- df %>%
-    mutate(t1 = parse_flex_numeric(t1), t2 = parse_flex_numeric(t2), t3 = parse_flex_numeric(t3),
-           value = parse_flex_numeric(value)) %>%
+    mutate(across(c(t1, t2, t3, value), parse_flex_numeric)) %>%
     mutate(ts = parse_date_time(ts, orders = c("ymd HMS", "ymd HM", "dmy HMS", "dmy HM"), tz = "UTC", quiet = TRUE))
 
   n_bad_ts <- sum(is.na(df$ts))
@@ -276,8 +275,7 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL) {
 # Filename parsing
 
 get_serial <- function(fname) {
-  m <- str_extract(basename(fname), "\\d{8}")
-  if (is.na(m)) NA_character_ else m
+  str_extract(basename(fname), "\\d{8}")
 }
 
 # Accept download dates with or without a part suffix.

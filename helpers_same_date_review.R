@@ -1,9 +1,7 @@
 # Match the nth occurrence in one file to the nth in the other, including repeated timestamps.
 review_occurrences <- function(codes) {
-  ordered <- order(codes, method = "radix")
-  occurrence <- integer(length(codes))
-  occurrence[ordered] <- sequence(rle(codes[ordered])$lengths)
-  tibble::tibble(code = codes, occurrence = occurrence)
+  tibble::tibble(code = codes) |>
+    dplyr::mutate(occurrence = dplyr::row_number(), .by = code)
 }
 
 review_file_pair <- function(rows, other, export, keep) {

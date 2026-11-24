@@ -196,10 +196,7 @@ validate_deployment_metadata <- function(deployments) {
     }
   }
 
-  effective_start <- default_start
-  has_use_from <- !is.na(deployments$use_from)
-  effective_start[has_use_from] <- deployments$use_from[has_use_from]
-  deployments$effective_start <- effective_start
+  deployments$effective_start <- dplyr::coalesce(deployments$use_from, default_start)
 
   ordered <- order(deployments$sensor_sn, deployments$install_date)
   by_sensor <- split(ordered, deployments$sensor_sn[ordered])

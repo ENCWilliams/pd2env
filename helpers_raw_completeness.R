@@ -104,13 +104,12 @@ compute_annual_raw_completeness <- function(
   if (anyNA(deployments$effective_start)) {
     stop("Every deployment must have an effective_start date.", call. = FALSE)
   }
-  deployments[identity_fields] <- lapply(
-    deployments[identity_fields], as.character
+  deployments <- dplyr::mutate(
+    deployments, dplyr::across(dplyr::all_of(identity_fields), as.character)
   )
 
-  identity_map <- unique(deployments[identity_fields])
-  series_key <- paste(identity_map$site_id, identity_map$series_id, sep = "\r")
-  if (anyDuplicated(series_key)) {
+  identity_map <- dplyr::distinct(deployments, dplyr::across(dplyr::all_of(identity_fields)))
+  if (anyDuplicated(dplyr::select(identity_map, site_id, series_id))) {
     stop("A series_id maps to more than one tree/organ identity.", call. = FALSE)
   }
 
@@ -119,7 +118,7 @@ compute_annual_raw_completeness <- function(
     0, 1440L - expected_interval_minutes, by = expected_interval_minutes
   ) * 60
 
-  expected_parts <- lapply(seq_len(nrow(deployments)), function(i) {
+  expected_parts <- purrr::map(seq_len(nrow(deployments)), function(i) {
     row <- deployments[i, , drop = FALSE]
     end_date <- if (is.na(row$removal_date)) {
       coverage_end_date
@@ -148,7 +147,7 @@ compute_annual_raw_completeness <- function(
       stringsAsFactors = FALSE
     )
   })
-  expected_parts <- expected_parts[!vapply(expected_parts, is.null, logical(1))]
+  expected_parts <- purrr::compact(expected_parts)
   if (length(expected_parts) == 0L) {
     return(list(
       summary = empty_raw_completeness_summary(),
@@ -157,70 +156,35 @@ compute_annual_raw_completeness <- function(
     ))
   }
 
-  expected <- do.call(rbind, expected_parts)
-  expected_key <- paste(
-    expected$site_id, expected$series_id, expected$timestamp_numeric, sep = "\r"
-  )
-  expected <- expected[!duplicated(expected_key), , drop = FALSE]
-  expected$year <- as.integer(format(expected$local_date, "%Y"))
+  expected <- dplyr::bind_rows(expected_parts) |>
+    dplyr::distinct(site_id, series_id, timestamp_numeric, .keep_all = TRUE) |>
+    dplyr::mutate(year = as.integer(format(local_date, "%Y")))
 
-  observations <- as.data.frame(observations, stringsAsFactors = FALSE)
-  observations <- observations[
-    !is.na(observations[[timestamp_col]]), , drop = FALSE
-  ]
-  observations[identity_fields] <- lapply(
-    observations[identity_fields], as.character
-  )
+  observations <- as.data.frame(observations, stringsAsFactors = FALSE) |>
+    dplyr::filter(!is.na(.data[[timestamp_col]])) |>
+    dplyr::mutate(dplyr::across(dplyr::all_of(identity_fields), as.character))
 
-  if (nrow(observations) > 0L) {
-    observation_ts <- observations[[timestamp_col]]
-    observations$local_date <- as.Date(
-      format(observation_ts, "%Y-%m-%d", tz = tz)
-    )
-    observations$year <- as.integer(format(observation_ts, "%Y", tz = tz))
-    observations$minute_of_day <-
-      as.integer(format(observation_ts, "%H", tz = tz)) * 60L +
-      as.integer(format(observation_ts, "%M", tz = tz))
-    observations$second <- as.integer(format(observation_ts, "%S", tz = tz))
+  observation_ts <- observations[[timestamp_col]]
+  observations <- dplyr::mutate(
+    observations,
+    local_date = as.Date(format(observation_ts, "%Y-%m-%d", tz = tz)),
+    year = as.integer(format(observation_ts, "%Y", tz = tz)),
+    minute_of_day = as.integer(format(observation_ts, "%H", tz = tz)) * 60L +
+      as.integer(format(observation_ts, "%M", tz = tz)),
+    second = as.integer(format(observation_ts, "%S", tz = tz)),
+    on_grid = second == 0L & minute_of_day %% expected_interval_minutes == 0L
+  ) |>
+    dplyr::semi_join(expected, by = c("site_id", "series_id", "local_date"))
+  off_grid <- dplyr::filter(observations, !on_grid)
+  on_grid <- dplyr::filter(observations, on_grid)
 
-    eligible_day_key <- unique(paste(
-      expected$site_id, expected$series_id, expected$local_date, sep = "\r"
-    ))
-    observation_day_key <- paste(
-      observations$site_id, observations$series_id,
-      observations$local_date, sep = "\r"
-    )
-    observations$eligible_day <- observation_day_key %in% eligible_day_key
-    observations$on_grid <- observations$second == 0L &
-      observations$minute_of_day %% expected_interval_minutes == 0L
-
-    off_grid <- observations[
-      observations$eligible_day & !observations$on_grid, , drop = FALSE
-    ]
-    on_grid <- observations[
-      observations$eligible_day & observations$on_grid, , drop = FALSE
-    ]
-  } else {
-    off_grid <- observations
-    on_grid <- observations
-    off_grid$local_date <- as.Date(character())
-    off_grid$year <- integer()
-    off_grid$minute_of_day <- integer()
-    off_grid$second <- integer()
-  }
-
-  if (nrow(on_grid) > 0L) {
-    observed_key <- unique(paste(
-      on_grid$site_id, on_grid$series_id,
-      as.numeric(on_grid[[timestamp_col]]), sep = "\r"
-    ))
-  } else {
-    observed_key <- character()
-  }
-  expected$observed <- paste(
-    expected$site_id, expected$series_id,
-    expected$timestamp_numeric, sep = "\r"
-  ) %in% observed_key
+  observed_slots <- on_grid |>
+    dplyr::transmute(site_id, series_id, timestamp_numeric = as.numeric(.data[[timestamp_col]])) |>
+    dplyr::distinct() |>
+    dplyr::mutate(observed = TRUE)
+  expected <- expected |>
+    dplyr::left_join(observed_slots, by = c("site_id", "series_id", "timestamp_numeric")) |>
+    dplyr::mutate(observed = tidyr::replace_na(observed, FALSE))
 
   if (nrow(off_grid) > 0L) {
     off_grid_output <- data.frame(
@@ -265,76 +229,44 @@ compute_annual_raw_completeness <- function(
     daily$off_grid_observations, 0L
   )
 
-  expected$group_key <- paste(
-    expected$series_id, expected$site_id, expected$tree_id,
-    expected$organ, expected$year, sep = "\r"
-  )
-  if (nrow(off_grid_output) > 0L) {
-    off_grid_output$group_key <- paste(
-      off_grid_output$series_id, off_grid_output$site_id,
-      off_grid_output$tree_id, off_grid_output$organ,
-      off_grid_output$year, sep = "\r"
+  # Summarise expected slots, then attach whole-day gaps and off-grid counts.
+  annual_fields <- c(identity_fields, "year")
+  daily_annual <- daily |>
+    dplyr::mutate(year = as.integer(format(local_date, "%Y")),
+                  fully_missing = observed_intervals == 0L & off_grid_observations == 0L) |>
+    dplyr::summarise(
+      full_missing_days = sum(fully_missing),
+      longest_full_missing_days = longest_regular_run(as.numeric(local_date[fully_missing]), 1),
+      .by = c(site_id, series_id, year)
     )
-  }
-
-  groups <- split(expected, expected$group_key, drop = TRUE)
-  summary_rows <- lapply(groups, function(group) {
-    group <- group[order(group$timestamp_numeric), , drop = FALSE]
-    missing <- !group$observed
-    missing_slots <- sum(missing)
-    missing_run <- longest_regular_run(
-      group$timestamp_numeric[missing], expected_interval_minutes * 60
-    )
-
-    group_days <- dplyr::filter(
-      daily, site_id == group$site_id[1L], series_id == group$series_id[1L],
-      as.integer(format(local_date, "%Y")) == group$year[1L]
-    )
-    full_missing_dates <- group_days$local_date[
-      group_days$observed_intervals == 0L &
-        group_days$off_grid_observations == 0L
-    ]
-    off_grid_count <- if (nrow(off_grid_output) == 0L) {
-      0L
-    } else {
-      sum(off_grid_output$group_key == group$group_key[1L])
-    }
-
-    data.frame(
-      series_id = group$series_id[1L],
-      site_id = group$site_id[1L],
-      tree_id = group$tree_id[1L],
-      organ = group$organ[1L],
-      year = group$year[1L],
-      coverage_start_date = min(group$local_date),
-      coverage_end_date = max(group$local_date),
-      expected_interval_minutes = expected_interval_minutes,
-      eligible_days = length(unique(group$local_date)),
-      expected_intervals = nrow(group),
-      observed_intervals = sum(group$observed),
-      missing_intervals = missing_slots,
-      completeness_fraction = sum(group$observed) / nrow(group),
-      any_gap = missing_slots > 0L,
-      longest_missing_minutes = missing_run * expected_interval_minutes,
-      longest_missing_hours = missing_run * expected_interval_minutes / 60,
-      full_missing_days = length(full_missing_dates),
-      longest_full_missing_days = longest_regular_run(
-        as.numeric(full_missing_dates), 1
-      ),
-      off_grid_observations = off_grid_count,
-      completeness_valid = off_grid_count == 0L,
-      stringsAsFactors = FALSE
-    )
-  })
-
-  summary <- do.call(rbind, summary_rows)
-  rownames(summary) <- NULL
+  annual_off_grid <- off_grid_output |>
+    dplyr::count(dplyr::across(dplyr::all_of(annual_fields)), name = "off_grid_observations")
+  summary <- expected |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(annual_fields))) |>
+    dplyr::summarise(
+      coverage_start_date = min(local_date),
+      coverage_end_date = max(local_date),
+      expected_interval_minutes = .env$expected_interval_minutes,
+      eligible_days = dplyr::n_distinct(local_date),
+      expected_intervals = dplyr::n(),
+      observed_intervals = sum(observed),
+      missing_intervals = sum(!observed),
+      completeness_fraction = observed_intervals / expected_intervals,
+      any_gap = missing_intervals > 0L,
+      longest_missing_minutes = longest_regular_run(
+        timestamp_numeric[!observed], .env$expected_interval_minutes * 60
+      ) * .env$expected_interval_minutes,
+      longest_missing_hours = longest_missing_minutes / 60,
+      .groups = "drop"
+    ) |>
+    dplyr::left_join(daily_annual, by = c("site_id", "series_id", "year")) |>
+    dplyr::left_join(annual_off_grid, by = annual_fields) |>
+    dplyr::mutate(off_grid_observations = tidyr::replace_na(off_grid_observations, 0L),
+                  completeness_valid = off_grid_observations == 0L) |>
+    as.data.frame()
   summary <- summary[order(
     summary$site_id, summary$tree_id, summary$organ, summary$year
   ), , drop = FALSE]
-  if ("group_key" %in% names(off_grid_output)) {
-    off_grid_output$group_key <- NULL
-  }
 
   list(summary = summary, off_grid = off_grid_output, daily = daily)
 }

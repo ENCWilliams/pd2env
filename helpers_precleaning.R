@@ -53,7 +53,7 @@ read_package_input_settings <- function(packages) {
   selected <- strsplit(settings$selected_outputs, ";", fixed = TRUE)[[1]]
   if (!all(packages %in% selected) ||
       settings$package_input_format_version != package_input_format_version ||
-      !all(vapply(names(current), function(n) identical(settings[[n]], current[[n]]), logical(1)))) {
+      !purrr::every(names(current), function(field) identical(settings[[field]], current[[field]]))) {
     stop("Package inputs are stale or unselected; rerun 02_ after selection changes, or 01c_/02_ after precleaning changes.")
   }
   checksums <- readr::read_csv(file.path(package_input_dir, "checkpoint_checksums.csv"),
