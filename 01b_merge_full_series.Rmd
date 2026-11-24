@@ -193,6 +193,7 @@ for (sn in unique(file_info$serial)) {
   # Read the oldest download first to settle ties later. Drop rows dated after their source download and log the counts.
   for (i in seq_len(nrow(downloads))) {
     download <- downloads[i, ]
+    # The reader accepts comma or dot decimals for temperatures and displacement and converts them to numbers.
     rec <- read_raw_file(download$path, collapse = FALSE, log_exclusions = function(rows) {
       timestamp_exclusions[[download$path]] <<- rows %>%
         filter(is.na(ts) | ts >= project_start_ts) %>% mutate(serial = sn)
