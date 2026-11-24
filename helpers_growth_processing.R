@@ -76,7 +76,7 @@ run_growth_tracks <- function(processors, series_ids = process_series,
                               period = process_period, fill_gaps = fill_package_gaps,
                               quantities = NULL) {
   packages <- unname(package_names[names(processors)])
-  if (is.null(period) || length(period) != 2L) stop("Set process_period in 00a_edit_settings.Rmd to the comparison window.")
+  if (is.null(period) || length(period) != 2L) stop("Save process_period at the end of 01c_ and rerun 02_ for the comparison window.")
   bounds <- as.POSIXct(period, tz = project_tz)
   if (anyNA(bounds) || bounds[1] >= bounds[2]) stop("process_period needs increasing start/end timestamps.")
   for (package in packages) {

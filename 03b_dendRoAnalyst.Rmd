@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Set `process_period` in `00a_edit_settings.Rmd` before exporting `dendRoAnalyst` inputs in `02_`. Review the selected period and gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
+Save `process_period` at the end of `01c_` before exporting `dendRoAnalyst` inputs in `02_`. Review the selected period and gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
 
 This route calculates and saves both native methods for each selected series. The additional demonstrations at the end cover capabilities outside this processing route. [Package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
 
@@ -32,7 +32,7 @@ source(here("helpers_growth_processing.R"))
 
 ## Settings used here
 
-Check the series, dates and gap-filling choice loaded from `00a_` before running dendRoAnalyst.
+Check the series and gap-filling choice from `00a_` and the period saved in `01c_` before running dendRoAnalyst.
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,

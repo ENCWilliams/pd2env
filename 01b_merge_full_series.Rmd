@@ -29,7 +29,7 @@ source(here("helpers_raw_data.R"))
 These settings come from `00a_`. Setup calculates `logger_tz_code` from the site time for comparison with the timezone labels recorded by each point dendrometer.
 
 ```{r settings-used-here}
-tibble::lst(site_id, deployment_metadata_file, floor_offset_days, dbh_unit, errflag_keep,
+tibble::lst(site_id, deployment_metadata_file, floor_offset_days, project_start_date, dbh_unit, errflag_keep,
             project_tz = project_tz_entered, logger_tz_code, expected_raw_sampling_interval_minutes,
             report_prefix, add_date_suffix)
 ```
@@ -87,16 +87,22 @@ if (nrow(excluded) > 0) {
       paste(unique(excluded$serial), collapse = ", "), "\n")
 }
 
-# Check the timezone labels recorded by each point dendrometer before combining physical series.
+# The download-date upper bound uses UTC. A file ending before local project midnight cannot contribute a reading.
+project_start_ts <- as.POSIXct(paste(project_start_date, "00:00:00"), tz = project_tz)
+file_info <- filter(file_info, download_date >= as.Date(project_start_ts, tz = "UTC"))
+if (!nrow(file_info)) stop("No selected deployment downloads reach the project start date.")
+cat("Reading measurements from", nrow(file_info), "downloads for the project starting", format(project_start_date), "\n")
+
+# Check the original timezone labels in each eligible file before combining series.
 tz_report <- run_tz_qc(file_info$path, expected_code = logger_tz_code)
 assert_tz_qc(tz_report, halt = FALSE)
 ```
 
 ## Compare flag filtering in each original download
 
-For each selected download, compare all rows that pass timestamp parsing and timestamp QC with the subset whose error flags are listed in `errflag_keep` (default `0`). Make both counts before collapsing repeated timestamps, rebuilding the row index, or applying download and deployment dates. The comparison describes what filtering alone would do. The merge below still receives all parsed rows, and `01c_` applies the reviewed flag selection to the checkpoint.
+For each eligible download, start at midnight on `project_start_date` in the site clock. By default this is the earliest usable date in the validated deployment manifest. Compare all parsed rows from that point with the subset whose flags are in `errflag_keep` (default `0`). Both counts precede duplicate collapse and the individual download and deployment cutoffs. `01c_` applies the reviewed flag selection to the checkpoint.
 
-Count each distinct timestamp or original index that occurs more than once as one repeated value. Count missing index numbers between the file’s original minimum and maximum valid index. For missing timestamps, use the configured instrument cadence anchored at site-local midnight, between the file’s first and last parsed timestamps. Keep both spans fixed for the filtered count, even if the first or last row is removed. A reading off the grid still counts when checking for repeated timestamps. Only a reading exactly on an expected timestamp fills that slot.
+Count each distinct timestamp or original index that occurs more than once as one repeated value. Use the project's portion of each file to establish its minimum and maximum valid original indices and its timestamp span. Check missing timestamps against the configured cadence anchored at site-local midnight. Keep both spans fixed for the flag-filtered count, even if the first or last row is removed. A reading off the grid still counts when checking for repeated timestamps. Only a reading exactly on an expected timestamp fills that slot.
 
 Removing a flagged row can leave a hole in the index sequence while preserving the timestamp if another row remains at that time. If the flagged row was the only reading at an expected time, removing it creates a time gap. Repeated timestamps can also occur among flag-0 rows. After reconciliation the series have new indices and one row per timestamp, so later all-row and flag-filtered signal summaries can be identical even when duplicates occurred in the original downloads. Later gap reports can also cover a shorter period because they use the retained series.
 
@@ -188,19 +194,23 @@ for (sn in unique(file_info$serial)) {
   for (i in seq_len(nrow(downloads))) {
     download <- downloads[i, ]
     rec <- read_raw_file(download$path, collapse = FALSE, log_exclusions = function(rows) {
-      timestamp_exclusions[[download$path]] <<- rows %>% mutate(serial = sn)
+      timestamp_exclusions[[download$path]] <<- rows %>%
+        filter(is.na(ts) | ts >= project_start_ts) %>% mutate(serial = sn)
     })
+    if (is.null(rec)) next
+    rows_before_project <- sum(rec$ts < project_start_ts)
+    rec <- filter(rec, ts >= project_start_ts)
     flag_comparisons[[download$path]] <- compare_download_flags(
       rec, errflag_keep, expected_raw_sampling_interval_minutes, project_utc_offset_minutes
     ) %>%
       mutate(serial = sn, file = download$file, download_date = download$download_date, .before = 1)
-    if (is.null(rec)) next
     rec <- collapse_duplicate_timestamps(rec)
     after_download <- as.Date(rec$ts, tz = "UTC") > download$download_date
     kept <- rec[!after_download, , drop = FALSE]
     source_filter_log[[download$path]] <- tibble(
       serial = sn, source_file = download$file, download_date = download$download_date,
-      rows_parsed = nrow(rec), rows_after_download = sum(after_download), rows_retained = nrow(kept)
+      rows_before_project = rows_before_project, rows_parsed = nrow(rec),
+      rows_after_download = sum(after_download), rows_retained = nrow(kept)
     )
     readings[[i]] <- kept %>% select(ts, tz, all_of(value_cols)) %>% mutate(source_order = i)
   }
@@ -278,7 +288,7 @@ if (nrow(series_conflicts) > 0L) {
 raw_coverage_end_date <- max(file_info$download_date)
 raw_completeness <- compute_annual_raw_completeness(
   observations = retained,
-  deployments = deployments,
+  deployments = mutate(deployments, effective_start = pmax(effective_start, project_start_date)),
   coverage_end_date = raw_coverage_end_date,
   expected_interval_minutes = expected_raw_sampling_interval_minutes,
   tz = project_tz

@@ -79,14 +79,14 @@ deployment_metadata_file <- NULL
 
 #### FLUXNET input for weather review and the environmental merge
 
-Select the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_START` and `TIMESTAMP_END`. In a FLUXMET download, choose the `FLUXMET_HH` file. The optional `01c_` weather review reads precipitation and air temperature for `process_period`, or the observed dendrometer span if unset, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional rain view links each saved observation to its tower half-hour. `05_` uses the same file with its own column and period selections.
+Select the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_START` and `TIMESTAMP_END`. In a FLUXMET download, choose the `FLUXMET_HH` file. The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional rain view links each saved observation to its tower half-hour. `05_` uses the same file with its own column and period selections.
 
 ```{r fluxnet-input-file}
 # Optional for weather review in 01c_ and the three package routes. Required for 05_.
 fluxnet_input_file <- NULL
 ```
 
-Before running `03b_dendRoAnalyst.Rmd`, `03c_dendrometeR.Rmd` or `04_compare_growth.Rmd`, also set an explicit `process_period` in this notebook. Its default setting below keeps all dates in `02_` exports.
+For a package comparison, choose the processing dates at the end of `01c_` after reviewing the full site record.
 
 ## Optional Settings with Defaults - User Can Edit
 
@@ -172,6 +172,12 @@ The logic is that starting with data at midnight the day after installation elim
 floor_offset_days <- 1
 ```
 
+`01b_` starts measurement processing at local midnight on the earliest usable date in the deployment manifest. Leave `project_start_date` as `NULL` to use that date automatically. To start the whole project later, enter a date such as `as.Date("2030-01-01")`. `01a_` uses complete downloads to verify identity.
+
+```{r project-start-date}
+project_start_date <- NULL
+```
+
 ### `01c_` quality control and precleaning
 
 `01b_` previews how `errflag_keep` affects duplicate and gap counts in each download. When choosing among records at the same timestamp, `01b_` always prefers flag 0 if available. `01c_` applies `errflag_keep` to the reconciled readings when writing the checkpoint. The default keeps only flag `0`. To retain another flag after review, include it in `errflag_keep`. For example, `c(0, 34)` keeps reconciled readings with either flag. Readings with flag 0 still need signal review.
@@ -186,9 +192,9 @@ Choose whole-series QC exclusions in the **Reviewed series exclusions** section 
 
 `01c_` automatically creates the standard `01c_precleaned/` folder for observations, settings, processing status and manifests. `02_` reads that checkpoint. Its fixed location is defined in `00b_`. [Generated folders and contents](../docs/output_folders.md) · [Checkpoint contents](../docs/precleaned_data.md#checkpoint)
 
-### `02_` package inputs and processing window
+### `02_` package inputs
 
-Before running `02_`, choose the tree/organ streams with `process_series` and the inclusive local timestamps with `process_period` in `project_tz`. Their `NULL` defaults retain the full record for export. For a three-package demonstration, choose one explicit continuous period after site-wide QC. Two growing seasons and the intervening winter let you see how the packages handle a year boundary. Changing the processing selection requires rerunning `02_` and the producing routes before `04_`.
+Before running `02_`, choose the tree/organ streams with `process_series`. Its `NULL` default exports every retained series. `02_` applies the dates saved at the end of `01c_`. Changing either selection requires rerunning `02_` and the producing routes before `04_`.
 
 `process_series` lists the exact `series_id` values for the tree/organ streams you want to process, for example `c("tree_01t", "tree_01bl", "tree_01bu")`. A series ID combines the tree ID and an organ code: `t` for trunk, `b` for branch, `bl` for lower branch and `bu` for upper branch. Other organ labels use their first lowercase letter. Replacement point dendrometers on the same tree and organ share that series. Leave the site's deployment CSV complete; this selection keeps the other usable streams available in the shared checkpoint for future runs.
 
@@ -197,7 +203,6 @@ Before running `02_`, choose the tree/organ streams with `process_series` and th
 package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
 
 process_series <- NULL  # Default: export every retained tree/organ series.
-process_period <- NULL  # Default: all export dates; required override for standalone processing or 04_.
 ```
 
 `02_` writes the selected package inputs to `02_package_inputs/` for the processing notebooks.

@@ -19,7 +19,7 @@ source(here("helpers_precleaning.R"))
 
 ## Settings used here
 
-Check the package formats, series and dates selected in `00a_` before writing the inputs.
+Check the package formats and series from `00a_` and the dates saved at the end of `01c_` before writing the inputs.
 
 ```{r settings-used-here}
 tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
@@ -29,7 +29,7 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
 
 ## Choose package formats
 
-Set `package_outputs`, `process_series`, and `process_period` in `00a_edit_settings.Rmd` and run from the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+Set `package_outputs` and `process_series` in the private `00a_`. This stage reads the processing period saved with the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
 For a multi-year comparison, export one continuous period across the winter so each route receives the preceding growing season. The shorter stem-cycle view is chosen later in `04_`.
 

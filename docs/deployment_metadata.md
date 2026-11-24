@@ -24,7 +24,7 @@ The loader rejects missing required values, invalid dates or cutoffs, overlappin
 
 ## Date boundaries and `use_from`
 
-Deployment dates use the fixed `project_tz`. With `floor_offset_days = 1`, the first usable date is the day after installation. `use_from` can delay that start. The removal date is exclusive.
+Deployment dates use the fixed `project_tz`. With `floor_offset_days = 1`, the first usable date is the day after installation. `use_from` can delay that start. The removal date is exclusive. `01a_` verifies complete downloads. `01b_` starts measurement comparisons and reconciliation at local midnight on the manifest’s earliest `effective_start`, or at `project_start_date` if set in `00a_`. Individual deployment dates still determine which readings are retained.
 
 ### Synthetic example
 

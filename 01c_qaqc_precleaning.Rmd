@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Use this stage to decide which readings and series are suitable for all three packages. The checks, raw-signal plots and gap summaries are project code. The final chunk writes the shared precleaned data for `02_`.
+Use this stage to review the full site record, write the shared precleaned checkpoint and choose the processing period for `02_`. The checks, raw-signal plots and gap summaries are project code.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -36,7 +36,7 @@ theme_set(theme_paper())
 
 ```{r settings-used-here}
 tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
-            reso, focus_doy_window, errflag_keep, precleaned_dir, fluxnet_input_file, process_period,
+            reso, focus_doy_window, errflag_keep, precleaned_dir, fluxnet_input_file,
             report_prefix, add_date_suffix)
 ```
 
@@ -527,16 +527,14 @@ raw_all <- raw_readings %>% filter(!is.na(value))
 raw_clean <- raw_all %>% filter(errflag == 0)
 ```
 
-Read the half-hourly FLUXNET weather for `process_period`, with one extra day at each end. If the project period is unset, use the observed dendrometer span with the same buffer. The Python reader shares the half-hour and clock checks used in `05_`. It returns one R data frame, `weather_qc`, with both interval boundaries, precipitation, air temperature and their available quality codes. Missing observations stay missing. The rest of site-wide QC uses the full dendrometer record.
+Read half-hourly FLUXNET weather for the full observed point dendrometer span, with one extra day at each end. The Python reader shares the interval and clock checks used in `05_`. The resulting `weather_qc` table contains the original interval boundaries, precipitation, air temperature and available quality codes. Dates beyond the tower record remain unknown.
 
 ```{r read-qc-weather}
 weather_qc <- tibble()
 if (is.null(fluxnet_input_file)) {
   cat("Weather review skipped. Set fluxnet_input_file in 00a_ to enable it.\n")
 } else if (nrow(raw_readings)) {
-  bounds <- package_input_selection(NULL, process_period, project_tz)$bounds
-  if (is.null(bounds)) bounds <- range(raw_readings$ts)
-  weather_bounds <- bounds + c(-1, 1) * ddays(1)
+  weather_bounds <- range(raw_readings$ts) + c(-1, 1) * ddays(1)
   cat("Requested weather window:", format(weather_bounds[1], tz = project_tz),
       "to", format(weather_bounds[2], tz = project_tz), project_tz_entered, "\n")
   weather_qc <- read_tower_weather(fluxnet_input_file, weather_bounds, project_tz,
@@ -951,7 +949,7 @@ cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 
 [Editable Mermaid diagram](docs/workflow.md#decide-what-enters-the-qc-checkpoint)
 
-Choose whole series to exclude here. Leave `character()` to keep every series, or enter exact IDs from the tables above, for example `c("tree_01t", "tree_02b")`. Record the reason beside each excluded ID as an R comment. This choice applies to the entire history of each listed series. Choose streams and dates for a particular study later with `process_series` and `process_period` in `00a_`.
+Choose whole series to exclude here. Leave `character()` to keep every series, or enter exact IDs from the tables above, for example `c("tree_01t", "tree_02b")`. Record the reason beside each excluded ID as an R comment. This choice applies to the entire history of each listed series. Choose the processing dates after the checkpoint and the study streams with `process_series` in `00a_`.
 
 ```{r choose-series-exclusions}
 series_to_exclude <- character()
@@ -1028,4 +1026,18 @@ cat("Precleaned checkpoint:", precleaned_dir, "\n")
 if (nrow(precleaned) == 0L) {
   stop("No observations remain in the checkpoint; review precleaning_status.csv.")
 }
+```
+
+## Choose the package processing period
+
+After reviewing the signals and gaps, choose two inclusive timestamps in the project clock. For a multi-year comparison, look for two growing seasons and the winter between them. Enter your dates on the first commented line below and remove its `#`, or enter the assignment in the RStudio Console to keep site dates private. Use `NULL` to export all dates in `02_`. The standalone phase routes and `04_` need explicit dates.
+
+Run this chunk to display and save the choice. On a later run, setup reloads the saved period. To change just the dates, run setup and this chunk, then rerun `02_` and the selected package routes.
+
+```{r choose-processing-period}
+# process_period <- c("2030-01-01 00:00:00", "2031-12-31 23:59:59")
+# process_period <- NULL
+package_input_selection(NULL, process_period, project_tz)$settings %>%
+  select(process_start, process_end)
+saveRDS(process_period, process_period_file)
 ```

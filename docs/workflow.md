@@ -12,8 +12,8 @@ flowchart TD
     accTitle: Appendix A. From TOMST downloads to package comparisons
     raw["Raw TOMST downloads<br/>and site deployment records"] --> setup["00a_ Configure the site<br/>00b_ Validate settings and deployments"]
     setup --> verify["01a_ Verify and select downloads"]
-    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review site-wide QC and save the checkpoint"]
-    prep --> fmt["02_ Select study series and dates<br/>Export inputs for each package"]
+    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review the site, save the checkpoint and choose dates"]
+    prep --> fmt["02_ Apply the selected series and dates<br/>Export inputs for each package"]
     fmt --> tree["03a_ treenetproc<br/>Reviewed growth"]
     fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
     fmt --> meter["03c_ dendrometeR<br/>Stem cycles"]
@@ -35,9 +35,9 @@ flowchart TD
     accTitle: Appendix B. Data and decisions at each stage
     settings["00a_ Set site options<br/>00b_ Validate settings and deployments"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Assign by local deployment dates"]
-    reconcile --> qc["01c_ Review flags, signals and gaps<br/>Use tower rain for context when available"]
-    qc --> checkpoint["Save the dendrometer checkpoint<br/>Time, displacement, T1 and flag"]
-    checkpoint --> choose["02_ Select series, dates and packages<br/>Review coverage and export status"]
+    reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower rain across the record"]
+    qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose the processing dates for export"]
+    checkpoint --> choose["02_ Apply series and dates to each package<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Observed times, mm"]
     choose --> dinput["dendrometeR input<br/>Instrument grid, µm"]
@@ -70,7 +70,7 @@ The [01a_ decision diagram and file-selection rules](deployment_metadata.md#down
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":365,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01b reconciles readings and assigns deployments
-    input["01b_ Read the selected downloads<br/>Parse UTC times and report time-zone labels per file"] --> within["Within a download at a repeated time, use flag 0 if present, otherwise all rows<br/>For each field use the most frequent eligible value<br/>Break field ties by first occurrence"]
+    input["01b_ Start at local project midnight<br/>Check file zone labels and use UTC readings from the cutoff"] --> within["Within a download at a repeated time, use flag 0 if present, otherwise all rows<br/>For each field use the most frequent eligible value<br/>Break field ties by first occurrence"]
     within --> cutoff["Omit readings after the UTC download date"]
     cutoff --> vote["Across downloads at each sensor and UTC time, use flag 0 if present, otherwise all records<br/>Count one vote per eligible download matching all measurements and the flag"]
     vote --> tie{"Tie for most votes?"}
@@ -97,7 +97,7 @@ A timestamp occurring once in a download keeps its row and flag. The per-downloa
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
     raw["01c_ Review tree and organ series from 01b_<br/>Check structure, flags, signal and gaps at instrument cadence"]
-    rain["Optional tower precipitation<br/>Use the processing period or observed span, plus one day at each end"] -.-> context["Shade raw traces for rain, measured zero and unknown coverage"]
+    rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Shade raw traces for rain, measured zero and unknown coverage"]
     raw --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
     exclude -->|Yes| record["Record the excluded series and reason"]
@@ -106,14 +106,14 @@ flowchart TD
     rows -->|Flag retained| has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
-    keep --> checkpoint["Save the dendrometer-only checkpoint and per-series status"]
+    keep --> checkpoint["Save the full checkpoint and status<br/>Then choose dates for package processing"]
     class exclude,has decision
     class checkpoint output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-The default checkpoint retains flag 0. The precipitation overview distinguishes measured rain, measured zero and unknown coverage. Its optional single-day detail reuses the loaded weather. Study series are selected after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
+The default checkpoint retains flag 0. The precipitation overview distinguishes measured rain, measured zero and unknown coverage. Its optional single-day detail reuses the loaded weather. Save the package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
 
 ## Format three independent package inputs
 

@@ -22,10 +22,11 @@ source(here("helpers_setup.R"))
 Read the saved settings from `00a_`. The public starter template supplies defaults for any settings added after your private copy was created. Values in your private notebook take precedence.
 
 ```{r local-settings}
+process_period <- NULL
 load_local_settings()
 ```
 
-Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. You can choose study streams and dates for `02_` after site-wide QC. If already set, the study period also supplies the dates for the optional weather view in `01c_`, with one day of context at either end.
+Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. Review the full site record in `01c_`, then choose the package processing dates at the end of that notebook.
 
 ```{r settings-used-here}
 tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes, reso,
@@ -44,6 +45,9 @@ l2_dir <- here("03b_L2_output")
 l2_corr_dir <- here("03c_L2_corrected")
 agg_dir <- here("03d_dendro_output")
 python_output_dir <- here("05_environmental_output")
+
+process_period_file <- file.path(precleaned_dir, "process_period.rds")
+if (file.exists(process_period_file)) process_period <- readRDS(process_period_file)
 
 tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
             l2_corr_dir, agg_dir, python_output_dir)
@@ -107,7 +111,14 @@ deployments <- if (is.null(deployment_metadata_file)) {
   )
 }
 
-tibble::lst(deployment_rows = NROW(deployments))
+if (is.null(project_start_date) && !is.null(deployments)) {
+  project_start_date <- min(deployments$effective_start)
+}
+if (!is.null(project_start_date) &&
+    !(inherits(project_start_date, "Date") && length(project_start_date) == 1L && !is.na(project_start_date))) {
+  stop("Set project_start_date to NULL or a single date using as.Date().")
+}
+tibble::lst(deployment_rows = NROW(deployments), project_start_date)
 ```
 
 If `deployment_metadata_file` is `NULL`, `01a_` can inspect the raw downloads. `01b_` needs the deployment file to assign readings to trees.

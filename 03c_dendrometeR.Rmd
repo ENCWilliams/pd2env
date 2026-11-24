@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Set `process_period` in `00a_edit_settings.Rmd` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
+Save `process_period` at the end of `01c_` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
 
 This route checks independent package inputs, identifies stem-cycle phases, calculates native cycle statistics and saves the results. The additional demonstrations follow the current route. [Package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
 
@@ -32,7 +32,7 @@ out_dir <- here("03_dendrometeR_output")
 
 ## Settings used here
 
-Check the series, dates and gap-filling choice loaded from `00a_` before running dendrometeR.
+Check the series and gap-filling choice from `00a_` and the period saved in `01c_` before running dendrometeR.
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
