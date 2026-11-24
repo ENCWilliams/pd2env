@@ -1,5 +1,5 @@
 ---
-title: "FLUXNET / Dendrometer Merge and Time Alignment"
+title: "Stage 05: FLUXNET / Dendrometer Merge and Time Alignment"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:
