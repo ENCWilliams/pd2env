@@ -89,7 +89,7 @@ if (nrow(excluded) > 0) {
 
 # The download-date upper bound uses UTC. A file ending before local project midnight cannot contribute a reading.
 project_start_ts <- as.POSIXct(paste(project_start_date, "00:00:00"), tz = project_tz)
-file_info <- filter(file_info, download_date >= as.Date(project_start_ts, tz = "UTC"))
+file_info <- filter(file_info, download_date >= as_date(project_start_ts, tz = "UTC"))
 if (!nrow(file_info)) stop("No selected deployment downloads reach the project start date.")
 cat("Reading measurements from", nrow(file_info), "downloads for the project starting", format(project_start_date), "\n")
 
@@ -192,7 +192,7 @@ for (sn in unique(file_info$serial)) {
 
   # Read the oldest download first to settle ties later. Drop rows dated after their source download and log the counts.
   for (i in seq_len(nrow(downloads))) {
-    download <- downloads[i, ]
+    download <- slice(downloads, i)
     # The reader accepts comma or dot decimals for temperatures and displacement and converts them to numbers.
     rec <- read_raw_file(download$path, collapse = FALSE, log_exclusions = function(rows) {
       timestamp_exclusions[[download$path]] <<- rows %>%
@@ -206,8 +206,8 @@ for (sn in unique(file_info$serial)) {
     ) %>%
       mutate(serial = sn, file = download$file, download_date = download$download_date, .before = 1)
     rec <- collapse_duplicate_timestamps(rec)
-    after_download <- as.Date(rec$ts, tz = "UTC") > download$download_date
-    kept <- rec[!after_download, , drop = FALSE]
+    after_download <- as_date(rec$ts, tz = "UTC") > download$download_date
+    kept <- filter(rec, !after_download)
     source_filter_log[[download$path]] <- tibble(
       serial = sn, source_file = download$file, download_date = download$download_date,
       rows_before_project = rows_before_project, rows_parsed = nrow(rec),
@@ -306,7 +306,7 @@ provenance_path <- report_path("series_observation_provenance.csv")
 for (sid in sort(unique(retained$series_id))) {
   series_data <- retained %>% filter(series_id == sid) %>% arrange(ts)
   stopifnot(all(lubridate::second(series_data$ts) == 0))
-  series_data$idx <- seq_len(nrow(series_data)) - 1L
+  series_data <- mutate(series_data, idx = row_number() - 1L)
 
   out_lines <- series_data %>%
     transmute(line = paste(
@@ -443,8 +443,8 @@ daily_completeness <- raw_completeness$daily
 if (nrow(daily_completeness) > 0L) {
   years <- range(lubridate::year(daily_completeness$local_date))
   calendar_days <- seq(
-    as.Date(paste0(years[1], "-01-01")),
-    as.Date(paste0(years[2], "-12-31")), by = "day"
+    as_date(paste0(years[1], "-01-01")),
+    as_date(paste0(years[2], "-12-31")), by = "day"
   )
   missingness_plot_data <- daily_completeness %>%
     tidyr::complete(
