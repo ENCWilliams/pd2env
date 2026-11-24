@@ -185,7 +185,7 @@ project_start_date <- NULL
 In the worked comparison under “Compare flag filtering in each original download” in `01b_`, the only nonzero flag observed was `151`. Each flagged row shared a timestamp with a flag-0 row, so keeping flag 0 preserved time coverage in those downloads. The measurement values are preserved only when every measurement field matches exactly. Review flags such as `1` and `34` wherever they occur in your own downloads before choosing which flags to retain.
 
 ```{r raw-precleaning-settings}
-errflag_keep <- 0
+errflag_keep <- c(0)
 ```
 
 Choose whole-series QC exclusions in the **Reviewed series exclusions** section of `01c_`, beside the signal and gap results.
