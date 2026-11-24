@@ -245,7 +245,7 @@ if (nrow(matched_t1)) {
 }
 ```
 
-The L2 frost screen uses each series’ aligned T1. If treenetproc drops a missing or constant temperature channel during alignment, review the L1 warning and coverage table before cleaning. Without a temperature channel, treenetproc can use its sample seasonal frost pattern. Using tower air in its place would require a separate decision for that series.
+The L2 frost screen uses each series’ aligned T1. If treenetproc drops a missing or constant temperature channel during alignment, review the L1 warning and coverage table before cleaning. Without a temperature channel, treenetproc can use its sample seasonal frost pattern, but this is not tied to a specific site or tree and may therefore result in less reliable data. Using tower air in its place would require a separate decision for that series.
 
 # Cleaning and review (L1 to L2) {#cleaning-and-review}
 
