@@ -32,7 +32,7 @@ theme_set(theme_paper())
 
 ## Settings used here
 
-`00a_` supplies the settings below. Choose any whole-series exclusions after reviewing the signals, flags and gaps in this notebook.
+`00b_` loads your settings from `00a_` and sets the checkpoint folder (`precleaned_dir`). Choose any whole-series exclusions after reviewing the signals, flags and gaps.
 
 ```{r settings-used-here}
 tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
@@ -42,7 +42,7 @@ tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_inte
 
 ## Inputs and reports
 
-Open `pd2env.Rproj` for project-relative paths. `00b_` loads your saved `00a_` settings.
+This notebook reads the series files that `01b_` saved in `01b_full_series/` and writes plots and reports to `01c_eda_plots_reports/`.
 
 ```{r project-directories}
 full_series_dir <- here("01b_full_series")
@@ -73,9 +73,9 @@ stopifnot(
   "Every series filename must be unique." = !anyDuplicated(series_manifest$file)
 )
 files <- file.path(full_series_dir, series_manifest$file)
-if (!all(file.exists(files))) {
-  stop("Series manifest references missing file(s): ",
-       paste(basename(files[!file.exists(files)]), collapse = ", "))
+missing_files <- files[!file.exists(files)]
+if (length(missing_files) > 0) {
+  stop("Missing series files: ", paste(basename(missing_files), collapse = ", "))
 }
 series_for_file <- setNames(series_manifest$series_id, series_manifest$file)
 cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
@@ -87,7 +87,6 @@ The merged CSV has nine semicolon-delimited fields. These checks report issues f
 
 | Field | Expected value |
 |---|---|
-| `idx` | Sequential zero-based integer |
 | `ts` | `yyyy.mm.dd HH:mm` in UTC |
 | `tz` | Integer quarter-hour label from -48 to 56 |
 | `t1` | Numeric temperature with a comma or dot decimal separator |
@@ -96,23 +95,7 @@ The merged CSV has nine semicolon-delimited fields. These checks report issues f
 | `ch8` | 206 in the current profile |
 | `errflag` | Integer. Unexpected codes are reported for review. |
 
-The following chunks define the checks listed above. Run them once from the top. The first results appear under **Preview input files**.
-
-```{r preview-csv-files-fn}
-preview_csv_files <- function(files, n = 5) {
-  if (length(files) == 0) {
-    warning("No series files supplied for preview.")
-    return(invisible(NULL))
-  }
-
-  for (f in files) {
-    cat("---- ", basename(f), " ----\n", sep = "")
-    lines <- readLines(f, n = n, warn = FALSE)
-    cat(paste(lines, collapse = "\n"), "\n\n")
-  }
-  invisible(NULL)
-}
-```
+Run the checks below, then review the results under **Review formatting issues**.
 
 ```{r parse-flex-numeric-fn}
 # The shared decimal parser lives in helpers_raw_data.R.
@@ -128,23 +111,6 @@ make_issues <- function(rows, field, values, problem) {
   }
   data.frame(row = rows, field = field, value = as.character(values),
              problem = problem, stringsAsFactors = FALSE)
-}
-```
-
-```{r check-index-col-fn}
-check_index_col <- function(df, orig_row) {
-  idx <- parse_strict_integer(df$v1)
-  bad_na <- which(is.na(idx))
-  issues_na <- make_issues(orig_row[bad_na], "col1_index", df$v1[bad_na],
-                            "not an integer")
-
-  expected_idx <- seq_len(nrow(df)) - 1L
-  bad_seq <- which(!is.na(idx) & idx != expected_idx)
-  issues_seq <- make_issues(orig_row[bad_seq], "col1_index", idx[bad_seq],
-                             paste0("expected ", expected_idx[bad_seq],
-                                    " (0-based sequential)"))
-
-  rbind(issues_na, issues_seq)
 }
 ```
 
@@ -261,7 +227,6 @@ check_csv_file <- function(path) {
 
   issues <- rbind(
     ncol_issues,
-    check_index_col(df, orig_row),
     check_datetime_col(df, orig_row),
     check_timezone_col(df, orig_row),
     check_temp_col(df, orig_row),
@@ -362,14 +327,6 @@ compact_row_ranges <- function(rows, max_runs = 10) {
     paste(run_strs, collapse = ", ")
   }
 }
-```
-
-### Preview input files
-
-Read the first five lines of each file to check that the timestamps, values and separators look as expected.
-
-```{r preview-raw-format}
-preview_csv_files(files, n = 5)
 ```
 
 ### Review formatting issues

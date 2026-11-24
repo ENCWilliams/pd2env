@@ -12,7 +12,7 @@ read_qc_chunk <- function(label) {
 }
 
 for (label in c(
-  "preview-csv-files-fn", "make-issues-fn", "check-index-col-fn",
+  "make-issues-fn",
   "check-datetime-col-fn", "check-timezone-col-fn", "check-temp-col-fn",
   "check-constant-col-fn", "check-measurement-col-fn", "check-errflag-col-fn",
   "check-csv-file-fn", "batch-check-csv-fn", "longest-consecutive-run-fn",
@@ -26,7 +26,6 @@ check_integer_fields <- function() {
                                     "not-numeric", "", NA, "Inf", "NaN", "2147483648")))))
 
   checks <- list(
-    check_index_col(data.frame(v1 = "0.5"), 7L),
     check_timezone_col(data.frame(v3 = "-31.5"), 7L),
     check_measurement_col(data.frame(v7 = "100.5"), 7L),
     check_errflag_col(data.frame(v9 = "34.5"), 7L)
@@ -34,8 +33,7 @@ check_integer_fields <- function() {
   stopifnot(all(vapply(checks, nrow, integer(1)) == 1L),
             all(vapply(checks, function(x) x$row == 7L && x$problem == "not an integer",
                        logical(1))))
-  stopifnot(nrow(check_index_col(data.frame(v1 = c("0", "1")), 1:2)) == 0L,
-            nrow(check_measurement_col(data.frame(v7 = c("-100", "0", "100")), 1:3)) == 0L,
+  stopifnot(nrow(check_measurement_col(data.frame(v7 = c("-100", "0", "100")), 1:3)) == 0L,
             nrow(check_timezone_col(data.frame(v3 = c("-48", "23", "56")), 1:3)) == 0L,
             nrow(check_timezone_col(data.frame(v3 = c("-49", "57")), 1:2)) == 2L)
   flags <- check_errflag_col(data.frame(v9 = c("0", "1", "34", "151", "999")), 1:5)
@@ -63,9 +61,6 @@ check_manifest_roster <- function() {
   env$out_dir <- work
   eval(read_qc_chunk("discover-files"), envir = env)
   stopifnot(identical(env$files, path))
-  preview <- capture.output(eval(read_qc_chunk("preview-raw-format"), envir = env))
-  stopifnot(any(grepl(basename(path), preview, fixed = TRUE)),
-            !any(grepl("series_manifest.csv|series_stale", preview)))
   env$report_path <- function(filename) file.path(work, filename)
 
   before <- tools::md5sum(path)
