@@ -49,13 +49,13 @@ python_output_dir <- here("05_environmental_output")
 
 processing_selection_file <- file.path(precleaned_dir, "processing_selection.rds")
 if (file.exists(processing_selection_file)) {
-  saved_selection <- readRDS(processing_selection_file)
+  saved_selection <- read_rds(processing_selection_file)
   process_series <- saved_selection$process_series
   process_period <- saved_selection$process_period
 } else {
   # Older runs saved the period separately and kept the series in private settings.
   previous_period_file <- file.path(precleaned_dir, "process_period.rds")
-  if (file.exists(previous_period_file)) process_period <- readRDS(previous_period_file)
+  if (file.exists(previous_period_file)) process_period <- read_rds(previous_period_file)
 }
 
 tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
