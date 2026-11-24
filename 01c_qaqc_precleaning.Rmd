@@ -32,7 +32,7 @@ theme_set(theme_paper())
 
 ## Settings used here
 
-Edit QC choices in `00a_`. The series exclusions are shown when you reload them after reviewing the plots.
+`00a_` supplies the settings below. Choose any whole-series exclusions after reviewing the signals, flags and gaps in this notebook.
 
 ```{r settings-used-here}
 tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
@@ -947,17 +947,20 @@ cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 
 ## Reviewed series exclusions
 
-Set `series_to_exclude` in `00a_edit_settings.Rmd` and rerun this chunk. Use exact manifest IDs and record the reason for each exclusion. An empty list retains all series.
-
 ![Stage 01c separates the reviewer’s decision about an entire series from the rules applied to individual readings.](docs/01c_precleaning_decisions.png)
 
 [Editable Mermaid diagram](docs/workflow.md#decide-what-enters-the-qc-checkpoint)
 
-```{r identify-files-to-exclude-from-treenetproc-step}
+Choose whole series to exclude here. Leave `character()` to keep every series, or enter exact IDs from the tables above, for example `c("tree_01t", "tree_02b")`. Record the reason beside each excluded ID as an R comment. This choice applies to the entire history of each listed series. Choose streams and dates for a particular study later with `process_series` and `process_period` in `00a_`.
 
-load_local_settings(settings = "series_to_exclude")
-tibble::lst(series_to_exclude)
+```{r choose-series-exclusions}
+series_to_exclude <- character()
+series_to_exclude
+```
 
+For a private review in RStudio, you can enter the assignment in the Console while viewing this section. Run the next chunk to apply your choice, then run **Write the checkpoint**. The excluded-series manifest records the IDs you applied. A fresh knit uses the assignment saved in this notebook.
+
+```{r apply-series-exclusions}
 unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)
 if (length(unknown_exclusions)) {
   stop("Unknown series_to_exclude IDs: ",

@@ -182,13 +182,7 @@ In the worked comparison under “Compare flag filtering in each original downlo
 errflag_keep <- 0
 ```
 
-The default below excludes no series from processing or analysis. After data QAQC in  `01c_`, add exact `series_id` values to this notebook only when exclusions are justified, and record the reasons.
-
-Use this list for QC exclusions. Use `process_series` below to choose the streams for a study while retaining the other usable series in the shared checkpoint.
-
-```{r series-exclusions}
-series_to_exclude <- character()
-```
+Choose whole-series QC exclusions in the **Reviewed series exclusions** section of `01c_`, beside the signal and gap results.
 
 `01c_` automatically creates the standard `01c_precleaned/` folder for observations, settings, processing status and manifests. `02_` reads that checkpoint. Its fixed location is defined in `00b_`. [Generated folders and contents](../docs/output_folders.md) · [Checkpoint contents](../docs/precleaned_data.md#checkpoint)
 

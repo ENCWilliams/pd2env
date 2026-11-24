@@ -1,6 +1,6 @@
 # Shared precleaned data
 
-`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. Structural findings are for review. To exclude a complete series, enter its exact ID in `series_to_exclude` in `00a_edit_settings.Rmd` and rerun `01c_` from **Reviewed series exclusions**. Unknown IDs stop the step before copying or checkpointing.
+`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. After reviewing the results, enter any whole-series QC exclusions in [Reviewed series exclusions](../01c_qaqc_precleaning.Rmd#reviewed-series-exclusions) and run the remaining chunks. If an older private `00a_` lists exclusions, carry those IDs into the review before refreshing the checkpoint. An unknown ID stops the step before any files are copied.
 
 ## Checkpoint
 
