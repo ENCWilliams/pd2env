@@ -391,7 +391,7 @@ if (nrow(na_report) == 0) {
 
 ## Error flags
 
-The table shows how many readings in each tree/organ file have a nonzero error flag after `01b_` has filtered and reconciled the downloads. With the default `errflag_keep <- c(0)`, every file should show zero. If you kept other flags, the saved CSV also gives the count for each code present in each file. To change which flags are eligible, edit `00a_` and rerun from `01b_`. [Choosing which error flags to keep](templates/00a_edit_settings.Rmd#choosing-which-error-flags-to-keep)
+Each row represents one tree/organ file from `01b_`. The `nonzero_rows` column counts all readings with a nonzero flag. Each selected or observed nonzero code has its own column. For example, `flag_151` counts readings with flag 151 and shows zero in files where it is absent. With the default `errflag_keep <- c(0)`, `nonzero_rows` should be zero for every file. The CSV lists the counts by file and code and includes flag 0 when selected or present. To change which flags are eligible, edit `00a_` and rerun from `01b_`. [Choosing which error flags to keep](templates/00a_edit_settings.Rmd#choosing-which-error-flags-to-keep)
 
 ```{r error-flag-check-report}
 
@@ -399,10 +399,14 @@ flag_report <- map_dfr(files, function(f) {
   read_delim(f, delim = ";", col_names = FALSE, col_types = cols_only(X9 = col_double())) %>%
     count(errflag = X9, name = "n") %>%
     mutate(file = basename(f), nonzero_rows = sum(n[errflag != 0]), .before = 1)
-})
+}) %>%
+  complete(nesting(file, nonzero_rows), errflag = c(errflag_keep, errflag), fill = list(n = 0L))
 
 write_csv(flag_report, report_path("error_flag_report.csv"))
-print(distinct(flag_report, file, nonzero_rows), n = Inf)
+flag_report %>%
+  pivot_wider(names_from = errflag, names_prefix = "flag_", values_from = n) %>%
+  select(-any_of("flag_0")) %>%
+  print(n = Inf, width = Inf)
 
 ```
 
