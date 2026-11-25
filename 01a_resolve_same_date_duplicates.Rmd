@@ -158,7 +158,7 @@ output <- save_provenance_handoff(result, resolved_dir, out_dir)
 
 ### Which decisions are open?
 
-In the HTML report, expand a case to read its evidence. For a sensor-label question, compare the filename with the sensor recorded in the download. For a same-date choice, read the row for the file you would keep. It shows how many readings agree, how many differ at shared times and how many timestamps the other file alone contains. Compare those timestamps with the sensor evidence before choosing. The linked case report includes the detailed CSVs.
+In the HTML report, expand a case to read its evidence. For a sensor-label question, compare the file name with the sensor recorded in the download. For a same-date choice, read the row for the file you would keep. It shows how many readings agree, how many differ at shared times and how many timestamps the other file alone contains. Compare those timestamps with the sensor evidence before choosing. The linked case report includes the detailed CSVs.
 
 ```{r review-cases, results='asis'}
 cases <- review_provenance(result)
@@ -190,7 +190,7 @@ for (i in seq_len(nrow(cases))) {
 
 ### Review an open case in RStudio {#inspect-one-case-in-rstudio}
 
-After running or knitting the scan, run **only the chunk below** to review its saved results. Choose a case by its filenames. R shows the evidence, then offers the applicable actions. Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
+After running or knitting the scan, run **only the chunk below** to review its saved results. Choose a case by its file names. R shows the evidence, then offers the applicable actions. Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
 
 ```{r review-saved-cases, eval=FALSE}
 source(here::here("helpers_provenance_packets.R"))
