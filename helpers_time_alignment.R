@@ -13,7 +13,7 @@ fixed_timezone_offset_minutes <- function(tz) {
       if (minutes >= -720L && minutes <= 840L) return(minutes)
     }
   }
-  stop("Use a fixed zone from UTC-12 to UTC+14 in 15-minute steps, for example 'UTC-3:30' or 'UTC+05:45'.", call. = FALSE)
+  stop("Set project_tz in 00a_edit_settings.Rmd to the site's fixed zone from UTC-12 to UTC+14 in 15-minute steps, for example 'UTC', 'UTC-3:30' or 'UTC+05:45'.", call. = FALSE)
 }
 
 # R and lubridate can both read a named zone file. Add the fractional offset to a session copy of the timezone database.

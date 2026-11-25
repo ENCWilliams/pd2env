@@ -25,6 +25,16 @@ Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifest
 site_id <- NULL
 ```
 
+## Set the site’s fixed time zone
+
+Before running `00b_`, replace `NULL` with the site's standard-time offset from UTC. Use the same offset year-round. The workflow reads raw TOMST timestamps as UTC. `01b_` uses `project_tz` to assign readings to local deployment dates, and `05_` uses it to align readings with FLUXNET intervals.
+
+Enter `"UTC"` if the site's standard time is UTC, `"UTC-8"` for eight hours behind UTC, or `"UTC+05:45"` for five hours and 45 minutes ahead. Supported offsets run from UTC−12 to UTC+14 in 15-minute steps. Setup calculates the corresponding TOMST time zone code.
+
+```{r project-time-zone}
+project_tz <- NULL
+```
+
 ## How to map input file locations
 
 Keep private inputs under the project's Git-ignored `data/` folder if you store them inside the project. Use `here::here()` to build a path starting at the folder containing `pd2env.Rproj`. Enter each folder name in quotes, followed by the file name for a file input.
@@ -114,27 +124,13 @@ errflag_keep <- c(0)
 
 `01b_` reports how the selection affects gaps and duplicates in each original download. `01c_` reports the total and the count for each nonzero code in every tree/organ file. Its structural check also highlights codes outside `0, 1, 34, 151`, even if you selected one of them. After changing the selection, rerun from `01b_`.
 
-# Optional settings with defaults - can edit
+# Optional Settings with Defaults - User Can Edit
 
 The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Settings used by several stages appear once here. Each stage notebook shows its loaded values at the beginning as a reminder of what is set in this file. Output folder paths start at the project root.
 
 Generated outputs use fixed folders defined in `00b_` or the relevant stage. The folder descriptions below show where results will be saved; their locations are not editable settings in this notebook. [Generated folders and contents](../docs/output_folders.md)
 
-## Adjust shared clock and recording intervals
-
-The workflow reads TOMST timestamps as UTC. Set `project_tz` to your site's *standard* time so readings are matched to the correct local deployment date. Use the same offset year-round.
-
-**`project_tz` accepts either format.** Use `+` for a site ahead of UTC and `-` for a site behind UTC.
-
-- **Hours only.** Enter `"UTC-8"` for eight hours behind UTC.
-- **Hours and minutes.** Enter `"UTC+05:45"` for five hours and 45 minutes ahead of UTC. You can also write `"UTC-08:00"` for the same offset as `"UTC-8"`.
-
-Use `"UTC"` (the default) for zero offset. The supported range is UTC−12 to UTC+14 in 15-minute steps. Setup calculates the TOMST timezone code for you.
-
-```{r shared-pipeline-settings}
-# Default: UTC. Change if the site's fixed standard-time zone differs.
-project_tz <- "UTC"
-```
+## Adjust recording intervals and FLUXNET alignment
 
 `expected_raw_sampling_interval_minutes` is the time between point dendrometer readings. The default here is 15 minutes. Set it to the interval used by your instrument so the raw coverage and gap reports use the right spacing.
 
