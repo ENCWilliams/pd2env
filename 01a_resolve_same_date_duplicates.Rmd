@@ -192,6 +192,8 @@ for (i in seq_len(nrow(cases))) {
 
 After running or knitting the scan, run **only the chunk below** to review its saved results. Choose a case by its file names. R shows the evidence, then offers the applicable actions. Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
 
+For a same-date choice, this chunk reuses the saved tables, notes and report when the evidence and report files still match. The first review of an older report can rebuild it once to save that summary.
+
 ```{r review-saved-cases, eval=FALSE}
 source(here::here("helpers_provenance_packets.R"))
 source(here::here("helpers_file_provenance.R"))

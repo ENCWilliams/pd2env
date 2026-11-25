@@ -95,6 +95,19 @@ review_file_choice <- function(result, evidence, report_dir) {
     dplyr::filter(eligible, !empty, !review_excluded, disposition != "redundant")
   if (nrow(files) < 2L) return(NULL)
   provenance_assert_sources(result, hashes = FALSE)
+  stem <- paste0("same_date_", gsub("[^a-zA-Z0-9_-]", "_", sub("^selection:", "", evidence$case$case_id)))
+  paths <- file_choice_report_paths(report_dir, stem)
+  summary_path <- file.path(report_dir, paste0(stem, "_summary.rds"))
+  # Bump the report version when the comparison rules or displayed evidence change.
+  signature <- provenance_text_hash(list(report_version = 1L, result$signature, result$files, result$attempts, evidence))
+  if (file.exists(summary_path) && all(file.exists(paths))) {
+    saved <- tryCatch(readRDS(summary_path), error = function(e) NULL)
+    if (is.list(saved) && identical(saved$signature, signature) &&
+        identical(saved$hashes, unname(tools::sha256sum(paths)))) {
+      return(list(notes = saved$notes, tables = saved$tables, path = paths[1]))
+    }
+  }
+
   files$label <- if (anyDuplicated(files$file)) files$path else files$file
   usable <- dplyr::filter(files, invalid_rows == 0, ambiguous_rows == 0, read_problem == "", !is.na(sha256))
   notes <- character()
@@ -185,15 +198,28 @@ review_file_choice <- function(result, evidence, report_dir) {
   }
   notes <- c(notes, "Each comparison uses the time as recorded in the file. Same rows agree on all fields except the file index, counting duplicate occurrences separately. Different measurements are rows at a shared timestamp with a different measurement combination.",
     "For candidates without a directly verified whole-file match, partial matches use recorded time and all measurement channels. Repeated identical readings are paired by occurrence. Each run follows consecutive candidate readings in reference order. The download header supplies the sensor number. A different connection tag is conflicting evidence. Short or overlapping matches can occur in multiple sources.")
-  stem <- paste0("same_date_", gsub("[^a-zA-Z0-9_-]", "_", sub("^selection:", "", evidence$case$case_id)))
   title <- paste("Same-date review for", files$group_sn[1], "on", files$download_date[1])
-  path <- write_file_choice_report(report_dir, stem, title, notes, tables, detail, runs)
-  list(notes = notes, tables = tables, path = path)
+  # Finish all four files before replacing the previous report, with its summary last.
+  dir.create(report_dir, recursive = TRUE, showWarnings = FALSE)
+  staging <- tempfile("case_", tmpdir = report_dir)
+  dir.create(staging)
+  on.exit(unlink(staging, recursive = TRUE), add = TRUE)
+  staged <- file.path(staging, basename(paths))
+  write_file_choice_report(staging, stem, title, notes, tables, detail, runs)
+  hashes <- unname(tools::sha256sum(staged))
+  staged_summary <- file.path(staging, basename(summary_path))
+  saveRDS(list(signature = signature, hashes = hashes, notes = notes, tables = tables), staged_summary)
+  fs::file_move(c(staged, staged_summary), c(paths, summary_path))
+  list(notes = notes, tables = tables, path = paths[1])
+}
+
+file_choice_report_paths <- function(report_dir, stem) {
+  file.path(report_dir, paste0(stem, c(".html", "_readings.csv", "_sensor_matches.csv")))
 }
 
 write_file_choice_report <- function(report_dir, stem, title, notes, tables, detail, runs) {
   dir.create(report_dir, recursive = TRUE, showWarnings = FALSE)
-  paths <- file.path(report_dir, paste0(stem, c(".html", "_readings.csv", "_sensor_matches.csv")))
+  paths <- file_choice_report_paths(report_dir, stem)
   recorded_clock <- function(time) format(time, "%Y-%m-%d %H:%M:%S", tz = "UTC")
   detail <- if (nrow(detail)) dplyr::mutate(detail, datetime = recorded_clock(datetime)) else tibble::tibble(comparison = character())
   runs <- if (nrow(runs)) dplyr::mutate(runs, dplyr::across(c(first_time, last_time), recorded_clock)) else tibble::tibble(reference = character())
