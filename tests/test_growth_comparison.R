@@ -20,11 +20,6 @@ check_growth_comparison <- function() {
   env$errflag_keep <- c(0, 34, 151)
   env$expected_raw_sampling_interval_minutes <- 15
   env$reso <- 30
-  env$tol_out <- 10
-  env$tol_jump <- 50
-  env$lowtemp <- 5
-  env$frost_thr <- 5
-  env$interpol <- 0
   env$process_series <- NULL
   env$package_outputs <- c("treenetproc", "dendrometeR", "dendRoAnalyst")
   env$precleaned_dir <- file.path(work, "checkpoint")

@@ -11,7 +11,7 @@ output:
 
 This stage runs the reviewed treenetproc route from the independent `02_` inputs through L1 alignment, L2 cleaning, approved corrections and export. Run the sections in order and review the results before continuing. Each section keeps its saved intermediate files, so later review does not require repeating alignment or cleaning.
 
-Run the setup chunk first when resuming in a fresh R session, then run the settings and file-loading chunks for the section you need. Knitting runs the processing sections using the saved settings and correction registry; complete the interactive review before using that full-run option. The appended demonstration chunks are skipped during knitting.
+In a fresh R session, run `setup` and `treenetproc-settings` first, then run the file-loading chunks for the section you need. Knitting runs the processing sections using the saved settings and correction registry. Complete the interactive review before knitting.
 
 The main sections follow treenetproc's native processing functions. The appended demonstrations cover additional capabilities. [Package introduction](https://github.com/treenet/treenetproc/blob/master/vignettes/Introduction-to-treenetproc.Rmd)
 
@@ -39,6 +39,21 @@ source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 source(here("helpers_figures.R"))
 source(here("helpers_dendro_review.R"))
+```
+
+# treenetproc processing settings
+
+`tol_jump` and `tol_out` set the jump and outlier multipliers for L2 cleaning. `lowtemp` sets the frost temperature threshold in °C, and `frost_thr` scales the outlier threshold during frost. Leave `interpol` at `0` to keep gaps unfilled during L2 cleaning.
+
+`grow_seas_tol` sets the fraction of annual growth used to estimate the growing season. The default of `0.20` uses the 20% and 80% thresholds for its start and end.
+
+```{r treenetproc-settings}
+tol_jump <- 50
+tol_out <- 10
+lowtemp <- 5
+frost_thr <- 5
+interpol <- 0
+grow_seas_tol <- 0.20
 ```
 
 # Time alignment (L0 to L1) {#time-alignment}
@@ -247,7 +262,7 @@ The L2 frost screen uses each series’ aligned T1. If treenetproc drops a missi
 
 ## Settings used here
 
-Check the cleaning settings loaded from `00a_` before rebuilding L2. Choose a series for a closer look after screening the full records below.
+Check the cleaning values from `treenetproc-settings` before rebuilding L2. Choose a series for a closer look after screening the full records below.
 
 ```{r l2-settings}
 tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
@@ -680,7 +695,7 @@ theme_set(theme_paper())
 
 ## Settings used here
 
-These shared settings control export and seasonal summaries. Choose the years to display beside the TWD and growth figures.
+Check the export settings and the season threshold from `treenetproc-settings`. Choose the years to display beside the TWD and growth figures.
 
 ```{r export-settings}
 tibble::lst(site_id, deployment_metadata_file, project_tz = project_tz_entered, reso,
@@ -1032,7 +1047,7 @@ if (!is.null(focus_doy_window)) {
 
 # Additional package demonstrations {#package-demonstrations}
 
-Every demonstration chunk has `eval=FALSE`: run chosen chunks manually after reviewing the main results. They use separate `treenet_demo_` objects and do not save or replace pipeline outputs. Run the normal setup first in a fresh R session. Whole-notebook extraction with `source_rmd_chunks()` does not honor `eval=FALSE`; use individual demonstration chunks or explicitly selected chunk names.
+Every demonstration chunk has `eval=FALSE`. Run chosen chunks manually after reviewing the main results. They use separate `treenet_demo_` objects. In a fresh R session, run `setup` and `treenetproc-settings` first. Whole-notebook extraction with `source_rmd_chunks()` also runs demonstrations, so select individual chunks by name.
 
 ## Load a saved reviewed series
 

@@ -212,17 +212,11 @@ Leave project_start_date as NULL to begin at the earliest usable deployment date
 project_start_date <- NULL
 ```
 
-## `03a_` treenetproc processing settings
+## Set manual treenetproc correction CSV location
 
-The first five settings control L2 cleaning. `grow_seas_tol` is the fraction of annual growth used to estimate season boundaries. Set `corrections_csv` to the private file where you record approved corrections during review.
+`03a_` records approved treenetproc corrections in this private CSV. Change the path if you keep the file elsewhere.
 
-```{r treenetproc-settings}
-tol_jump  <- 50   # Default: jump multiplier.
-tol_out   <- 10   # Default: outlier multiplier.
-lowtemp   <- 5    # Default: temperature threshold in degC for frost handling.
-frost_thr <- 5    # Default: frost outlier multiplier, not a jump multiplier, in 0.1.4.
-interpol  <- 0    # Default: no gap interpolation at L2.
-grow_seas_tol <- 0.20
+```{r correction-file}
 corrections_csv <- here::here("dendro_corrections.csv")
 ```
 
@@ -235,7 +229,7 @@ Each notebook from `00b_` through `05_` also has a `code_folding` setting at the
 - **`01b_merge_full_series.Rmd`** uses the error flags and deployment settings you chose in `00a_`.
 - **`01c_qaqc_precleaning.Rmd`** — `weather_qc_day` and `weather_qc_series` select the optional daily weather plot. After QC, `series_to_exclude` removes whole series from the checkpoint. At the end, `process_series` and `process_period` select the retained series and dates for `02_`.
 - **`02_format_package_inputs.Rmd`** — `package_outputs` selects which package input formats to write.
-- **`03a_treenetproc.Rmd`** — `plot_l1_diagnostics` shows or skips the alignment plots. `review_tree`, `review_year` and `review_months` select the cleaning close-ups. `plot_years` selects the years shown in the summary figures.
+- **`03a_treenetproc.Rmd`** — `tol_jump`, `tol_out`, `lowtemp`, `frost_thr` and `interpol` control L2 cleaning. `grow_seas_tol` sets the threshold for season timing. `plot_l1_diagnostics` controls alignment plots, `review_tree`, `review_year` and `review_months` select cleaning close-ups, and `plot_years` selects the years shown in summary figures.
 - **`03b_dendRoAnalyst.Rmd`** — `fill_dendroanalyst_gaps` enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
 - **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` enables gap filling before stem-cycle phase detection. The default is `FALSE`.
 - **`04_compare_growth.Rmd`** — `stem_cycle_zoom_period` selects the dates shown in the stem-cycle close-up.

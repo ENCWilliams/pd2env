@@ -34,11 +34,9 @@ check_setup_loading <- function() {
   source_rmd_chunks("templates/00a_edit_settings.Rmd", envir = target)
   source_rmd_chunks("00b_load_and_check_settings.Rmd", envir = target,
                     chunks = c("validate-project-settings", "deployment-metadata"))
-  expected <- list(tol_jump = 50, tol_out = 10, lowtemp = 5, frost_thr = 5,
-                   interpol = 0, grow_seas_tol = 0.20)
   unset <- c("site_id", "raw_dendro_dir", "deployment_metadata_file",
              "fluxnet_input_file", "deployments")
-  stopifnot(identical(mget(names(expected), envir = target), expected),
+  stopifnot(target$expected_raw_sampling_interval_minutes == 15,
             all(vapply(mget(unset, envir = target), is.null, logical(1))),
             identical(target$project_tz, "UTC"),
             target$project_utc_offset_minutes == 0L,
@@ -48,10 +46,10 @@ check_setup_loading <- function() {
 
   # Settings remain user-adjustable in 00a_, without setup declaring them again.
   setup <- readLines("templates/00a_edit_settings.Rmd", warn = FALSE)
-  setup <- sub("tol_jump  <- 50", "tol_jump  <- 75", setup, fixed = TRUE)
+  setup <- sub("expected_raw_sampling_interval_minutes <- 15", "expected_raw_sampling_interval_minutes <- 30", setup, fixed = TRUE)
   writeLines(setup, path)
   source_rmd_chunks(path, envir = target)
-  stopifnot(target$tol_jump == 75)
+  stopifnot(target$expected_raw_sampling_interval_minutes == 30)
 }
 
 check_output_naming <- function() {

@@ -140,9 +140,7 @@ run_growth_tracks <- function(processors, series_ids = process_series,
   status <- dplyr::bind_rows(status)
   list(status = status, growth = growth, comparison = growth, quantities = quantity_labels,
        results = results, settings = c(batch, list(fill_gaps = fill_gaps,
-       raw_interval_minutes = expected_raw_sampling_interval_minutes, treenetproc_reso = reso,
-       tol_out = tol_out, tol_jump = tol_jump, lowtemp = lowtemp, frost_thr = frost_thr,
-       interpol = interpol, versions = versions)))
+       raw_interval_minutes = expected_raw_sampling_interval_minutes, versions = versions)))
 }
 
 # A missing or interrupted handoff identifies the producing notebook.
