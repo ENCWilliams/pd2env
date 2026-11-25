@@ -7,7 +7,12 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-**Edit and save `00a_edit_settings.Rmd`, then run this notebook to load and check those settings.** Opening `pd2env.Rproj` creates the 00a_ private settings notebook if it is missing and preserves an existing copy. Later stages also load this setup.
+Edit and save your private `00a_edit_settings.Rmd` before checking its settings here. Opening `pd2env.Rproj` creates that file if needed. Later stages also load this setup.
+
+**How to run this stage in RStudio**
+
+- Choose **Run All** to check the settings and inspect values such as the site time zone and deployment dates in your current R session.
+- Choose **Knit** to run the checks in a fresh R session and save the results as an HTML report. Either option reads the settings you saved in `00a_`.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)

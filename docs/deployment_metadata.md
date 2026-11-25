@@ -76,7 +76,7 @@ flowchart TD
     direct --> compare["Check same-date exports for copies or ordered containment<br/>For unconfirmed identities, compare histories with confirmed exports for that sensor on other dates"]
     compare --> pending{"Which in-scope decision<br/>is still open?"}
     pending -->|Sensor label| label["Check the proposed sensor against its histories<br/>Record the supported label, exclude, or defer"]
-    pending -->|Whole export| pair["Compare readings, lost timestamps, matching runs,<br/>headers and tags. Select, exclude, or defer."]
+    pending -->|Whole export| pair["Compare readings, lost timestamps, matching runs,<br/>headers and tags. Keep one file, exclude all, or defer."]
     label --> check["Reassess recorded decisions<br/>Keep the manifest empty while cases are open"]
     pair --> check
     check --> pending
@@ -104,6 +104,8 @@ These rules start in `01b_`. The `01a_` file selection preserves the original ro
 Expand an open case in the knitted report to read the evidence. To make a decision after a scan, run [Review an open case in RStudio](../01a_resolve_same_date_duplicates.Rmd#inspect-one-case-in-rstudio). This chunk opens the saved inspection, shows the evidence for the chosen case and offers the relevant actions. A reviewer can leave a case open. It records approved choices in `01a_resolution_reports/approved_reviews.rds` and refreshes the reports and manifest after each decision. Changed inputs or selection rules invalidate earlier approvals.
 
 For an open same-date choice between exports, start with **What each whole-file choice would leave out**. Read the row for the export you plan to keep. It counts matching rows, different measurements at shared times, differences in flags or time-zone codes, extra repetitions, and timestamps and whole dates found only in the alternative. Times are compared as recorded. With three or more candidates the opening summary counts each lost time once across the compared alternatives. The readings CSV lists each comparison by original source row. Filter its `comparison` column to `Timestamp only in this export` to see every lost timestamp.
+
+The Console offers one **Keep** option per candidate filename and a final option to exclude the whole group. Excluding both files, or all files in a larger group, saves the same reason for each affected export before the selection is recalculated. This leaves that sensor and download date out of the manifest. Enter `0` at the menu or leave the reason blank to defer the decision.
 
 For an unconfirmed candidate, the report compares its recorded times and measurements with the relevant download blocks and independently verified or reviewer-identified exports for other sensors in the inspection. The sensor-match CSV lists the file and source rows for each consecutive run of matching readings. The report shows the longest runs and identifies evidence for the timestamps at stake. Read the download header and connection tag together. A partial match can explain part of an export, and different sources can match the same readings. Use these findings when recording a whole-file choice.
 

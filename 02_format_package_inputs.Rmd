@@ -7,6 +7,10 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
+**How to run this stage in RStudio**
+
+After saving your series and dates in `01c_`, choose the package formats below. Choose **Knit** to export the inputs in a fresh R session and save an HTML report. Choose **Run All** to inspect the formatted data in your current R session. Either option writes the selected formats, coverage table and format status to `02_package_inputs/`.
+
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)

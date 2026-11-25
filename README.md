@@ -15,7 +15,7 @@ Use R 4.5.2 and RStudio. Start each full run in a fresh R session.
 
 Keep private inputs under ignored `data/` or outside the repository. The private settings notebook, default correction registry and generated outputs are also ignored; only the generic settings starter is shared.
 
-Run notebook chunks from the top in RStudio. **Knit to HTML** executes the stage and writes its outputs; reopening the saved HTML only displays it. Code starts folded in `00b_`–`05_`; use **Code → Show All Code** to reveal it.
+Each stage opens with instructions for running it in RStudio. In `00b_` through `05_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
 
 For existing projects, see [adding downloads](docs/precleaned_data.md#later-downloads) and [what to rerun after changes](docs/precleaned_data.md#reruns).
 

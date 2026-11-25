@@ -9,7 +9,12 @@ output:
 
 Save `process_period` at the end of `01c_` before exporting `dendRoAnalyst` inputs in `02_`. Review the selected period and gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
 
-This route calculates and saves both native methods for each selected series. The additional demonstrations at the end cover capabilities outside this processing route. [Package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
+**How to run this stage in RStudio**
+
+- Once you have chosen the gap-filling setting below, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04_`.
+- For [tower weather by phase](#phase-weather), run `setup`, then run the chunks in that section in order using the saved phase results. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
+
+[dendRoAnalyst package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
 
 | Part | Native functions and role |
 |---|---|

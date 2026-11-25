@@ -7,6 +7,10 @@ output:
 
 Run `03a_`, `03b_` and `03c_` on the same series and period. This final stage compares their saved native outputs. The separate environmental merge is available in `05_`. [Run order](README.md#choose-what-to-run-next)
 
+**How to run this stage in RStudio**
+
+Choose **Knit** to build the comparisons in a fresh R session and save an HTML report. Choose **Run All** if you want to explore the comparisons in your current R session. Both write the comparison tables and figures. To try a different stem-cycle close-up after **Run All**, change the dates under **Choose the stem-cycle close-up** and rerun just the window and plot chunks.
+
 ```{r setup, message=FALSE}
 library(here)
 source(here("helpers_setup.R"))

@@ -641,7 +641,7 @@ review_provenance <- function(result, case_id = NULL) {
     candidates <- files[files$group == key & files$eligible & !files$empty & !files$review_excluded & files$disposition != "redundant", ]
     if (nrow(candidates) && all(!candidates$identity_hold)) cases[[length(cases) + 1L]] <- tibble::tibble(
       case_id = paste0("selection:", key), file_id = "", file = paste(candidates$file, collapse = " | "),
-      action = "select", suggested_sn = NA_character_, suggested_reason = "Unresolved whole-file choice or input records; choose a whole file or exclude it with a reason.")
+      action = "select", suggested_sn = NA_character_, suggested_reason = "Choose one file to keep or exclude all files for this sensor and date. Record the reason for your choice.")
   }
   table <- dplyr::bind_rows(cases)
   if (!nrow(table)) table <- tibble::tibble(case_id = character(), file_id = character(), file = character(),
@@ -661,7 +661,8 @@ review_provenance <- function(result, case_id = NULL) {
 
 provenance_record_decision <- function(result, file_id, action, sn, reason) {
   at <- match(file_id, result$files$file_id)
-  if (is.na(at)) stop("Unknown file_id. Use result$files or review_provenance(result).")
+  if (!length(at) || anyNA(at)) stop("Unknown file_id. Use result$files or review_provenance(result).")
+  if (action != "exclude" && length(at) != 1L) stop("Choose one file for this action.")
   if (length(reason) != 1L || is.na(reason) || !nzchar(trimws(reason))) stop("Give a short reason for an override.")
   if (action == "identity" && (length(sn) != 1L || is.na(sn) || !grepl("^[0-9]{8}$", sn))) stop("Supply an eight-digit sensor number as text.")
   if (action != "exclude" && is.na(result$files$sha256[at])) stop("Make the source readable and rerun before approving it.")
@@ -673,8 +674,11 @@ provenance_record_decision <- function(result, file_id, action, sn, reason) {
   result <- provenance_apply_decisions(result)
   if (!is.null(result$review_path)) {
     dir.create(dirname(result$review_path), recursive = TRUE, showWarnings = FALSE)
-    # Earlier decisions remain in this append-only decision table.
-    saveRDS(result$decisions, result$review_path)
+    # Publish the complete decision table together, including all files in a group exclusion.
+    pending <- tempfile("review_", tmpdir = dirname(result$review_path))
+    on.exit(unlink(pending), add = TRUE)
+    saveRDS(result$decisions, pending)
+    fs::file_move(pending, result$review_path)
   }
   result
 }
@@ -746,7 +750,7 @@ provenance_case_tables <- function(evidence) {
 review_case_labels <- function(cases) {
   dplyr::if_else(cases$action == "identity",
     sprintf("Does the sensor serial number in this filename need correcting? %s", cases$file),
-    paste("Choose or exclude an export —", cases$file))
+    paste("Which file, if any, should we keep for this sensor and date?", cases$file))
 }
 
 # Identify the export and the supporting download record before comparing their sensor labels.
@@ -804,19 +808,35 @@ show_identity_check <- function(checks) {
   cat(sprintf("If selected for output, its copy will be named %s.\n\n", checks$proposed_output[1]))
 }
 
+# Resolve the whole sensor/date group before automatic selection runs again.
+review_same_date_decision <- function(result, files) {
+  group_files <- dplyr::filter(files, eligible, !empty, !review_excluded)
+  candidates <- dplyr::filter(group_files, disposition != "redundant")
+  labels <- if (anyDuplicated(candidates$file)) candidates$path else candidates$file
+  exclude <- switch(as.character(nrow(group_files)),
+    "1" = "Exclude this file.", "2" = "Exclude both files.", "Exclude all files for this sensor and date.")
+  at <- utils::menu(c(paste("Keep", labels), exclude),
+    title = "Which file, if any, should we keep for this sensor and date? Enter 0 to leave this case open.")
+  if (at == 0L) return(result)
+  keep <- at <= nrow(candidates)
+  prompt <- if (keep) paste0("Why keep ", labels[at], "?") else "Why exclude every file for this sensor and date?"
+  reason <- trimws(readline(paste(prompt, "Type a reason, or press Enter to leave this case open. ")))
+  if (!nzchar(reason)) return(result)
+  if (keep) return(choose_provenance_file(result, candidates$file_id[at], reason))
+
+  # Include redundant copies so none can become the selected file after exclusion.
+  provenance_record_decision(result, group_files$file_id, "exclude", NA_character_, reason)
+}
+
 # Offer the actions that apply to the selected case.
 review_provenance_decision <- function(result, evidence) {
   case <- evidence$case
-  files <- evidence$files
-  actions <- if (case$action == "identity") {
-    c("Check the evidence for the sensor serial number in this filename.", "Exclude this file from further use.")
-  } else {
-    c("Keep one export for this date", "Exclude an export")
-  }
+  if (case$action == "select") return(review_same_date_decision(result, evidence$files))
+  actions <- c("Check the evidence for the sensor serial number in this filename.", "Exclude this file from further use.")
   choice <- utils::menu(actions, title = "Choose an action, or enter 0 to leave this case open.")
   if (choice == 0L) return(result)
 
-  if (choice == 1L && case$action == "identity") {
+  if (choice == 1L) {
     sensor <- case$suggested_sn
     cat("Any sensor label you approve here applies only to this file, even if other filenames contain the same serial number.\n")
     prompt <- if (is.na(sensor)) {
@@ -846,15 +866,11 @@ review_provenance_decision <- function(result, evidence) {
     return(correct_provenance_identity(result, case$file_id, sensor, reason))
   }
 
-  candidates <- dplyr::filter(files, eligible, !empty, !review_excluded, disposition != "redundant")
-  labels <- if (anyDuplicated(candidates$file)) candidates$path else candidates$file
-  verb <- if (choice == 1L) "keep" else "exclude"
-  at <- utils::menu(labels, title = paste("Choose the export to", verb, "or enter 0 to cancel."))
+  at <- utils::menu(case$file, title = "Choose the export to exclude or enter 0 to cancel.")
   if (at == 0L) return(result)
-  reason <- trimws(readline(paste0("Reason to ", verb, " ", labels[at], " (blank to cancel): ")))
+  reason <- trimws(readline(paste0("Reason to exclude ", case$file, " (blank to cancel): ")))
   if (!nzchar(reason)) return(result)
-  if (choice == 1L) return(choose_provenance_file(result, candidates$file_id[at], reason))
-  exclude_provenance_file(result, candidates$file_id[at], reason)
+  exclude_provenance_file(result, case$file_id, reason)
 }
 
 provenance_assert_sources <- function(result, hashes = TRUE) {

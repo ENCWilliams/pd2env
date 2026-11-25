@@ -9,6 +9,11 @@ output:
 
 Use this stage to review the full site record, write the shared precleaned checkpoint and choose the series and dates for `02_`. The checks, raw-signal plots and gap summaries are project code.
 
+**How to run this stage in RStudio**
+
+- **For a first review**, use the green arrow on each chunk in order. Review coverage and the raw plots before choosing whole-series exclusions. Then write the checkpoint and [choose the series and dates](#choose-the-package-processing-period) for `02_`. Run that final chunk to save your choices.
+- **For a full run**, choose **Knit** to write the checkpoint and an HTML QC report in a fresh R session. Choose **Run All** to write the checkpoint and inspect the results in your current session. Both apply the whole-series exclusions written in this notebook. For the optional single-day weather plot, run its chunk after the full-record plots.
+
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 

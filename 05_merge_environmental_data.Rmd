@@ -7,6 +7,10 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
+**How to run this stage in RStudio**
+
+For this optional merge, start with the reviewed `03a_` exports and choose the point spacing, tower columns and dates below. Choose **Knit** to run the merge in a fresh R session and save an HTML report showing the time overlap. Choose **Run All** to run the merge and inspect the overlap in your current R session. Both write the merged CSV files.
+
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 

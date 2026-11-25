@@ -9,9 +9,13 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-This stage runs the reviewed treenetproc route from the independent `02_` inputs through L1 alignment, L2 cleaning, approved corrections and export. Run the sections in order and review the results before continuing. Each section keeps its saved intermediate files, so later review does not require repeating alignment or cleaning.
+This stage runs the reviewed treenetproc route from the independent `02_` inputs through L1 alignment, L2 cleaning, approved corrections and export.
 
-In a fresh R session, run `setup` and `treenetproc-settings` first, then run the file-loading chunks for the section you need. Knitting runs the processing sections using the saved settings and correction registry. Complete the interactive review before knitting.
+**How to run this stage in RStudio**
+
+- **For a first review**, run the chunks in order and pause at [Screen all series](#screen-all-series) to compare the aligned and cleaned readings. If a correction is needed, run `edit-corrections` and `save-corrections` under **Record corrections** before continuing to the corrected export.
+- **After review**, choose **Knit** to rerun processing in a fresh R session and save the HTML report. Choose **Run All** for a full run in your current R session. Both use the saved correction registry and write the exports. The correction editor, optional diagnostics and package demonstrations are available as individual chunks.
+- **To revisit saved results**, run `setup` and `treenetproc-settings`, then the file-loading chunks for the section you need. You can review those files without repeating alignment or cleaning.
 
 The main sections follow treenetproc's native processing functions. The appended demonstrations cover additional capabilities. [Package introduction](https://github.com/treenet/treenetproc/blob/master/vignettes/Introduction-to-treenetproc.Rmd)
 

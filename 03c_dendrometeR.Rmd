@@ -9,7 +9,12 @@ output:
 
 Save `process_period` at the end of `01c_` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
 
-This route checks independent package inputs, identifies stem-cycle phases, calculates native cycle statistics and saves the results. The additional demonstrations follow the current route. [Package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
+**How to run this stage in RStudio**
+
+- Once you have chosen the gap-filling setting below, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. Choose **Run All** to inspect the detected phases in your current R session. Both save the package results for `04_`.
+- For the [tower rain view](#rain-context), run `setup`, then run the chunks in that section in order using the saved observations and phases. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
+
+[dendrometeR package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
 
 | Part | Native functions and role |
 |---|---|

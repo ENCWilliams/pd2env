@@ -5,11 +5,13 @@ date: "`r Sys.Date()`"
 output: html_document
 ---
 
-**How to use this file**
+**How to run this stage in RStudio**
 
 **Edit and save the private `00a_edit_settings.Rmd` in the project root for the site you are processing.** Opening `pd2env.Rproj` creates that file from the public starter in `templates/` if the private copy is missing. Git ignores the private copy so that site details, paths and processing choices stay local.
 
-Saving your edits here is sufficient; you do not have to run the code in this file for it to take effect for future stages. When you run a later stage from the top, it runs `00b_load_and_check_settings.Rmd` to load and check your saved settings. You can also run `00b_` on its own to review the settings before processing. If you change a setting or input after processing data, look up the change in the rerun guide to see where to restart. [Which stages to rerun](docs/precleaned_data.md#reruns)
+Click **Save** when you finish editing. You can skip both **Knit** and **Run All** here. Open `00b_load_and_check_settings.Rmd` to check the saved values before processing. Each later stage also loads and checks them when run from the top.
+
+If you change a setting or input after processing data, use the rerun guide to find the stage to restart. [Which stages to rerun](docs/precleaned_data.md#reruns)
 
 # Required site settings and input files - must edit
 

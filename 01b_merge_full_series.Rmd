@@ -9,6 +9,10 @@ output:
 
 Combine `01a_` downloads by point dendrometer, assign observations to dated deployments, and write one file per tree and organ (i.e., a tree with a trunk and a branch point dendrometer will produce two files, one for each data stream/serial number). [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
 
+**How to run this stage in RStudio**
+
+Once `01a_` says the files are ready, choose **Knit** to build the series in a fresh R session and save an HTML report. Choose **Run All** to build the series in your current R session if you want to inspect the tables of error flags, conflicting readings or deployment assignments. Either option writes the series files for `01c_`.
+
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
