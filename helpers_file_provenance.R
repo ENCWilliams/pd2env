@@ -742,32 +742,105 @@ provenance_case_tables <- function(evidence) {
   tables
 }
 
+# Use the same case descriptions in the notebook and the RStudio menu.
+review_case_labels <- function(cases) {
+  dplyr::if_else(cases$action == "identity",
+    sprintf("Does the sensor serial number in this filename need correcting? %s", cases$file),
+    paste("Choose or exclude an export —", cases$file))
+}
+
+# Identify the export and the supporting download record before comparing their sensor labels.
+show_identity_download <- function(evidence, inventory) {
+  file <- evidence$files
+  if (is.na(file$filename_sn)) {
+    cat(sprintf("\nR could not read a sensor number from the filename %s.\n", file$file))
+  } else {
+    cat(sprintf("\nThe filename %s identifies sensor %s.\n", file$file, file$filename_sn))
+  }
+  matches <- evidence$direct_matches
+  if (!nrow(matches)) cat(file$reason, "\n", sep = "")
+  for (i in seq_len(nrow(matches))) {
+    hit <- matches[i, ]
+    record <- inventory[match(hit$evidence_id, inventory$file_id), ]
+    name <- if (sum(inventory$file == record$file) > 1L) fs::path_rel(record$path, start = here::here()) else record$file
+    cat(sprintf("In the %s file %s, all %s readings in this export match readings recorded under sensor %s.\n",
+      record$kind, name, format(hit$saved_records, big.mark = ",", trim = TRUE), hit$recorded_sn))
+    if (isTRUE(hit$connection_conflict) && isTRUE(hit$recorded_sn == file$filename_sn)) {
+      cat(sprintf("The connection tag in that file identifies %s, which is why this export needs review.\n", hit$connection_sns))
+    }
+    if (isTRUE(hit$ambiguous_clock)) cat("The match depends on interpreting ambiguous dates as day, month, year.\n")
+  }
+  cat("\n")
+}
+
+# Summarize the existing containment checks; the saved evidence keeps one row per reference.
+show_identity_check <- function(checks) {
+  sensor <- checks$proposed_sn[1]
+  cat(sprintf("\nEvidence for sensor %s\n", sensor))
+  if (isTRUE(checks$complete_raw_match[1])) {
+    cat("A download block under this sensor number contains every reading in the file.\n")
+  } else {
+    cat("The inspection found no whole-file match in a download block under this sensor number.\n")
+  }
+  references <- dplyr::filter(checks, !is.na(reference_file))
+  if (!nrow(references)) {
+    cat("There are no confirmed exports from other dates to compare for this sensor.\n")
+  } else {
+    compared <- dplyr::filter(references, skip_reason == "")
+    skipped <- nrow(references) - nrow(compared)
+    if (skipped) cat(sprintf("The history check skipped %d of %d reference exports because of input problems.\n", skipped, nrow(references)))
+    if (nrow(compared)) {
+      overlap <- dplyr::filter(compared, shared_target_records > 0L)
+      cat("\nChecks against confirmed exports from other dates\n")
+      if (nrow(overlap)) {
+        cat(sprintf("In %d of %d exports with shared timestamps, all this file's readings at those times matched in order.\n",
+          sum(overlap$shared_target_in_reference), nrow(overlap)))
+      } else cat("The files had no timestamps in common.\n")
+      cat(sprintf("%d of %d reference exports contained this entire file.\n", sum(compared$target_in_reference), nrow(compared)))
+      cat(sprintf("This file contained %d of those %d reference exports in full.\n", sum(compared$reference_in_target), nrow(compared)))
+    }
+  }
+  cat(sprintf("\nIf you approve, R will group this file with the downloads for sensor %s.\n", sensor))
+  cat(sprintf("If selected for output, its copy will be named %s.\n\n", checks$proposed_output[1]))
+}
+
 # Offer the actions that apply to the selected case.
 review_provenance_decision <- function(result, evidence) {
   case <- evidence$case
   files <- evidence$files
-  action <- if (case$action == "identity") "Check a sensor label" else "Keep one export for this date"
-  choice <- utils::menu(c(action, "Exclude an export"), title = "Choose an action, or enter 0 to leave this case open.")
+  actions <- if (case$action == "identity") {
+    c("Check the evidence for the sensor serial number in this filename.", "Exclude this file from further use.")
+  } else {
+    c("Keep one export for this date", "Exclude an export")
+  }
+  choice <- utils::menu(actions, title = "Choose an action, or enter 0 to leave this case open.")
   if (choice == 0L) return(result)
 
   if (choice == 1L && case$action == "identity") {
     sensor <- case$suggested_sn
-    prompt <- if (is.na(sensor)) "Candidate sensor number (blank to cancel): " else
-      paste0("Candidate sensor number (Enter for ", sensor, "): ")
+    cat("Any sensor label you approve here applies only to this file, even if other filenames contain the same serial number.\n")
+    prompt <- if (is.na(sensor)) {
+      "Which sensor should R check for this file? Type its eight-digit number, or press Enter to cancel. "
+    } else {
+      paste0("Press Enter to check sensor ", sensor, " from the download header, or type another eight-digit number. ")
+    }
     entered <- trimws(readline(prompt))
     if (nzchar(entered)) sensor <- entered
     if (is.na(sensor)) return(result)
+    cat(sprintf("\nChecking the evidence for sensor %s...\n", sensor))
     result <- check_provenance_identity(result, case$file_id, sensor)
     result$identity_review_evidence |>
       dplyr::filter(file_id == case$file_id, proposed_sn == sensor) |>
-      print(n = Inf, width = Inf)
-    if (utils::menu(paste("Use sensor", sensor, "for", case$file), title = "Enter 0 to leave the label open.") == 0L) return(result)
+      show_identity_check()
+    confirm <- paste0("Assign sensor ", sensor, " to this file only.")
+    if (utils::menu(confirm, title = paste0("Do you approve sensor ", sensor, " as the serial number for ", case$file,
+        "? Enter 0 to leave this case open.")) == 0L) return(result)
     if (identical(sensor, case$suggested_sn)) {
-      cat("Suggested reason:", case$suggested_reason, "\n")
-      reason <- trimws(readline("Reason (Enter to use the suggestion): "))
+      cat("The inspection gives the following reason for this label.\n", case$suggested_reason, "\n", sep = "")
+      reason <- trimws(readline("Press Enter to record that reason for this file, or type your own. "))
       if (!nzchar(reason)) return(approve_provenance_case(result, case$case_id))
     } else {
-      reason <- trimws(readline("Reason for this label (blank to cancel): "))
+      reason <- trimws(readline("Why should this file use that sensor label? Type a reason, or press Enter to cancel. "))
       if (!nzchar(reason)) return(result)
     }
     return(correct_provenance_identity(result, case$file_id, sensor, reason))

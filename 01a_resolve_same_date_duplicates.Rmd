@@ -160,14 +160,14 @@ output <- save_provenance_handoff(result, resolved_dir, out_dir)
 
 ### Which decisions are open?
 
-In the HTML report, expand a case to read its evidence. For a sensor-label question, compare the file name with the sensor recorded in the download. For a same-date choice, read the row for the file you would keep. It shows how many readings agree, how many differ at shared times and how many timestamps the other file alone contains. Compare those timestamps with the sensor evidence before choosing. The linked case report includes the detailed CSVs.
+In the HTML report, expand a case to read its evidence. For a possible filename correction, compare the sensor serial number in the filename with the download header and connection tag. An approved number identifies that export during selection and appears in the filename of its output copy. For a same-date choice, read the row for the file you would keep. It shows how many readings agree, how many differ at shared times and how many timestamps the other file alone contains. Compare those timestamps with the sensor evidence before choosing. The linked case report includes the detailed CSVs.
 
 ```{r review-cases, results='asis'}
 cases <- review_provenance(result)
 if (!nrow(cases)) cat("No open decisions.\n")
+labels <- review_case_labels(cases)
 for (i in seq_len(nrow(cases))) {
-  action <- if (cases$action[i] == "identity") "Verify sensor label" else "Choose or exclude an export"
-  label <- paste0(i, ". ", action, " — ", cases$file[i])
+  label <- paste0(i, ". ", labels[i])
   evidence <- review_provenance(result, cases$case_id[i])
   choice <- if (cases$action[i] == "select") review_file_choice(result, evidence, out_dir)
   if (knitr::is_html_output()) {
@@ -198,6 +198,8 @@ Enter each selection (e.g., "1", "2", etc.) into the Console when prompted to in
 
 Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
 
+For a filename correction, the Console shows which sensor the filename identifies and which sensor the readings match in the named command or binary file. You can then check exports from other dates. Once you finish reviewing that case, the counts for each reference export are available in [the identity review evidence table](01a_resolution_reports/identity_review_evidence.csv).
+
 For a same-date choice, this chunk reuses the saved tables, notes and report when the evidence and report files still match. The first review of an older report can rebuild it once to save that summary.
 
 ```{r review-saved-cases, eval=FALSE}
@@ -224,19 +226,22 @@ repeat {
     cat("No open decisions.\n")
     break
   }
-  labels <- dplyr::if_else(cases$action == "identity", "Verify sensor label", "Choose or exclude an export")
-  at <- utils::menu(paste(labels, cases$file, sep = " — "), title = "Choose a case to inspect, or enter 0 to finish.")
+  at <- utils::menu(review_case_labels(cases), title = "Choose a case to inspect, or enter 0 to finish.")
   if (at == 0L) break
   evidence <- review_provenance(result, cases$case_id[at])
-  choice <- if (cases$action[at] == "select") review_file_choice(result, evidence, out_dir)
-  tables <- if (is.null(choice)) provenance_case_tables(evidence) else
-    choice$tables[intersect(c("What each whole-file choice would leave out (pairwise)",
-      "Timestamps lost if you keep the named file"), names(choice$tables))]
-  for (name in names(tables)) {
-    cat("\n", name, "\n", sep = "")
-    print(tables[[name]], n = Inf, width = Inf)
+  if (cases$action[at] == "identity") {
+    show_identity_download(evidence, result$inventory)
+  } else {
+    choice <- review_file_choice(result, evidence, out_dir)
+    tables <- if (is.null(choice)) provenance_case_tables(evidence) else
+      choice$tables[intersect(c("What each whole-file choice would leave out (pairwise)",
+        "Timestamps lost if you keep the named file"), names(choice$tables))]
+    for (name in names(tables)) {
+      cat("\n", name, "\n", sep = "")
+      print(tables[[name]], n = Inf, width = Inf)
+    }
+    if (!is.null(choice)) cat(paste(choice$notes, collapse = "\n"), "\nFull comparison and CSVs:", choice$path, "\n")
   }
-  if (!is.null(choice)) cat(paste(choice$notes, collapse = "\n"), "\nFull comparison and CSVs:", choice$path, "\n")
   reviewed <- review_provenance_decision(result, evidence)
   if (!identical(reviewed$decisions, result$decisions)) {
     output <- save_provenance_handoff(reviewed, resolved_dir, out_dir)
