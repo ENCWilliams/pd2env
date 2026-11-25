@@ -11,7 +11,7 @@ output: html_document
 
 Saving your edits here is sufficient; you do not have to run the code in this file for it to take effect for future stages. When you run a later stage from the top, it runs `00b_load_and_check_settings.Rmd` to load and check your saved settings. You can also run `00b_` on its own to review the settings before processing. If you change a setting or input after processing data, look up the change in the rerun guide to see where to restart. [Which stages to rerun](docs/precleaned_data.md#reruns)
 
-# Site settings and input files
+# Required Site settings and input files
 
 Each run processes one physical site. Replace the `NULL` placeholders for the inputs your stages require.
 
@@ -35,7 +35,7 @@ For example, if you saved the deployment CSV directly in the project's `data/` f
 deployment_metadata_file <- here::here("data", "deployments.csv")
 ```
 
-This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. `here::here()` constructs the file path only. Copy and fill the deployment template as described below before running `00b_`.
+This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and file name to match where you saved your CSV. `here::here()` constructs the file path only. Copy and fill the deployment template as described below before running `00b_`.
 
 ### Raw point dendrometer downloads
 
@@ -65,11 +65,11 @@ All eight column headers must be present, but some values may be missing. Leave 
 | `dbh` | May be blank or `NA` only when `dbh_date` is also missing. Otherwise, enter a positive diameter at breast height in `dbh_unit` (default: cm). |
 | `dbh_date` | May be blank or `NA` only when `dbh` is also missing. Otherwise, enter the date of that DBH measurement. |
 
-When a point dendrometer moves between sites, enter its `removal_date` in the old site's CSV and add a row for the same serial number with its `install_date` in the new site's CSV. You can use the full download in both runs. The old site keeps eligible readings through the day before removal. With the default one-day wait, the new site can use readings starting the day after installation. [Deployment date rules](docs/deployment_metadata.md#date-boundaries-and-use_from)
+When a point dendrometer moves between sites, enter its `removal_date` in the old site's CSV and add a row for the same serial number with its `install_date` in the new site's CSV. You can use the full data download in both runs - the code will keep only the timestamps that are indicated for that sensor at the given site. The old site keeps eligible readings through the day before removal. With the default one-day wait, the new site can use readings starting the day after installation. [Deployment date rules](docs/deployment_metadata.md#date-boundaries-and-use_from)
 
-You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change.
+You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change outside the scope of the current project state.
 
-Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may enter the short labels `bl` and `bu` instead. Capitalization, spaces, hyphens and underscores are ignored when choosing these codes. Keep the same organ label for a given tree and measured part across deployments, including point dendrometer replacements. [Organ codes and stream IDs](docs/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
+Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may enter the short labels `bl` and `bu` in the organ field instead. Capitalization, spaces, hyphens and underscores are ignored when choosing these codes. Keep the same organ label for a given tree and measured part across deployments, including point dendrometer replacements. [Organ codes and stream IDs](docs/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
 
 
 ```{r deployment-metadata-file}
@@ -79,7 +79,7 @@ deployment_metadata_file <- NULL
 
 ### FLUXNET file for weather review or the environmental merge
 
-Leave `fluxnet_input_file` as `NULL` for a dendrometer-only run. To use tower weather or run the optional `05_` merge, supply the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_START` and `TIMESTAMP_END`. In a FLUXMET download, choose the `FLUXMET_HH` file.
+Leave fluxnet_input_file as NULL to run the main workflow through the 04_ package comparisons without tower weather data. Supply the site’s half-hourly FLUXNET file to compare readings and stem-cycle phases with measured weather or to create the merged environmental dataset in 05_.
 
 The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional rain view links each saved observation to its tower half-hour. `05_` uses the same file with its own column and period selections.
 
