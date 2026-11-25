@@ -7,7 +7,12 @@ output:
     code_folding: hide  # Change to "show" to open this HTML with the R code visible.
 ---
 
-This stage checks which point dendrometer produced each download and selects one export per instrument and date. Run the notebook from the top for a new scan. Read the [inspection summary](#review-in-r) to see whether `01b_` can start. If you already ran the scan, go straight to [Review an open case in RStudio](#inspect-one-case-in-rstudio).
+This stage checks which point dendrometer produced each download and selects one export per instrument and date.
+
+**How to run this stage in RStudio**
+
+- **For a new scan**, choose **Knit** to scan in a fresh R session and save an HTML report with expandable cases. Choose **Run All** if you want to scan in your current R session and inspect the results there. Either option saves the inspection. Its [summary](#review-in-r) tells you whether `01b_` can start.
+- **If the scan is already saved**, go straight to [Review an open case in RStudio](#inspect-one-case-in-rstudio) and click the green arrow on that chunk. It loads the saved inspection and opens the Console menu. For a same-date case, the comparison appears before you choose a file. Recording a decision updates the reports and the file list for `01b_`. Knit again only if you want a refreshed copy of the full notebook HTML.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -197,6 +202,8 @@ After running or knitting the scan, run **only the chunk below** to review its s
 Enter each selection (e.g., "1", "2", etc.) into the Console when prompted to inspect cases and record choices about how to handle each. 
 
 Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
+
+For a same-date choice, select **Keep** beside the filename you want, or choose **Exclude both files** to send neither export to `01b_`. For larger groups you can keep one named file or exclude the entire group, including redundant copies. Enter one reason for your choice, or press Enter at the reason prompt to leave the case open.
 
 For a filename correction, the Console shows which sensor the filename identifies and which sensor the readings match in the named command or binary file. You can then check exports from other dates. Once you finish reviewing that case, the counts for each reference export are available in [the identity review evidence table](01a_resolution_reports/identity_review_evidence.csv).
 
