@@ -971,7 +971,7 @@ print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
 
 ## Write the checkpoint
 
-The series already contain only the flags selected in `00a_`. Keep rows with displacement or T1 present, including recorded zeros. Save their observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
+The series already contain only the flags selected in `00a_`. Keep rows with displacement or T1 present, including recorded zeros. Save their observed timestamps in `project_tz`. This step writes observations, settings, per-series status and manifests to `01c_precleaned/` for `02_`. [Checkpoint contract](docs/precleaned_data.md)
 
 ```{r save-precleaned-checkpoint}
 verified_manifest <- filter(series_manifest, !is_excluded)

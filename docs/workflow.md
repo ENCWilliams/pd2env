@@ -37,13 +37,13 @@ flowchart TD
     verify --> reconcile["01b_ Keep selected flags, reconcile in UTC<br/>Assign by local deployment dates"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower rain across the record"]
     qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose series and dates for export"]
-    checkpoint --> choose["02_ Apply series and dates to each package<br/>Review coverage and export status"]
+    checkpoint --> choose["02_ Choose package formats and apply the series and dates<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Observed times, mm"]
     choose --> dinput["dendrometeR input<br/>Instrument grid, µm"]
     tinput --> tproc["03a_ Align and clean<br/>Save reviewed L2<br/>Optional T1–tower check"]
-    ainput --> aproc["03b_ Run phase.zg and phase.sc<br/>Save results and outcomes<br/>Optional weather by phase"]
-    dinput --> dproc["03c_ Run phase_def and cycle_stats<br/>Save phases, increments and outcomes<br/>Optional rain by observation"]
+    ainput --> aproc["03b_ Choose dendRoAnalyst gap filling<br/>Run phase.zg and phase.sc<br/>Optional weather by phase"]
+    dinput --> dproc["03c_ Choose dendrometeR gap filling<br/>Run phase_def and cycle_stats<br/>Optional rain by observation"]
     tproc -.-> env["05_ Optional merge<br/>Reviewed points and FLUXNET intervals"]
     tproc --> zg["04_ Zero growth<br/>Annual growth and running maximum"]
     aproc --> zg
@@ -120,7 +120,7 @@ The default checkpoint retains flag 0. The raw displacement and rain overview sh
 flowchart TD
     accTitle: How 02 formats independent package inputs
     qc["02_ Read the reviewed 01c_ checkpoint<br/>and source manifests"] --> select["Apply process_series and process_period<br/>before widening or gridding"]
-    select --> packages["Format each requested package independently"]
+    select --> packages["Choose formats in 02_ and prepare each independently"]
     packages --> tree["treenetproc<br/>Per-series observed times<br/>Displacement in µm<br/>T1 in °C"]
     packages --> analyst["dendRoAnalyst<br/>Wide table at observed times<br/>Displacement in mm"]
     packages --> meter["dendrometeR<br/>Wide instrument grid in µm<br/>Missing slots stay NA"]

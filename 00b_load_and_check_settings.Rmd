@@ -19,7 +19,7 @@ source(here("helpers_setup.R"))
 
 ## Load settings
 
-Read the saved settings from `00a_`. The public starter template supplies defaults for any settings added after your private copy was created. Values in your private notebook take precedence.
+Read the saved settings from `00a_`. The public starter template supplies defaults for any settings added after your private copy was created. Values in your private notebook take precedence for shared settings. For an older private copy, see where to carry over custom package, figure and merge selections. [Settings and R sessions](docs/project_setup.md#settings-and-r-sessions)
 
 ```{r local-settings}
 process_series <- NULL

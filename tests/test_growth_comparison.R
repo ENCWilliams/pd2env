@@ -26,7 +26,6 @@ check_growth_comparison <- function() {
   env$frost_thr <- 5
   env$interpol <- 0
   env$process_series <- NULL
-  env$fill_package_gaps <- FALSE
   env$package_outputs <- c("treenetproc", "dendrometeR", "dendRoAnalyst")
   env$precleaned_dir <- file.path(work, "checkpoint")
   env$package_input_dir <- file.path(work, "package_inputs")

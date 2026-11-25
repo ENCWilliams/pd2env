@@ -143,11 +143,10 @@ print(paste("Wrote", length(l1_list), "L1 file(s) to", l1_dir))
 
 ## Inspect L1
 
-Use treenetproc’s `plot_L1()` to inspect the aligned dendrometer readings for gaps before running L2. The table above also reports temperature coverage. The plots appear inline or on the active graphics device. Set `plot_l1_diagnostics = FALSE` in `00a_edit_settings.Rmd` to skip this display. This chunk reloads the setting, so an existing `l1_list` can be reviewed without repeating alignment.
+Use treenetproc’s `plot_L1()` to inspect aligned readings for gaps before running L2. The table above reports temperature coverage. The plots appear inline or on the active graphics device. Set `plot_l1_diagnostics` to `FALSE` below to skip them. You can rerun this chunk on the existing `l1_list`.
 
 ```{r plot-l1, fig.width=12, fig.height=6}
-# Reload the display choice without rerunning alignment.
-load_local_settings(settings = "plot_l1_diagnostics")
+plot_l1_diagnostics <- TRUE
 tibble::lst(plot_l1_diagnostics)
 
 if (plot_l1_diagnostics) {
@@ -248,7 +247,7 @@ The L2 frost screen uses each series’ aligned T1. If treenetproc drops a missi
 
 ## Settings used here
 
-Check the cleaning settings loaded from `00a_` before rebuilding L2. The detail plot selections appear when you reload them below.
+Check the cleaning settings loaded from `00a_` before rebuilding L2. Choose a series for a closer look after screening the full records below.
 
 ```{r l2-settings}
 tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
@@ -358,12 +357,14 @@ for (id in l2_tree_ids) {
 }
 ```
 
-## Load review settings
+## Choose a series for closer review {#load-review-settings}
 
-Set `review_tree` in `00a_edit_settings.Rmd` to inspect one saved series. Add `review_year` and optionally `review_months` for close-ups in the project time zone.
+Use the exact tree/organ series ID from the screening plots. For example, set `review_tree <- "tree_01t"`, `review_year <- 2025` and `review_months <- c(6, 7)` for a year view and separate June and July plots. Dates follow the project clock. Leave `review_months` empty for just the year view, or keep the defaults to skip the close-ups. Rerun the four chunks from `review-settings` through `monthly-review` to inspect saved L1 and L2 results in RStudio or the knitted report.
 
 ```{r review-settings}
-load_local_settings(settings = c("review_tree", "review_year", "review_months"))
+review_tree <- NULL
+review_year <- NULL
+review_months <- integer()
 tibble::lst(review_tree, review_year, review_months)
 if (!is.null(review_year)) {
   stopifnot("review_year must be one whole calendar year." =
@@ -404,7 +405,7 @@ if (review_selected) {
 
 ## Review selected months
 
-After changing the months in `00a_`, rerun `review-settings` and `monthly-review`. For a different series or year, rerun all four chunks from `review-settings` through `monthly-review`.
+After changing only the months above, rerun `review-settings` and this chunk.
 
 ```{r monthly-review, fig.width=10, fig.height=4, fig.keep="high"}
 if (review_selected && length(review_months)) {
@@ -421,7 +422,7 @@ if (review_selected && length(review_months)) {
 For treenetproc’s labeled changes, frost and tree water deficit panels, run `review-settings` and `review-data` for the selected series, then run this chunk manually. Browse the monthly pages and growth summary in RStudio. The package receives the entire saved series so its correction numbers correspond to the full history. Knitting skips this optional view.
 
 ```{r native-l2-diagnostics, eval=FALSE, fig.width=11, fig.height=10}
-if (is.null(review_tree)) stop("Choose review_tree in 00a_ and rerun review-settings and review-data.")
+if (is.null(review_tree)) stop("Choose a series in review-settings, then run review-data.")
 withr::with_options(list(warn = getOption("warn")), {
   treenetproc::plot_proc_L2(dendro_L1 = review_data$l1, dendro_L2 = review_data$l2,
                             plot_period = "monthly", plot_show = "all",
@@ -679,13 +680,13 @@ theme_set(theme_paper())
 
 ## Settings used here
 
-These `00a_` settings control the export and figures. The Combine series chunk also displays the cleaning settings recorded with the export.
+These shared settings control export and seasonal summaries. Choose the years to display beside the TWD and growth figures.
 
 ```{r export-settings}
 tibble::lst(site_id, deployment_metadata_file, project_tz = project_tz_entered, reso,
             precleaned_dir, package_input_dir, l2_corr_dir, agg_dir,
             process_series, process_period, report_prefix, add_date_suffix,
-            grow_seas_tol, plot_years, focus_doy_window)
+            grow_seas_tol, focus_doy_window)
 ```
 
 ## Read corrected L2
@@ -844,7 +845,12 @@ These are project figures made with ggplot2 from treenetproc’s `twd` and `gro_
 
 TWD measures distance below the running stem-radius maximum. High excursions can affect later TWD. The growth time series share a scale across trees.
 
-`plot_years` limits the years shown. `focus_doy_window` adds focused figures. Exports and `grow_seas()` use the full record.
+Leave `plot_years` as `NULL` to show all years, or enter calendar years such as `c(2030, 2031)`. This choice applies only to the figures. The shared `focus_doy_window` setting adds seasonal views. Exports and `grow_seas()` use the full record.
+
+```{r figure-years}
+plot_years <- NULL
+tibble::lst(plot_years, focus_doy_window)
+```
 
 ```{r plots-of-preprocessing-data}
 

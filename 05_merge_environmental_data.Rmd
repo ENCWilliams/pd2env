@@ -17,9 +17,15 @@ source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 ```
 
-## Settings used here
+## Choose merge spacing, columns and dates
 
-Check the inputs, clock and FLUXNET selection loaded from `00a_` before running the merge.
+Set the spacing between dendrometer points in minutes (`30` or `60`). Leave `fluxnet_columns` and `merge_period` as `NULL` for all tower columns and the full record. To narrow the merge, enter column names such as `c("TA_F", "TA_F_QC")` or two inclusive local timestamps such as `c("2030-06-01 00:00:00", "2030-06-30 23:59:59")`. The FLUXNET input path, site clock and interval anchor come from your private `00a_`.
+
+```{r merge-settings}
+merge_reso <- 30
+fluxnet_columns <- NULL
+merge_period <- NULL
+```
 
 ```{r settings-used-here}
 tibble::lst(site_id, fluxnet_input_file, agg_dir, python_output_dir,

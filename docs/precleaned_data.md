@@ -25,7 +25,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-Select `package_outputs` in the private `00a_`. Choose `process_series` and `process_period` together at the end of `01c_`, then run `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
+Choose `process_series` and `process_period` together at the end of `01c_`, then select `package_outputs` at the top of `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
@@ -64,7 +64,7 @@ dm[] <- lapply(dm, as.numeric)
 Reuse the same [package environment](../README.md#r-package-environment) for new measurements. Save the current run's settings, correction CSV and results together before refreshing outputs.
 
 1. Put the later original downloads and available supporting files under the same `raw_dendro_dir` set in `00a_edit_settings.Rmd`. Keep vendor filenames, file contents and earlier originals needed for the full history. Data and supporting files can occupy separate subfolders. `01a_` searches them recursively.
-2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings and `merge_period` in the private `00a_`. Revisit the study streams and dates at the end of `01c_` to include new coverage.
+2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings beside the plots in `03a_` and `04_`, and `merge_period` in `05_` if merging. Revisit the study streams and dates at the end of `01c_` to include new coverage.
 3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02_` for package-input handoff.
 4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in the manual-corrections section of `03a_`; rerun its registry-reading chunk after editing. Complete the export section before `05_` and confirm the selected dated export when several are present.
 
@@ -90,6 +90,7 @@ Project-defined R names use lowercase. Checkpoint format version 3 records that 
 | `reso` | Refresh the `01c_` gap diagnostics if used. Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
 | treenetproc L2 cleaning settings | The cleaning and review section of `03a_` onward for reviewed outputs. Recheck corrections against the new L2. Rerun `04_` to compare the newly reviewed results. |
 | Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04_` for the comparison. For `05_`, also refresh the `03a_` combined export. |
+| `fill_dendroanalyst_gaps` in `03b_` or `fill_dendrometer_gaps` in `03c_` | Rerun the package notebook whose setting changed, then `04_` if comparing results. |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
 | FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05_` for a new reviewed merge. |
 | `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |

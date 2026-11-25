@@ -73,7 +73,7 @@ growth_weather_batch <- function(package_name) {
 }
 
 run_growth_tracks <- function(processors, series_ids = process_series,
-                              period = process_period, fill_gaps = fill_package_gaps,
+                              period = process_period, fill_gaps = FALSE,
                               quantities = NULL) {
   packages <- unname(package_names[names(processors)])
   if (is.null(period) || length(period) != 2L) stop("Save process_period at the end of 01c_ and rerun 02_ for the comparison window.")

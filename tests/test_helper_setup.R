@@ -37,15 +37,12 @@ check_setup_loading <- function() {
   expected <- list(tol_jump = 50, tol_out = 10, lowtemp = 5, frost_thr = 5,
                    interpol = 0, grow_seas_tol = 0.20)
   unset <- c("site_id", "raw_dendro_dir", "deployment_metadata_file",
-             "fluxnet_input_file", "deployments", "review_tree", "review_year",
-             "plot_years", "process_period", "process_series")
+             "fluxnet_input_file", "deployments")
   stopifnot(identical(mget(names(expected), envir = target), expected),
             all(vapply(mget(unset, envir = target), is.null, logical(1))),
             identical(target$project_tz, "UTC"),
             target$project_utc_offset_minutes == 0L,
-            length(target$series_to_exclude) == 0L,
-            length(target$review_months) == 0L,
-            target$reso == 30,
+            target$reso == target$expected_raw_sampling_interval_minutes,
             identical(target$errflag_keep, 0),
             !exists("read_stage_rds", envir = target, inherits = FALSE))
 

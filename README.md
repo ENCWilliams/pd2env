@@ -45,7 +45,7 @@ Stages create their output folders automatically. See [generated folders and con
 
 ## Choose what to run next
 
-Choose the series and processing period together at the end of `01c_` after reviewing the full site record. `package_outputs` in the private `00a_` selects the export formats. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Review gaps and seasonal assumptions before enabling filling.
+Choose the series and processing period together at the end of `01c_` after reviewing the full site record. Choose the package formats in `02_`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Choose gap filling separately at the top of `03b_` and `03c_` after reviewing the observed gaps. Both default to `FALSE`.
 
 | Route | Notebook and result |
 |---|---|

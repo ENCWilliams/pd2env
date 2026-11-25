@@ -5,7 +5,7 @@ date: "`r Sys.Date()`"
 output: html_document
 ---
 
-# How to use this file
+**How to use this file**
 
 **Edit and save the private `00a_edit_settings.Rmd` in the project root for the site you are processing.** Opening `pd2env.Rproj` creates that file from the public starter in `templates/` if the private copy is missing. Git ignores the private copy so that site details, paths and processing choices stay local.
 
@@ -140,13 +140,19 @@ project_tz <- "UTC"
 
 `reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03a_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
 
-treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting below; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
+treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting in `05_`; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
 
 A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_` after changing the processing grid, and rerun `04_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
 
 ```{r recording-and-alignment-intervals}
 expected_raw_sampling_interval_minutes <- 15
 reso <- expected_raw_sampling_interval_minutes
+```
+
+The FLUXNET interval anchor pairs a point dendrometer reading with the start or end of a tower interval. `00b_` checks this choice, `03a_` records it in the export metadata and `05_` uses it for the merge. The provisional default is `"start"`.
+
+```{r fluxnet-interval-anchor}
+fluxnet_interval_anchor <- "start"
 ```
 
 ## Choose shared report file names and seasonal boundaries for plots
@@ -206,41 +212,9 @@ Leave project_start_date as NULL to begin at the earliest usable deployment date
 project_start_date <- NULL
 ```
 
-## `01c_` quality control and precleaning
+## `03a_` treenetproc processing settings
 
-Choose whole-series QC exclusions in the **Reviewed series exclusions** section of `01c_`, beside the signal and gap results.
-
-`01c_` automatically creates the standard `01c_precleaned/` folder for observations, settings, processing status and manifests. `02_` reads that checkpoint. Its fixed location is defined in `00b_`. [Generated folders and contents](../docs/output_folders.md) · [Checkpoint contents](../docs/precleaned_data.md#checkpoint)
-
-After reviewing site-wide coverage and signal quality, choose the study series and their common processing dates together at the end of `01c_`. Those choices determine which readings `02_` exports. [Choose the package processing series and dates](01c_qaqc_precleaning.Rmd#choose-the-package-processing-period)
-
-## `02_` package inputs
-
-Choose which package formats `02_` writes. The default includes all three. `02_` uses the tree/organ series and dates saved at the end of `01c_`.
-
-```{r package-processing-settings}
-# Select the formats to write in 02_. The default includes all three packages.
-package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
-```
-
-`02_` writes the selected package inputs to `02_package_inputs/` for the processing notebooks.
-
-## `03a_` treenetproc
-
-### Alignment and diagnostic plots
-
-Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots in `03a_`. The default `TRUE` keeps them visible. This controls display only; alignment and saved L1 data are unchanged.
-
-```{r treenetproc-l1-plot-settings}
-# Default TRUE: display the separate L1 diagnostics.
-plot_l1_diagnostics <- TRUE
-```
-
-The alignment section saves L1 data in `03a_L1_output/` for the cleaning section.
-
-### Cleaning and review
-
-Review these treenetproc defaults for your data. The cleaning section of `03a_` uses them and its export records them in the metadata. Stage `04_` reads the saved reviewed growth.
+The first five settings control L2 cleaning. `grow_seas_tol` is the fraction of annual growth used to estimate season boundaries. Set `corrections_csv` to the private file where you record approved corrections during review.
 
 ```{r treenetproc-settings}
 tol_jump  <- 50   # Default: jump multiplier.
@@ -248,93 +222,21 @@ tol_out   <- 10   # Default: outlier multiplier.
 lowtemp   <- 5    # Default: temperature threshold in degC for frost handling.
 frost_thr <- 5    # Default: frost outlier multiplier, not a jump multiplier, in 0.1.4.
 interpol  <- 0    # Default: no gap interpolation at L2.
-```
-
-The cleaning and review section shows a full-record overview for every processed stream. These optional settings add close-up views of one stream's saved results so you can compare readings before and after cleaning and inspect possible problems.
-
-| Setting | What to enter |
-|---|---|
-| `review_tree` | One tree/organ stream's exact `series_id`, including its organ code. The default `NULL` means no stream is selected for detail plots. |
-| `review_year` | The calendar year to inspect, using the site's clock, for example `2025`. The default `NULL` means no year is selected. Supply both a stream and a year to see the year view. |
-| `review_months` | Month numbers from 1 to 12, for example `c(6, 7)` for June and July. The default `integer()` means no monthly close-ups; the selected year view still appears. |
-
-For example, the choices below request a 2025 overview and separate June and July views. This is an example only: replace `tree_01t` with a series ID from your data and enter your choices in the settings chunk below.
-
-```r
-review_tree <- "tree_01t"
-review_year <- 2025
-review_months <- c(6, 7)
-```
-
-These settings control plots only. `process_series` still selects which streams are processed, and approved corrections are recorded separately for the manual-corrections section. The defaults below request no additional detail views.
-
-```{r treenetproc-review-settings}
-review_tree <- NULL
-review_year <- NULL
-review_months <- integer()
-```
-
-Once the L1 and L2 results have been saved, save your review choices here and rerun the four detail-review chunks, from Load review settings through Review selected months, in [03a_](../03a_treenetproc.Rmd#load-review-settings). Those review chunks use the saved results, so you can change views without repeating the cleaning. Detail plots appear in RStudio's plot pane or the knitted HTML; they are not saved as separate PNG files by default.
-
-The cleaning section saves L2 data and screening plots in `03b_L2_output/` for review before manual corrections.
-
-### Manual corrections
-
-`corrections_csv` points to the private CSV where you record approved corrections in `03a_`. The default is `dendro_corrections.csv` in the project root. The [cleaning and review section](../03a_treenetproc.Rmd#record-corrections) prepares a missing file and offers an interactive table editor. Save your decisions there, then reload them in the manual-corrections section.
-
-```{r treenetproc-correction-file}
+grow_seas_tol <- 0.20
 corrections_csv <- here::here("dendro_corrections.csv")
 ```
 
-The manual-corrections section saves reviewed L2 data in `03c_L2_corrected/` for export.
+# List of stage-specific settings in other files
 
-### Growing season, figures and export
+Each notebook from `00b_` through `05_` also has a `code_folding` setting at the top. Use `hide` or `show` to choose how R code appears when the HTML report opens.
 
-`grow_seas_tol` sets the fraction of annual growth used to estimate the start and end of the growing season. The provisional default is `0.20`.
-
-```{r growing-season-settings}
-grow_seas_tol <- 0.20
-```
-
-```{r treenetproc-figure-settings}
-# Default NULL: plot all available years. Exports keep the full record.
-plot_years <- NULL
-```
-
-The export section writes the combined dendrometer export, matching metadata and summary figures to `03d_dendro_output/`. `05_` reads the reviewed export from this folder.
-
-## `03b_` and `03c_` gap filling for dendRoAnalyst and dendrometeR
-
-Both package routes use the series and period selected for `02_`. Gap filling is disabled by default in both routes. Review gap lengths and each package's seasonal assumptions before enabling gap filling across a winter.
-
-```{r native-gap-filling}
-fill_package_gaps <- FALSE
-```
-
-## `04_` growth comparison and stem-cycle display window
-
-`04_` compares saved results for the series and period selected for `02_`. `stem_cycle_zoom_period` controls only the extra stem-cycle figure. The default `NULL` shows up to seven days around the earliest saved increment, or the opening week if there are no increments. To override it, enter two inclusive local timestamps within `process_period`, for example `c("2030-06-10 00:00:00", "2030-06-15 23:59:59")`. Changing this view requires only the window and zoom chunks in `04_`.
-
-```{r stem-cycle-display-settings}
-stem_cycle_zoom_period <- NULL
-```
-
-## `05_` optional environmental merge
-
-`merge_reso` selects dendrometer points from the full-resolution `03a_` export. The default `30` keeps existing points at `:00` and `:30`; `60` keeps only `:00`. Values are copied unchanged, without averaging, interpolation or timestamp shifts. Missing boundary points stay missing, and the original export retains every processing-grid row. FLUXNET keeps its half-hourly rows at either setting. Changing `merge_reso` requires rerunning only `05_`.
-
-```{r merge-point-spacing}
-merge_reso <- 30
-```
-
-Date bounds are inclusive local timestamps in `project_tz`, using the chosen FLUXNET interval anchor. Both interval boundaries are always retained. Changing this selection requires rerunning only `05_`.
-
-```{r environmental-merge-settings}
-# The provisional default pairs a dendrometer reading with the start of the FLUXNET interval. Use "end" to pair it with the interval end.
-fluxnet_interval_anchor <- "start"
-
-fluxnet_columns <- NULL  # Default: all columns; for example c("TA_F", "TA_F_QC", "VPD_F").
-merge_period <- NULL  # Default: all dates; otherwise use two inclusive local timestamps.
-```
-
-`05_` writes the merged tables and alignment reports to `05_environmental_output/`.
+- **`00b_load_and_check_settings.Rmd`** loads and checks the settings you saved in `00a_`.
+- **`01a_resolve_same_date_duplicates.Rmd`** uses the `review-saved-cases` chunk in RStudio to confirm a sensor’s identity or choose which export to keep or exclude when a case needs review.
+- **`01b_merge_full_series.Rmd`** uses the error flags and deployment settings you chose in `00a_`.
+- **`01c_qaqc_precleaning.Rmd`** — `weather_qc_day` and `weather_qc_series` select the optional daily weather plot. After QC, `series_to_exclude` removes whole series from the checkpoint. At the end, `process_series` and `process_period` select the retained series and dates for `02_`.
+- **`02_format_package_inputs.Rmd`** — `package_outputs` selects which package input formats to write.
+- **`03a_treenetproc.Rmd`** — `plot_l1_diagnostics` shows or skips the alignment plots. `review_tree`, `review_year` and `review_months` select the cleaning close-ups. `plot_years` selects the years shown in the summary figures.
+- **`03b_dendRoAnalyst.Rmd`** — `fill_dendroanalyst_gaps` enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
+- **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` enables gap filling before stem-cycle phase detection. The default is `FALSE`.
+- **`04_compare_growth.Rmd`** — `stem_cycle_zoom_period` selects the dates shown in the stem-cycle close-up.
+- **`05_merge_environmental_data.Rmd`** — `merge_reso` sets the spacing between dendrometer points in minutes, `fluxnet_columns` selects the tower columns to keep, and `merge_period` selects the dates to merge.

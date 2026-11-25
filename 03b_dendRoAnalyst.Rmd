@@ -30,14 +30,20 @@ source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
 
-## Settings used here
+## Choose whether dendRoAnalyst fills gaps
 
-Check the gap-filling choice from `00a_` and the series and period saved in `01c_` before running dendRoAnalyst.
+Leave `fill_dendroanalyst_gaps` as `FALSE` to keep missing readings on the instrument grid. If a series has an internal gap, pd2env records a gap-review outcome for that series and skips its phase calculation. Gap-free series can proceed.
+
+Set it to `TRUE` to use the default spline interpolation in `dm.na.interpolation()` before both the zero-growth and stem-cycle calculations. A high or low point estimated inside a gap can change the running maximum, phase boundaries or increment magnitude. Check the gap lengths in `01c_`, particularly across winter or a long outage. The package can attempt to fill a long gap even when its shape is poorly supported by observations. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
+
+```{r dendroanalyst-gap-setting}
+fill_dendroanalyst_gaps <- FALSE
+```
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
             project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
-            process_series, process_period, fill_package_gaps)
+            process_series, process_period, fill_dendroanalyst_gaps)
 ```
 
 # Zero-growth and stem-cycle processing
@@ -52,7 +58,7 @@ process_dendroanalyst <- function(x, id, fill_gaps,
   observed[[id]] <- x$value
   prepared <- call_growth_native(dendRoAnalyst::dm.na.interpolation(observed,
     resolution = expected_raw_sampling_interval_minutes, fill = fill_gaps))
-  if (anyNA(prepared$data[-1])) stop_growth_workflow("Review gaps before enabling fill_package_gaps.", "gap review")
+  if (anyNA(prepared$data[-1])) stop_growth_workflow("Missing readings remain on the dendRoAnalyst grid. Review the gaps and the 03b_ filling choice.", "gap review")
   if (approach == "zero_growth") {
     phases <- call_growth_native(dendRoAnalyst::phase.zg(prepared$data, TreeNum = 1))
     curve <- tibble::tibble(ts = phases$ZG_phase$TIME,
@@ -77,6 +83,7 @@ The project runs the package commands for each selected series and saves the nat
 
 ```{r process}
 run <- run_growth_tracks(list(dendroanalyst = process_dendroanalyst),
+                         fill_gaps = fill_dendroanalyst_gaps,
                          quantities = growth_quantities["dendroanalyst_zero_growth"])
 ```
 
@@ -87,6 +94,7 @@ stem_run <- run_growth_tracks(
   list(dendroanalyst = function(x, id, fill_gaps) {
     process_dendroanalyst(x, id, fill_gaps, approach = "stem_cycle")
   }),
+  fill_gaps = fill_dendroanalyst_gaps,
   quantities = growth_quantities["dendroanalyst_stem_cycle"]
 )
 ```

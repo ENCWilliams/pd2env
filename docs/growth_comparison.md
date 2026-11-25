@@ -9,7 +9,7 @@ Read each figure by tree/organ series across columns and native quantity across 
 
 ## Run
 
-Select all three `package_outputs` in the private `00a_` and save `process_series` and one continuous `process_period` at the end of `01c_`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
+Save `process_series` and one continuous `process_period` at the end of `01c_`, then select all three formats in `02_`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
 
 Each route retains its native timestamps and available coverage. Stage `04_` checks the saved site, time zone, selected series, period and checkpoint before writing either comparison. An incompatible or missing handoff names the producing stage to rerun.
 
@@ -46,7 +46,7 @@ The treenetproc curve comes directly from `gro_yr` in the reviewed L2 for each s
 
 The treenetproc route passes observed timestamps directly to native L1 alignment, including irregular raw times. Its output grid is `reso`; the expected raw cadence remains a QA setting. The other comparison adapters retain their configured raw-grid checks. Raw off-grid findings still require review, and a completed native alignment does not establish scientific validity.
 
-Gap filling is opt-in for dendRoAnalyst and dendrometeR. dendrometeR 1.1.1 raised a difftime error in `fill_gaps()` during a synthetic check. The batch records that failure. Use a gap-free window or address it through the package version. treenetproc uses its native L1 behavior and configured L2 `interpol`.
+Choose gap filling separately at the top of `03b_` and `03c_`. Both default to `FALSE`. `04_` shows the choices saved with the two dendRoAnalyst methods and the dendrometeR run, and keeps each source's settings with the comparison. dendrometeR 1.1.1 raised a difftime error in `fill_gaps()` during a synthetic check. The batch records that failure. Use a gap-free window or address it through the package version. treenetproc uses its native L1 behavior and configured L2 `interpol`.
 
 In dendrometeR 1.1.1 under R 4.5.2, `phase_def()` can also raise a logical-coercion error when multiple candidate maxima reach an internal scalar condition. This occurred on regular, gap-free inputs and is recorded as `native_error`. Support for the affected inputs remains unresolved; retain the native error rather than changing detection parameters solely to avoid it or patching package code.
 

@@ -17,9 +17,13 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 
-## Settings used here
+## Choose package formats
 
-Check the package formats from `00a_` and the series and dates saved at the end of `01c_` before writing the inputs.
+Keep the package names you want to export in `package_outputs`. The default writes all three formats to `02_package_inputs/`. For the `04_` comparison, keep all three and use the same series and dates chosen at the end of `01c_`.
+
+```{r package-processing-settings}
+package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
+```
 
 ```{r settings-used-here}
 tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
@@ -27,9 +31,9 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
             package_outputs, process_series, process_period)
 ```
 
-## Choose package formats
+## Format the selected inputs
 
-Set `package_outputs` in the private `00a_`. This stage reads the series and processing period saved with the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+This stage reads the series and processing period saved with the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
 For a multi-year comparison, export one continuous period across the winter so each route receives the preceding growing season. The shorter stem-cycle view is chosen later in `04_`.
 

@@ -30,14 +30,20 @@ source(here("helpers_growth_processing.R"))
 out_dir <- here("03_dendrometeR_output")
 ```
 
-## Settings used here
+## Choose whether dendrometeR fills gaps
 
-Check the gap-filling choice from `00a_` and the series and period saved in `01c_` before running dendrometeR.
+Leave `fill_dendrometer_gaps` as `FALSE` to use observed displacement on the instrument grid. If a series has an internal gap, pd2env records a gap-review outcome and skips phase detection for that series. A gap-free series proceeds directly to `phase_def()`.
+
+Set it to `TRUE` to call `fill_gaps()` on gapped series before detecting cycles. The package uses a time-series model and smoothing to estimate missing values. It was designed for gaps of a few hours within a single growing season. Across longer gaps or a winter, estimated peaks and troughs can change the timing and magnitude of phase-3 increments. In project runs, version 1.1.1 has also raised an error during filling. Check `processing_status.csv` to see whether the native call succeeded for your series. [dendrometeR gap filling](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
+
+```{r dendrometer-gap-setting}
+fill_dendrometer_gaps <- FALSE
+```
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
             project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
-            process_series, process_period, fill_package_gaps)
+            process_series, process_period, fill_dendrometer_gaps)
 ```
 
 # Stem-cycle processing
@@ -54,7 +60,7 @@ process_dendrometer <- function(x, id, fill_gaps) {
   if (!isTRUE(call_growth_native(dendrometeR::is.dendro(dm)))) {
     stop_growth_workflow("Input does not meet dendrometeR's format requirements.", "dendrometeR format")
   }
-  if (anyNA(dm) && !fill_gaps) stop_growth_workflow("Review gaps before enabling fill_package_gaps.", "gap review")
+  if (anyNA(dm) && !fill_gaps) stop_growth_workflow("Missing readings on the dendrometeR grid. Review the gaps and the 03c_ filling choice.", "gap review")
   filled <- if (anyNA(dm)) call_growth_native(dendrometeR::fill_gaps(dm)) else dm
   phases <- call_growth_native(dendrometeR::phase_def(filled))
   statistics <- call_growth_native(dendrometeR::cycle_stats(filled, phases))
@@ -73,6 +79,7 @@ The project runs those commands for each selected series and saves the native re
 
 ```{r process}
 run <- run_growth_tracks(list(dendrometer = process_dendrometer),
+                         fill_gaps = fill_dendrometer_gaps,
                          quantities = growth_quantities["dendrometer"])
 ```
 
@@ -229,7 +236,7 @@ if (!is.null(meter_demo_data)) {
 
 ## Native gap-filling review
 
-For a successful saved run, `fill_plot()` overlays the original measurements and the package's prepared series. When filling was disabled, this view does not demonstrate newly estimated observations. Review a short, appropriate growing-season window before enabling `fill_package_gaps` for an actual run; the known version-1.1.1 filling error remains unresolved.
+For a successful saved run, `fill_plot()` overlays the original measurements and the package's prepared series. When filling was enabled, inspect how the estimates follow the observed signal on either side of each gap.
 
 ```{r demo-gap-review, eval=FALSE, fig.width=11, fig.height=7}
 if (!is.null(meter_demo_native)) {
