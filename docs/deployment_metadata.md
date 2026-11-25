@@ -129,6 +129,8 @@ A full saved-file match does not establish that every downloaded reading was sav
 
 `01a_` writes stable report names so R review links remain usable. The Markdown report and CSV tables come from the same results. Later stages retain their existing prefix/date settings. Empty tables are written with headers.
 
+For the contents and purpose of each file in `01a_resolution_reports/`, see the [download review file guide](output_folders.md#download-review-files).
+
 | Stage | Reports |
 |---|---|
 | `01a_` report | `file_provenance_report.md` contains the full evidence. The notebook shows the open decisions and manifest status and links to the report. |

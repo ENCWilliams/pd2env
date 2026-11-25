@@ -11,7 +11,7 @@ The standard output folders are ignored by Git because they contain private meas
 | Created by | Folder | Contents and use |
 |---|---|---|
 | `01a_` | `01a_same_date_resolved/` | Selected copies of original downloads, plus `resolved_file_manifest.csv`. Copies retain their source contents, with reviewed sensor labels where approved. `01b_` reads only the completed manifest. |
-| `01a_` | `01a_resolution_reports/` | `file_provenance_report.md`; CSV tables for identity evidence, duplicate relationships, file choices, supporting records and review decisions; `selected_file_copies.csv`; saved approvals in `approved_reviews.rds`; and the saved inspection object, `inspection_result.rds`. |
+| `01a_` | `01a_resolution_reports/` | Evidence and decisions behind each file selection. See the [file-by-file guide](#download-review-files). |
 | `01b_` | `01b_full_series/` | One reconciled, deployment-assigned measurement file per tree/organ stream, named `series_<series_id>_full_series.csv`, and `series_manifest.csv`. The manifest lists the files for `01c_` and the `errflag_keep` selection that produced them. |
 | `01b_` | `01b_merge_reports/` | Timestamp, source-row, timezone, deployment and duplicate-resolution reports, deployment metadata and observation provenance, annual raw completeness, off-grid observations and a missingness figure. `flag_filter_comparison.csv` compares repeated timestamps, repeated and missing original indices, and gaps at the instrument cadence before and after flag filtering in the project portion of each eligible download. `source_filter_log.csv` records how many parsed rows preceded the project start and how many later rows had an excluded flag (`rows_flag_excluded`). The merge resolution log contains only its header when the overlapping downloads agree on all measurement fields and error flags. |
 | `01c_` | `01c_eda_plots_reports/` | Structural, missing-value, error-flag and raw-signal QC tables, raw-cadence gap summaries and plots. `error_flag_report.csv` gives the total nonzero rows for each input series file, including zero, and a count for every selected or observed code. A code absent from a file has count zero. The raw displacement and rain PDF (`00_raw_displacement_and_rain_by_series.pdf`, with the configured prefix and date suffix) shows the full record for one tree/organ per page. Nonzero error flags are marked on the displacement trace. A narrow strip below it shares the date axis and distinguishes measured precipitation, measured zero and no data available. Also includes annual, change-from-start, gap-length, missingness and optional seasonal plots. |
@@ -23,7 +23,59 @@ The two copy-folder names in `01c_` do not represent an automatic pass/fail deci
 
 `01a_` can copy clear selections while other cases remain open, but its completed manifest stays empty until the required output decisions are settled. Folder contents alone therefore do not establish that the next stage is ready. [Download review reports](deployment_metadata.md#reports-to-review)
 
-Each open same-date choice between multiple exports also produces a private `same_date_<sensor>_<date>.html` in `01a_resolution_reports/`. Open it to compare the consequences of keeping each export. Its `_readings.csv` lists the individual readings, comparisons and source rows. Its `_sensor_matches.csv` traces ordered runs to reference files, sensor labels and connection tags. The companion `_summary.rds` saves the tables and notes for reuse in RStudio and the knitted report. The comparison runs again if the evidence changes or a report file is missing or has changed. A saved report can be revisited after a decision. The current list of open cases is in `review_cases.csv`.
+### Download review files
+
+In `01a_resolution_reports/`, start with **`review_cases.csv`** to see what needs your decision or **`file_provenance_report.md`** for the full inspection. To act on a case, use [Review an open case in RStudio](../01a_resolve_same_date_duplicates.Rmd#inspect-one-case-in-rstudio). A CSV with only a header has no entries.
+
+#### Inspection and decisions
+
+| File | What it contains and why |
+|---|---|
+| `file_provenance_report.md` | Brings together file selections, identity evidence, comparisons and open cases so you can review the inspection in one place. |
+| `review_cases.csv` | Lists each open sensor-label or whole-file decision and the filenames involved so you can find the case in the RStudio review menu. |
+| `same_date_resolution_log.csv` | Gives the number of exports, selection status, chosen filename and reason for each eligible sensor and download date so you can see how each group was handled. |
+| `selected_file_copies.csv` | Links each copied filename to its original path and verified checksum so you can trace a copy back to its download, even while other cases remain open. |
+| `identity_review_evidence.csv` | Records checks of a proposed sensor label against download evidence and other dates, including agreement at shared times, so you can evaluate a relabeling before approving it. |
+| `review_decisions.csv` | Lists the file, action, reason and review time for each recorded decision so you can trace when and why an export was selected, relabeled or excluded. |
+| `stale_reviews.csv` | Lists earlier decisions that the current inspection skipped because their saved inputs, sensor scope or selection rules no longer match. |
+| `approved_reviews.rds` | R creates this file at your first recorded decision and stores each choice with its inspection so it can reapply matching decisions on later runs. |
+| `inspection_result.rds` | Saves the inspection state that the RStudio review menu loads so you can return to an open case after knitting or restarting R. |
+
+#### Evidence behind the inspection
+
+| File | What it contains and why |
+|---|---|
+| `file_identity_log.csv` | Gives one row per input export with its filename sensor, accepted sensor, identity result, selection status and reasons so you can trace an individual file. |
+| `empty_files_log.csv` | Lists exports that are empty, contain only blank lines or carry only a file-empty marker so you can account for downloads that contributed no readings. |
+| `identical_files_log.csv` | Records the finding for each same-date pair compared, including exact copies, partial records and pairs where neither contains the other, so you can check why a file was marked redundant or left open. |
+| `supporting_file_inventory.csv` | Lists the supporting files found alongside the data exports, with file IDs, paths, types and checksums, so you can locate the source named in an evidence table. |
+| `downloaded_content_matches.csv` | Lists download blocks that contain all of an export’s readings in order, with header and connection sensor labels so you can see whether they support the filename. |
+| `source_row_examples.csv` | Pairs selected export rows with their matching download-record rows so you can inspect a direct match in the original files. |
+| `skipped_raw_evidence.csv` | Records why a candidate command or binary record could not establish a complete match, so you can distinguish decoding problems from unsuccessful comparisons. |
+| `other_date_comparisons.csv` | Shows whether an unconfirmed export is contained in a confirmed same-sensor export from another date, or the reverse, so you can judge how much of its history is supported. |
+| `other_date_source_examples.csv` | Reserves a place for example row matches across dates and currently contains only a header because the history check saves its findings in `other_date_comparisons.csv`. |
+| `save_ledger_context.csv` | Extracts filenames, save text and logged byte and row counts from available save logs so you can trace when a file was saved. |
+
+#### Evidence for one same-date choice
+
+When an open case has two or more candidate exports, displaying that case generates four files with the same sensor and date in their names. The report remains available after you record a decision.
+
+| File | What it contains and why |
+|---|---|
+| `same_date_<sensor>_<date>.html` | Shows what keeping each export would leave out and the sensor evidence for the disputed readings so you can make the whole-file choice. |
+| `same_date_<sensor>_<date>_readings.csv` | Lists each reading in each comparison direction, its original row and its match or difference so you can look up exactly which timestamps or measurements are at stake. |
+| `same_date_<sensor>_<date>_sensor_matches.csv` | Gives source-row ranges, sensor labels and connection tags for runs of matching readings so you can trace them to a download block or another sensor’s export. |
+| `same_date_<sensor>_<date>_summary.rds` | Saves the tables, notes and file checksums so R can reopen the comparison quickly and rebuild it if the evidence or report files change. |
+
+#### Working files
+
+Each scan creates a `cache_*/` folder for work R can reuse during that inspection. A temporary `case_*/` folder holds a same-date report while R finishes writing it.
+
+| File inside `cache_*/` | What it contains and why |
+|---|---|
+| `csv_*.rds` | Saves parsed export readings and any read problems so R can compare the same download several times without parsing it again. |
+| `raw_*.rds` | Saves decoded command or binary records and any decoding problems so later evidence checks can reuse them. |
+| `identity_*.rds` | Saves an export’s direct identity result and supporting matches or failed attempts so returning to the same cache can avoid repeating that check. |
 
 ## Package inputs: `02_`
 
