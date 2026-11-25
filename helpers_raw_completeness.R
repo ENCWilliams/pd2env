@@ -167,11 +167,11 @@ compute_annual_raw_completeness <- function(
   observation_ts <- observations[[timestamp_col]]
   observations <- dplyr::mutate(
     observations,
-    local_date = as.Date(format(observation_ts, "%Y-%m-%d", tz = tz)),
-    year = as.integer(format(observation_ts, "%Y", tz = tz)),
-    minute_of_day = as.integer(format(observation_ts, "%H", tz = tz)) * 60L +
-      as.integer(format(observation_ts, "%M", tz = tz)),
-    second = as.integer(format(observation_ts, "%S", tz = tz)),
+    local_date = as.Date(format(observation_ts, "%Y-%m-%d", tz = .env$tz)),
+    year = as.integer(format(observation_ts, "%Y", tz = .env$tz)),
+    minute_of_day = as.integer(format(observation_ts, "%H", tz = .env$tz)) * 60L +
+      as.integer(format(observation_ts, "%M", tz = .env$tz)),
+    second = as.integer(format(observation_ts, "%S", tz = .env$tz)),
     on_grid = second == 0L & minute_of_day %% expected_interval_minutes == 0L
   ) |>
     dplyr::semi_join(expected, by = c("site_id", "series_id", "local_date"))

@@ -54,7 +54,7 @@ read_package_input_settings <- function(packages) {
   if (!all(packages %in% selected) ||
       settings$package_input_format_version != package_input_format_version ||
       !purrr::every(names(current), function(field) identical(settings[[field]], current[[field]]))) {
-    stop("Package inputs are stale or unselected; rerun 02_ after selection changes, or 01c_/02_ after precleaning changes.")
+    stop("Package inputs are stale or unselected. After changing error flags, rerun from 01b_. After other QC or package selection changes, rerun from 01c_ or 02_ respectively.")
   }
   checksums <- readr::read_csv(file.path(package_input_dir, "checkpoint_checksums.csv"),
     col_types = readr::cols(.default = readr::col_character()))
@@ -128,16 +128,20 @@ empty_precleaning_status <- function() {
   )
 }
 
+format_kept_flags <- function(errflag_keep) {
+  paste(sort(unique(errflag_keep)), collapse = ";")
+}
+
 precleaning_settings <- function(site_id, tz, errflag_keep) {
   tibble::tibble(
-    format_version = "2", site_id = as.character(site_id), project_tz = tz,
-    errflag_keep = paste(sort(unique(errflag_keep)), collapse = ";"),
-    # Keep the version 2 field so older checkpoints that replaced zeros still require a rerun.
+    format_version = "3", site_id = as.character(site_id), project_tz = tz,
+    errflag_keep = format_kept_flags(errflag_keep),
+    # Record that zero measurements are preserved.
     drop_zero_values = "FALSE"
   )
 }
 
-preclean_series_file <- function(file, identity, tz, errflag_keep) {
+preclean_series_file <- function(file, identity, tz, errflag_keep = NULL) {
   identity <- dplyr::mutate(
     identity, dplyr::across(dplyr::all_of(c("series_id", "site_id", "tree_id", "organ")), as.character)
   )
@@ -152,7 +156,8 @@ preclean_series_file <- function(file, identity, tz, errflag_keep) {
     raw <- read_raw_file(file)
     if (is.null(raw) || nrow(raw) == 0L) stop("No well-formed observations.")
     status$rows_raw <- nrow(raw)
-    raw <- dplyr::filter(raw, errflag %in% errflag_keep)
+    # Direct callers can filter an older series file. The 01b_ handoff is already filtered.
+    if (!is.null(errflag_keep)) raw <- dplyr::filter(raw, errflag %in% errflag_keep)
     status$rows_flag_excluded <- status$rows_raw - nrow(raw)
 
     data <- dplyr::transmute(
@@ -190,7 +195,7 @@ read_precleaned_checkpoint <- function(directory, settings) {
   )
   if (!identical(names(saved_settings), names(settings)) ||
       !all(purrr::map2_lgl(saved_settings, settings, identical))) {
-    stop("Precleaning settings changed; re-run 01c_ and then 02_.", call. = FALSE)
+    stop("Checkpoint version or settings differ. For an older checkpoint or changed error flags, rerun from 01b_. For other checkpoint settings, rerun 01c_ and 02_.", call. = FALSE)
   }
   data <- readRDS(data_path)
   required <- names(empty_precleaned_data(settings$project_tz))

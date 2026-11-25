@@ -1,5 +1,5 @@
 ---
-title: "00a Edit Project Settings"
+title: "Stage 00a: Edit Project Settings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output: html_document
@@ -11,11 +11,11 @@ output: html_document
 
 Saving your edits here is sufficient; you do not have to run the code in this file for it to take effect for future stages. When you run a later stage from the top, it runs `00b_load_and_check_settings.Rmd` to load and check your saved settings. You can also run `00b_` on its own to review the settings before processing. If you change a setting or input after processing data, look up the change in the rerun guide to see where to restart. [Which stages to rerun](docs/precleaned_data.md#reruns)
 
-# Required Site settings and input files
+# Required site settings and input files - must edit
 
 Each run processes one physical site. Replace the `NULL` placeholders for the inputs your stages require.
 
-## Site identifier
+## Set site identifier
 
 `site_id` is a label you choose for the physical site represented by this run, for example `site_a`. *Your input here is required for deployment metadata and `05_`; there is no default value.*
 
@@ -25,7 +25,7 @@ Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifest
 site_id <- NULL
 ```
 
-## Input file locations
+## Input file location mapping instructions
 
 Keep private inputs under the project's Git-ignored `data/` folder if you store them inside the project. Use `here::here()` to build a path starting at the folder containing `pd2env.Rproj`. Enter each folder name in quotes, followed by the file name for a file input.
 
@@ -37,7 +37,7 @@ deployment_metadata_file <- here::here("data", "deployments.csv")
 
 This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and file name to match where you saved your CSV. `here::here()` constructs the file path only. Copy and fill the deployment template as described below before running `00b_`.
 
-### Raw point dendrometer downloads
+### Set raw point dendrometer downloads folder
 
 For `01a_`, set `raw_dendro_dir` to the folder containing the original TOMST downloads and their supporting documents. Supporting files include available command/binary records and download logs. The data and supporting files may be in separate subfolders because `01a_` searches this folder recursively.
 
@@ -88,7 +88,7 @@ The optional `01c_` weather review reads precipitation and air temperature acros
 fluxnet_input_file <- NULL
 ```
 
-# Optional Settings with Defaults - User Can Edit
+# Optional settings with defaults - can edit
 
 The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Settings used by several stages appear once here. Each stage notebook shows its loaded values at the beginning as a reminder of what is set in this file. Output folder paths start at the project root.
 
@@ -182,15 +182,33 @@ floor_offset_days <- 1
 project_start_date <- NULL
 ```
 
-## `01c_` quality control and precleaning
+## `01b_` error flag selection
 
-`01b_` previews how `errflag_keep` affects duplicate and gap counts in each download. When choosing among records at the same timestamp, `01b_` always prefers flag 0 if available. `01c_` applies `errflag_keep` to the reconciled readings when writing the checkpoint. The default keeps only flag `0`. To retain another flag after review, include it in `errflag_keep`. For example, `c(0, 34)` keeps reconciled readings with either flag. Readings with flag 0 still need signal review.
+### Choosing which error flags to keep
 
-In the worked comparison under “Compare flag filtering in each original download” in `01b_`, the only nonzero flag observed was `151`. Each flagged row shared a timestamp with a flag-0 row, so keeping flag 0 preserved time coverage in those downloads. The measurement values are preserved only when every measurement field matches exactly. Review flags such as `1` and `34` wherever they occur in your own downloads before choosing which flags to retain.
+`01b_` uses `errflag_keep` before reconciling duplicate timestamps. With the default `c(0)`, it drops a nonzero flag even when that row is the only reading at a timestamp. If you include additional codes, `01b_` still prefers flag 0 when available.
+
+TOMST identifies `0` as the expected value and describes `1` as a clock conversion error. The other entries below summarize a project review of Windows Lolly **2026.1.527.5** and, where indicated, Android decoder code. Check which software produced your export when interpreting a flag. Lolly can replace an earlier diagnostic with a later one while decoding a reading. [TOMST Lolly handbook, p. 11](https://tomst.com/files/manuals/Lolly-software-Handbook.pdf#page=11)
+
+| `errflag` | What the code can mean | What to check before keeping the reading |
+|---|---|---|
+| `0` | Lolly recorded no diagnostic in the final flag field. | Review the signal and gaps as usual. Two flag-0 readings can still disagree. |
+| `1` | TOMST documents a failure to convert time from the PCF clock chip. The reviewed Windows build also sets this flag for some timestamp corrections or an all-zero data record. | Check the timestamp and measurement fields against the original download evidence. |
+| `2` | The Windows decoder uses this code internally, including for a malformed reply that produces no measurement. Its meaning on an exported measurement remains unresolved. | Look for evidence from the software version that wrote the file. |
+| `16`–`31` | The reviewed Android decoder uses these codes for rejected temperature readings. The reviewed Windows build bypasses the corresponding assignments. | Check the software platform and the affected temperature channel before using it. |
+| `33` | Windows could construct the date only after substituting midnight for the time. | Treat midnight as a fallback. A time-based analysis needs independent evidence for the actual time. |
+| `34` | Windows could construct neither the full timestamp nor the date at midnight. It sets the timestamp to zero, displayed as `1899-12-30 00:00`, while preserving the measurements decoded so far. | A plausible displacement can have an unusable timestamp. Check independent timing evidence before using the reading. |
+| `151` | In the Windows packed-download decoder, once the stored previous index exceeds 1, a calculated time advance of less than one second triggers this flag. Equal or backward times qualify. An invalid previous date can also produce a zero interval. | Compare timestamps and measurements in the original downloads. The record used for the comparison can differ from the preceding CSV row, and a flag-151 timestamp can be unique in the export. |
+
+**We recommend keeping only rows with error flag `0`.** A reconciliation study found that the nonzero codes reviewed can indicate a clock or timestamp problem, an all-zero record, or a rejected temperature reading. The meaning of code `2` on an exported reading remains unresolved. Add a code to `errflag_keep` only when the original download evidence supports using those readings for your analysis.
 
 ```{r raw-precleaning-settings}
 errflag_keep <- c(0)
 ```
+
+`01b_` reports how the selection affects gaps and duplicates in each original download. `01c_` counts the nonzero flags that remain in each tree/organ file. Its structural check also highlights codes outside `0, 1, 34, 151`, even if you selected one of them. After changing the selection, rerun from `01b_`.
+
+## `01c_` quality control and precleaning
 
 Choose whole-series QC exclusions in the **Reviewed series exclusions** section of `01c_`, beside the signal and gap results.
 

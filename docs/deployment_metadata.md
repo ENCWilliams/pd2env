@@ -91,7 +91,7 @@ Clear selections can be copied while other cases are open. The manifest stays em
 
 ### Repeated timestamps within a file
 
-These rules start in `01b_`. The `01a_` file selection preserves the original rows and flags in each selected download. When a timestamp repeats within a file, use its flag-0 rows if any exist. Otherwise use all its rows. For each field, take the most frequent eligible value and break a tie with the first value in file order. A timestamp that occurs once keeps its flag. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
+These rules start in `01b_`. The `01a_` file selection preserves the original rows and flags in each selected download. Before collapsing repeats, drop rows whose flags are outside `errflag_keep` in `00a_`. The default keeps flag 0 only. At a repeated timestamp, use flag 0 if present, otherwise use the remaining eligible rows. For each field, take the most frequent eligible value and break a tie with the first value in file order. A timestamp with no eligible row is absent from the reconciled history. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
 
 ### Several files for one point dendrometer and download date
 
@@ -118,12 +118,12 @@ A full saved-file match does not establish that every downloaded reading was sav
 ### Overlap across download dates
 
 1. Exclude rows dated after their own download date in UTC.
-2. For each point dendrometer and UTC timestamp, use only flag-0 records if any download has flag 0. Otherwise consider all records at that timestamp.
+2. For each point dendrometer and UTC timestamp, use only flag-0 records if any download has flag 0. Otherwise compare only the nonzero flags selected in `00a_`.
 3. Each eligible download contributes one vote. Group records whose `t1`, `t2`, `t3`, `value`, `ch8` and `errflag` match exactly. Keep the version with the most votes. If the highest count is tied, use the version supported by the earliest eligible download and mark the fallback for review.
 4. Among rows supporting that version, take the earliest row carrying the configured site `tz` code. If none carries it, keep the earliest supporting row with its recorded code. The per-file time zone QC report describes the labels in the original downloads.
 5. Assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage. Sort each series by timestamp and rebuild `idx` from zero for export.
 
-`unambiguous` covers a single source or agreement across all sources. `preferred_flag_zero` means only one flag-0 version remained after setting aside flagged alternatives. Among competing eligible versions, `majority_confirmed` identifies a winner with more votes than the runner-up and `fallback_earliest_unconfirmed` identifies a tie resolved by download order. Reconciled records carry their flags into `01c_`, where `errflag_keep` determines which can enter the checkpoint.
+`unambiguous` covers a single source or agreement across all sources. `preferred_flag_zero` means only one flag-0 version remained after setting aside flagged alternatives. Among competing eligible versions, `majority_confirmed` identifies a winner with more votes than the runner-up and `fallback_earliest_unconfirmed` identifies a tie resolved by download order. Reconciled records carry their flags into `01c_`, which reports the nonzero count for each tree/organ file.
 
 ## Reports to review
 

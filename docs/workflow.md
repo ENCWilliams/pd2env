@@ -34,7 +34,7 @@ flowchart TD
 flowchart TD
     accTitle: Appendix B. Data and decisions at each stage
     settings["00a_ Set site options<br/>00b_ Validate settings and deployments"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
-    verify --> reconcile["01b_ Reconcile readings in UTC<br/>Assign by local deployment dates"]
+    verify --> reconcile["01b_ Keep selected flags, reconcile in UTC<br/>Assign by local deployment dates"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower rain across the record"]
     qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose series and dates for export"]
     checkpoint --> choose["02_ Apply series and dates to each package<br/>Review coverage and export status"]
@@ -70,9 +70,9 @@ The [01a_ decision diagram and file-selection rules](deployment_metadata.md#down
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":365,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01b reconciles readings and assigns deployments
-    input["01b_ Start at local project midnight<br/>Check file zone labels and use UTC readings from the cutoff"] --> within["Within a download at a repeated time, use flag 0 if present, otherwise all rows<br/>For each field use the most frequent eligible value<br/>Break field ties by first occurrence"]
+    input["01b_ Start at local project midnight<br/>Check file zone labels, then keep readings with flags selected in 00a_"] --> within["Within a download at a repeated time, use flag 0 if present, otherwise the eligible rows<br/>For each field use the most frequent eligible value<br/>Break field ties by first occurrence"]
     within --> cutoff["Omit readings after the UTC download date"]
-    cutoff --> vote["Across downloads at each sensor and UTC time, use flag 0 if present, otherwise all records<br/>Count one vote per eligible download matching all measurements and the flag"]
+    cutoff --> vote["Across downloads at each sensor and UTC time, use flag 0 if present, otherwise the eligible records<br/>Count one vote per eligible download matching all measurements and the flag"]
     vote --> tie{"Tie for most votes?"}
     tie -->|Yes| early["Use the earliest supporting download<br/>Mark the tie for review"]
     tie -->|No| best["Use the best-supported version"]
@@ -88,7 +88,7 @@ flowchart TD
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-A timestamp occurring once in a download keeps its row and flag. The per-download flag comparison shows how filtering would change duplicates and gaps before reconciliation. The final retained-flag filter is applied in `01c_`. [01b_reconcile_downloads.png](01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
+`01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
 
 ## Decide what enters the QC checkpoint
 
@@ -96,14 +96,12 @@ A timestamp occurring once in a download keeps its row and flag. The per-downloa
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
-    raw["01c_ Review tree and organ series from 01b_<br/>Check structure, flags and gaps at instrument cadence<br/>Review annual coverage alongside displacement traces"]
+    raw["01c_ Review tree and organ series from 01b_<br/>Count nonzero flags per file, check structure and gaps<br/>Review annual coverage alongside displacement traces"]
     rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show rain in a narrow strip below each trace on its date axis"]
     raw --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
     exclude -->|Yes| record["Record the excluded series and reason"]
-    exclude -->|No| rows["For each row in a retained series,<br/>check its flag first, then its measurements"]
-    rows -->|Flag excluded| omit["Count the flag exclusion"]
-    rows -->|Flag retained| has{"Displacement or T1 present?"}
+    exclude -->|No| has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
     keep --> checkpoint["Save the full checkpoint and status<br/>Then choose series and dates for processing"]

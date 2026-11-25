@@ -16,8 +16,8 @@
 
 The observation columns are `series_id`, `site_id`, `tree_id`, `organ`, `ts`, `value`, `temperature`, and `errflag`. `value` is in micrometres and `temperature` is TOMST T1 in degrees Celsius. The RDS represents the original UTC instants in `project_tz`.
 
-- `errflag_keep` defaults to `0`. To retain additional flags after review, list them in the private `00a_` notebook, for example `c(0, 34)`. Structural QC still recognizes `0, 1, 34, 151`.
-- A zero measurement stays zero on rows with a retained flag. Rows missing both dendrometer and temperature are dropped. In version 2 checkpoint metadata, `drop_zero_values` records `FALSE`. If an older checkpoint records `TRUE`, rerun `01c_` and `02_` to recover the original zeros.
+- `errflag_keep` defaults to `c(0)`. Choose eligible codes in the private `00a_` notebook. `01b_` applies that choice before reconciling duplicates. `01c_` reports the nonzero count for each series file, including zero. Structural QC recognizes `0, 1, 34, 151` and reports other codes for review. [Flag meanings and selection guidance](../templates/00a_edit_settings.Rmd#choosing-which-error-flags-to-keep)
+- A zero measurement stays zero on rows with a retained flag. Rows missing both dendrometer and temperature are dropped. The checkpoint records `drop_zero_values` as `FALSE`.
 - Status counts start after timestamp QC and duplicate collapse. Earlier exclusions and expected raw coverage are in the `01b_` reports.
 - The checkpoint keeps observed times and source units. Package gridding and scientific processing happen later.
 
@@ -72,7 +72,7 @@ New downloads can change earlier reconciled or processed values. Review the reta
 
 ## Reruns
 
-Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses format version 2; package inputs with per-series formatting status use format version 6. Rerun `01c_` for checkpoints older than version 2, then `02_`. Package inputs older than version 6 need only `02_` when the checkpoint is already current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`; the shared mapping preserves package names and subfolders.
+Project-defined R names use lowercase. Checkpoint format version 3 records that `01b_` applied the flag selection before reconciliation. For an older checkpoint or a series manifest missing `errflag_keep`, rerun `01b_`, `01c_` and `02_`. Package inputs with per-series formatting status use format version 6. Package inputs older than version 6 need only `02_` when the checkpoint is already current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`; the shared mapping preserves package names and subfolders.
 
 `02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and checkpoint status. The processing notebooks reject stale inputs. The cleaning, corrections and export sections of `03a_` read only series with current export observations listed in `export_coverage.csv`; older files for unselected series are left in place and ignored. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
 
@@ -81,7 +81,8 @@ Project-defined R names use lowercase. The lowercase `errflag` checkpoint uses f
 | New/revised TOMST downloads, input folder or point dendrometer roster in the deployment CSV | `01a_` onward, reviewing each handoff |
 | Deployment dates or reviewed starts, with the same sensor roster | `01b_` onward |
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
-| Retained error flags (`errflag_keep`) or excluded series (`series_to_exclude`) | `01c_`, then `02_` and the chosen processing route |
+| Retained error flags (`errflag_keep`) | `01b_` onward |
+| Excluded series (`series_to_exclude`) | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
 | `process_series` or `process_period` | Run **Choose the package processing series and dates** in `01c_`. Rerun `02_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |

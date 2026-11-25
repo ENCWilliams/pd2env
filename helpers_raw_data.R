@@ -239,7 +239,7 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL) {
   # Treat date-only records as midnight.
   date_only <- !grepl(":", df$ts)
   df$ts[date_only] <- paste(df$ts[date_only], "00:00:00")
-
+  
   df <- df %>%
     mutate(across(c(t1, t2, t3, value), parse_flex_numeric)) %>%
     mutate(ts = parse_date_time(ts, orders = c("ymd HMS", "ymd HM", "dmy HMS", "dmy HM"), tz = "UTC", quiet = TRUE))

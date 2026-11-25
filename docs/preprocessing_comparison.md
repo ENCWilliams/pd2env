@@ -30,7 +30,7 @@ For `mc_join()`, review the version's serial grouping and `by_type`, set `comp_s
 
 ### 5. Run the pd2env baseline on those inputs
 
-Configure the same files, timezone, cadence, and deployment facts in an isolated pd2env copy. Run `01a_` and `01b_` and review identity, selection, timestamp, resolution, and deployment reports. Record a deliberate stop as an outcome. Compare `01b_` first, before flag filtering, gridding, or growth processing.
+Configure the same files, timezone, cadence, and deployment facts in an isolated pd2env copy. Run `01a_` and `01b_` and review identity, selection, timestamp, resolution, and deployment reports. Record a deliberate stop as an outcome. Record the `errflag_keep` selection applied in `01b_`. Compare its output before gridding or growth processing.
 
 ### 6. Compare the retained observations
 

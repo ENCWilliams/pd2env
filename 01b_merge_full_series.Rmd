@@ -22,6 +22,7 @@ source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 
 source(here("helpers_raw_data.R"))
+source(here("helpers_precleaning.R"))
 ```
 
 ## Settings used here
@@ -100,7 +101,7 @@ assert_tz_qc(tz_report, halt = FALSE)
 
 ## Compare flag filtering in each original download
 
-For each eligible download, start at midnight on `project_start_date` in the site clock. By default this is the earliest usable date in the validated deployment manifest. Compare all parsed rows from that point with the subset whose flags are in `errflag_keep` (default `0`). Both counts precede duplicate collapse and the individual download and deployment cutoffs. `01c_` applies the reviewed flag selection to the checkpoint.
+For each eligible download, start at midnight on `project_start_date` in the site clock. By default this is the earliest usable date in the validated deployment manifest. Compare all parsed rows from that point with the subset whose flags are in `errflag_keep` (default `c(0)`). Only the selected subset goes on to duplicate reconciliation and the download and deployment cutoffs.
 
 Count each distinct timestamp or original index that occurs more than once as one repeated value. Use the project's portion of each file to establish its minimum and maximum valid original indices and its timestamp span. Check missing timestamps against the configured cadence anchored at site-local midnight. Keep both spans fixed for the flag-filtered count, even if the first or last row is removed. A reading off the grid still counts when checking for repeated timestamps. Only a reading exactly on an expected timestamp fills that slot.
 
@@ -158,11 +159,11 @@ compare_download_flags <- function(rows, keep_flags, interval_minutes, utc_offse
 
 ## Reconcile histories and assign deployments
 
-Within one download, a timestamp can appear more than once. If any of those rows has error flag 0, only the flag-0 rows contribute to the result for that timestamp. If none has flag 0, all the repeats contribute. For each field, take the most frequent eligible value and break ties by first occurrence in the file. A timestamp that appears only once keeps its original flag.
+First drop every row whose flag is outside the selection in `00a_`, including a sole reading at a timestamp. Within one download, if a timestamp still repeats, prefer flag 0 whenever present. Otherwise use the remaining selected rows. For each field, take the most frequent eligible value and break ties by first occurrence in the file.
 
 When a flag-0 row remains at the same timestamp as a discarded row, removing the flagged row leaves no gap at that timestamp. The retained reading preserves the discarded row’s measurements only if all three temperature fields, displacement and channel 8 match exactly.
 
-Across downloads from the same point dendrometer, first check the error flags at the shared UTC timestamp. If any download has flag 0, compare only the flag-0 records. A single flag-0 record therefore wins even if two other downloads agree on a flagged record. If every download is flagged, compare all versions and carry the winning flag into `01c_` for review.
+Across downloads from the same point dendrometer, compare the eligible records at each UTC timestamp. If flag 0 is present, a single flag-0 record wins even if two other downloads agree on a flagged record. If only selected nonzero flags remain, compare those versions and carry the winning flag into `01c_`.
 
 Among the records still under consideration, each download gets one vote. Records agree when every measurement field and the error flag match exactly. The original row index is local to each file and is excluded from the comparison. Choose the version supported by the most eligible downloads. If the highest counts tie, keep the version supported by the earliest eligible download and mark the reading for review.
 
@@ -205,12 +206,15 @@ for (sn in unique(file_info$serial)) {
       rec, errflag_keep, expected_raw_sampling_interval_minutes, project_utc_offset_minutes
     ) %>%
       mutate(serial = sn, file = download$file, download_date = download$download_date, .before = 1)
-    rec <- collapse_duplicate_timestamps(rec)
+    eligible <- filter(rec, errflag %in% errflag_keep)
+    rows_flag_excluded <- nrow(rec) - nrow(eligible)
+    rec <- collapse_duplicate_timestamps(eligible)
     after_download <- as_date(rec$ts, tz = "UTC") > download$download_date
     kept <- filter(rec, !after_download)
     source_filter_log[[download$path]] <- tibble(
       serial = sn, source_file = download$file, download_date = download$download_date,
-      rows_before_project = rows_before_project, rows_parsed = nrow(rec),
+      rows_before_project = rows_before_project, rows_flag_excluded = rows_flag_excluded,
+      rows_parsed = nrow(rec),
       rows_after_download = sum(after_download), rows_retained = nrow(kept)
     )
     readings[[i]] <- kept %>% select(ts, tz, all_of(value_cols)) %>% mutate(source_order = i)
@@ -243,7 +247,7 @@ for (sn in unique(file_info$serial)) {
 }
 
 if (!length(reconciled_histories)) {
-  stop("No point dendrometer histories were produced from the resolved downloads.")
+  stop("No readings remain after the timestamp, project start, error flag and download date filters. Review errflag_keep and the download dates.")
 }
 ```
 
@@ -298,7 +302,7 @@ raw_completeness <- compute_annual_raw_completeness(
 
 ### Export one file per tree and organ
 
-Sort each retained series by UTC timestamp and assign its final row index starting at zero. The manifest lists the files for `01c_`.
+Sort each retained series by UTC timestamp and assign its final row index starting at zero. The manifest records each filename and the flag selection used to produce it.
 
 ```{r write-series}
 series_manifest <- list()
@@ -323,6 +327,7 @@ for (sid in sort(unique(retained$series_id))) {
     tree_id = first(series_data$tree_id),
     organ = first(series_data$organ),
     file = filename,
+    errflag_keep = format_kept_flags(errflag_keep),
     provenance_file = basename(provenance_path),
     rows = nrow(series_data),
     first_ts_utc = format(min(series_data$ts), "%Y-%m-%d %H:%M:%S", tz = "UTC"),
@@ -364,7 +369,7 @@ flag_filter_comparison %>%
 
 ### Reconciliation and deployment reports
 
-Start with the count of disagreements. A row marked `preferred_flag_zero` had one flag-0 version and at least one flagged alternative. When multiple versions qualify, check any `fallback_earliest_unconfirmed` rows for ties settled by download date. In the log, `n_options` counts all original versions across downloads and `n_sources` counts the downloads supporting the chosen version. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
+Start with the count of disagreements. A row marked `preferred_flag_zero` had one flag-0 version and at least one flagged alternative. When multiple versions qualify, check any `fallback_earliest_unconfirmed` rows for ties settled by download date. In the log, `n_options` counts distinct versions across downloads after flag filtering and within-file collapse and `n_sources` counts the downloads supporting the chosen version. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
 
 ```{r results}
 cat("Wrote", nrow(series_manifest), "full-series file(s) to", full_series_dir, "\n\n")

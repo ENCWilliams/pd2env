@@ -6,7 +6,7 @@ Follow the [README startup instructions](../README.md#start-here) for a first ru
 
 The project disables workspace restoration and saving to avoid reusing objects from earlier runs. Start each full run in a fresh R session.
 
-`00a_` groups editable settings by workflow stage and keeps shared settings such as the site clock together. The project-root `00a_` is ignored by Git. The generic starter under `templates/` is shared. Each stage shows its loaded settings. For example, `01c_` shows which error flags it will keep. `00b_` loads the starter defaults, reads your saved choices, validates the effective settings and loads deployments. After changing settings, rerun `00b_` and the affected stages. See [what to rerun](precleaned_data.md#reruns).
+`00a_` groups editable settings by workflow stage and keeps shared settings such as the site clock together. The project-root `00a_` is ignored by Git. The generic starter under `templates/` is shared. Each stage shows its loaded settings. For example, `01b_` shows which error flags it will keep before reconciling the downloads. `00b_` loads the starter defaults, reads your saved choices, validates the effective settings and loads deployments. After changing settings, rerun `00b_` and the affected stages. See [what to rerun](precleaned_data.md#reruns).
 
 `00a_edit_settings.Rmd` keeps site-specific paths and choices outside normal code commits, so workflow updates can preserve your configuration and the same code can serve other sites. Startup creates a missing private copy and preserves an existing file. Keep private inputs under ignored `data/` or outside the repository; default output folders and the correction registry are also ignored.
 

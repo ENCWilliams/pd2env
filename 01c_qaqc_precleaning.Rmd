@@ -53,7 +53,7 @@ dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
 ## Read series from the manifest
 
-`01b_` supplies the measurement files and their assigned series identities.
+`01b_` supplies the measurement files, their assigned series identities and the flag selection used to build them. If that selection has changed, rebuild the files from the original downloads in `01b_`.
 
 ```{r discover-files}
 series_manifest_path <- file.path(full_series_dir, "series_manifest.csv")
@@ -64,8 +64,12 @@ if (!file.exists(series_manifest_path)) {
 series_manifest <- read_csv(
   series_manifest_path, show_col_types = FALSE,
   col_types = cols(series_id = col_character(), site_id = col_character(),
-                   tree_id = col_character(), organ = col_character(), file = col_character())
+                   tree_id = col_character(), organ = col_character(), file = col_character(),
+                   errflag_keep = col_character())
 )
+if (!identical(unique(series_manifest[["errflag_keep"]]), format_kept_flags(errflag_keep))) {
+  stop("Rerun 01b_ with the error flags selected in 00a_. The series manifest has an older or missing flag selection.")
+}
 stopifnot(
   "01b series manifest must contain series_id and file columns." =
     all(c("series_id", "file") %in% names(series_manifest)),
@@ -387,48 +391,22 @@ if (nrow(na_report) == 0) {
 
 ## Error flags
 
-Count the error flags recorded by the point dendrometers before filtering. Use the counts and the signal plot to decide which flags to keep in `00a_`.
+The table shows how many readings in each tree/organ file have a nonzero error flag after `01b_` has filtered and reconciled the downloads. With the default `errflag_keep <- c(0)`, every file should show zero. If you kept other flags, the saved CSV also gives the count for each code present in each file. To change which flags are eligible, edit `00a_` and rerun from `01b_`. [Choosing which error flags to keep](templates/00a_edit_settings.Rmd#choosing-which-error-flags-to-keep)
 
 ```{r error-flag-check-report}
 
-check_flags_by_file <- function(f) {
-  tryCatch({
-    raw_lines <- gsub(",", ".", readLines(f, warn = FALSE))  # normalize decimal separator
-    df <- read.table(text = raw_lines, header = FALSE, sep = ";", dec = ".") %>%
-      as_tibble(.name_repair = tolower)
+flag_report <- map_dfr(files, function(f) {
+  read_delim(f, delim = ";", col_names = FALSE, col_types = cols_only(X9 = col_double())) %>%
+    count(errflag = X9, name = "n") %>%
+    mutate(file = basename(f), nonzero_rows = sum(n[errflag != 0]), .before = 1)
+})
 
-    df %>%
-      count(v9, name = "n") %>%
-      rename(errflag = v9) %>%
-      mutate(file = basename(f))
-  }, error = function(e) {
-    message("  Skipped (raw read): ", basename(f), " - ", e$message)
-    NULL
-  })
-}
-
-flag_report <- map_dfr(files, check_flags_by_file)
-
-if (nrow(flag_report) == 0) {
-  cat("No files could be read for flag check.\n")
-} else {
-  cat("error flag (v9) counts per file:\n")
-  print(flag_report, n = Inf)
-
-  flag_issues <- flag_report %>% filter(errflag != 0)
-
-  if (nrow(flag_issues) == 0) {
-    cat("All rows in all files have errflag == 0. No report generated.\n")
-  } else {
-    p <- report_path("error_flag_report.csv")
-    fwrite(flag_issues, p)
-    cat("Wrote", basename(p), "to", out_dir, "\n")
-  }
-}
+write_csv(flag_report, report_path("error_flag_report.csv"))
+print(distinct(flag_report, file, nonzero_rows), n = Inf)
 
 ```
 
-Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")`. The raw signal plot marks nonzero flags, and the descriptive tables below compare all available readings with zero-flag readings. The checkpoint retains `r paste(errflag_keep, collapse = ", ")` under the current `errflag_keep` setting. Review flagged readings before treating them as usable.
+Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")` and reports other codes for review. The displacement plots mark retained nonzero flags, and the descriptive tables compare all available displacement readings with flag-0 readings.
 
 ## Point dendrometer timezone labels
 
@@ -523,7 +501,6 @@ last_download <- max(downloads$download_date[downloads$serial %in% deployments$s
 years <- seq(year(project_start_date), year(last_download))
 
 sensor_dates <- raw_all %>%
-  filter(errflag %in% errflag_keep) %>%
   select(series_id = tree_id, ts) %>%
   retained_displacement_dates(deployments, series_manifest, project_tz)
 days_per_sensor <- sensor_dates %>%
@@ -990,15 +967,14 @@ print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
 
 ## Write the checkpoint
 
-Keep rows with a selected error flag and at least one measurement. A recorded zero counts as a measurement. Save the observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
+The series already contain only the flags selected in `00a_`. Keep rows with displacement or T1 present, including recorded zeros. Save their observed timestamps in `project_tz`. [Checkpoint contract](docs/precleaned_data.md)
 
 ```{r save-precleaned-checkpoint}
 verified_manifest <- filter(series_manifest, !is_excluded)
 preclean_results <- map(seq_len(nrow(verified_manifest)), function(i) {
   preclean_series_file(
     file = file.path(full_series_dir, verified_manifest$file[i]),
-    identity = slice(verified_manifest, i), tz = project_tz,
-    errflag_keep = errflag_keep
+    identity = slice(verified_manifest, i), tz = project_tz
   )
 })
 precleaned <- bind_rows(empty_precleaned_data(project_tz),
