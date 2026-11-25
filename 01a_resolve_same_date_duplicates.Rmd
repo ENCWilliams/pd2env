@@ -104,13 +104,13 @@ result <- inventory_file_provenance(
   output_sns = output_sns,
   review_path = file.path(out_dir, "approved_reviews.rds"),
   cache_dir = cache_dir,
-  progress = FALSE
+  progress = TRUE
 )
 ```
 
 ### Direct identity confirmation
 
-This check can take several minutes. It looks for every saved timestamp and measurement, including repeats, in order within one readable block of a command or binary download record. Direct confirmation (`direct_verified`) requires the block’s header, any connection identifier and the filename to agree on the sensor. The comparison omits the row index and error flag. The report records timezone differences and unreadable evidence. Selected exports retain their original rows and flags.
+This check can take several minutes. It looks for every saved timestamp and measurement, including repeats, in order, within one readable block of a command or binary download record. Direct confirmation (`direct_verified`) requires the block’s header, any connection identifier and the file name to agree on the sensor. The comparison omits the row index and error flag. The report records timezone differences and unreadable evidence. Selected exports retain their original rows and flags.
 
 ```{r check-direct-identity}
 result <- check_file_provenance_identity(result)
