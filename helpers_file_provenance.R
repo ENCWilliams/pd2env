@@ -518,8 +518,12 @@ inventory_file_provenance <- function(data_dirs, evidence_dirs = character(),
     dplyr::distinct(path, .keep_all = TRUE)
   inputs <- inventory[inventory$kind == "data" & inventory$role == "input", ]
   if (!nrow(inputs)) stop("No data_ CSV exports found in the input folders.")
-  if (progress) provenance_counts("Inventory", input_data_files = nrow(inputs),
-    supporting_files = sum(inventory$kind != "data"), reference_data_files = sum(inventory$kind == "data" & inventory$role != "input"))
+  if (progress) {
+    provenance_counts("Inventory", input_data_files = nrow(inputs),
+      supporting_files = sum(inventory$kind != "data"))
+    if (length(evidence_dirs)) provenance_counts("Extra evidence folders",
+      data_exports = sum(inventory$kind == "data" & inventory$role == "evidence"))
+  }
   version <- substr(provenance_text_hash(list(body(provenance_read_export), body(provenance_read_packets),
     body(provenance_decode_packets))), 1, 12)
   identity_version <- provenance_text_hash(list(version, body(provenance_keys), body(provenance_check_direct)))

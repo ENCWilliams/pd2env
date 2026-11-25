@@ -95,7 +95,9 @@ The code in this stage does the following:
 
 ### Inventory
 
-Read exports and supporting records from `raw_dendro_dir` and its subfolders. The deployment metadata determines which sensors are eligible for output. Without it, all sensors are eligible. Files from other sensors can still provide evidence because one download log can cover several sites.
+Read exports and supporting records from `raw_dendro_dir` and its sub-folders. The deployment metadata determines which sensors are eligible for output. Without it, all sensors are eligible. Files from other sensors can still provide evidence because one download log can cover several sites.
+
+The later history check uses confirmed input exports from other dates as references. Those exports are already included in the inventory’s `input_data_files` count.
 
 ```{r inventory-exports}
 output_sns <- if (is.null(deployments)) NULL else unique(deployments$sensor_sn)
@@ -120,11 +122,18 @@ A whole-file match accounts for the saved readings. The download block can conta
 
 ### Same-date copies and containment
 
-For each sensor and date, check for exact copies, files with identical nonblank lines and files that contain all readings of a shorter export in order. Containment compares every exported field except the row index, including the timezone label and error flag. The longer export can have additional readings between matches.
+For each sensor and date, check for exact copies, files with identical non-blank lines and files that contain all readings of a shorter export in order. Containment compares every exported field except the row index, including the timezone label and error flag. The longer export can have additional readings between matches.
+
+If one eligible export accounts for all the readings across the group, the check can select it and mark the copies or shorter exports as redundant. It also applies any saved review decisions for these inputs. The summary counts groups that still need review at this point, before the next chunk checks evidence from other dates.
 
 ```{r resolve-same-date}
 result <- provenance_apply_decisions(result)
 result$stages <- c("inventory", "identity", "containment")
+provenance_counts("Same-date check complete",
+  groups_with_multiple_exports = sum(result$groups$files > 1L),
+  selected_exports = sum(result$files$disposition == "selected"),
+  redundant_exports = sum(result$files$disposition == "redundant"),
+  groups_needing_review_so_far = sum(result$groups$status == "needs_review"))
 ```
 
 ### Confirmed histories from other dates
