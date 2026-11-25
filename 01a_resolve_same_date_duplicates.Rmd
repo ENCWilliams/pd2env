@@ -33,6 +33,8 @@ tibble::lst(raw_dendro_dir, deployment_metadata_file)
 
 `01a_` saves copies of the chosen data files in one folder and the reports explaining those choices in another. It also keeps a file list that tells `01b_` which files to read. Before selecting files for a new run, it empties that list and fills it again only when the new selection is complete. If the selection process stops early, `01b_` cannot use an outdated list from the previous run.
 
+For a description of each file in `01a_resolution_reports/` and when to use it, see the [download review file guide](docs/output_folders.md#download-review-files).
+
 ```{r directories}
 if (is.null(raw_dendro_dir) || !dir.exists(raw_dendro_dir)) {
   stop("Set raw_dendro_dir in 00a_edit_settings.Rmd to an existing folder.")
@@ -190,7 +192,11 @@ for (i in seq_len(nrow(cases))) {
 
 ### Review an open case in RStudio {#inspect-one-case-in-rstudio}
 
-After running or knitting the scan, run **only the chunk below** to review its saved results. Choose a case by its file names. R shows the evidence, then offers the applicable actions. Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
+After running or knitting the scan, run **only the chunk below** to review its saved results. Choose a case by its file names. R shows the evidence in the Console, then offers the applicable actions as numbered options. 
+
+Enter each selection (e.g., "1", "2", etc.) into the Console when prompted to inspect cases and record choices about how to handle each. 
+
+Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
 
 For a same-date choice, this chunk reuses the saved tables, notes and report when the evidence and report files still match. The first review of an older report can rebuild it once to save that summary.
 
