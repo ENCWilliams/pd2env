@@ -1,6 +1,11 @@
 # Scan public workflow sources and the settings starter; exclude private settings and generated outputs. Extend this allowlist when adding another source location.
 /*
-!/[0-9][0-9]*.Rmd
+!/00b_*.Rmd
+!/01*.Rmd
+!/02_*.Rmd
+!/03*.Rmd
+!/04_*.Rmd
+!/05_*.Rmd
 !/helpers_*.R
 !/.Rprofile
 !/templates/

@@ -16,11 +16,11 @@ If you used custom values in an older private `00a_`, carry them into the editab
 
 Follow the [package restoration instructions](../README.md#r-package-environment). On first use or after pulling a changed `renv.lock`, allow renv to bootstrap when the project opens. `.Rprofile` activates the project library. Inspect reported differences, then restart R before processing.
 
-New measurements use the same package environment; change package versions deliberately and review the lockfile changes. Use the lockfile to restore dependencies in each checkout. Clean-environment restoration and full workflow validation remain pending. The optional dendRoAnalyst and dendrometeR routes need the separate installations listed in the README.
+New measurements use the same package environment. Run `renv::restore()` in each checkout to install dependencies for all three routes. When changing package versions, review the lockfile changes. Clean-environment restoration and full workflow validation remain pending.
 
 ### Dependency discovery
 
-[`.renvignore`](../.renvignore) tells renv which files to examine for package requirements, using filename and location rules. It includes public root-level R Markdown notebooks whose names start with two digits, `helpers_*.R` files in the project root, `.Rprofile`, and the settings starter under `templates/`. The private project-root `00a_edit_settings.Rmd` is explicitly excluded.
+[`.renvignore`](../.renvignore) tells renv which files to examine for package requirements. Its rules include the public stage notebooks from `00b_` through `05_`, root-level `helpers_*.R` files, `.Rprofile`, and the settings starter under `templates/`. The private project-root `00a_edit_settings.Rmd` is excluded.
 
 It does not recognize personal scripts. For example, `scratch_plots.R` is excluded because its name does not match, while `helpers_experiment.R` would still be included.
 

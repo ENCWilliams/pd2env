@@ -57,11 +57,7 @@ Choose the series and processing period together at the end of `01c_` after revi
 
 Each `03_` notebook also includes optional demonstrations (`eval=FALSE`) for manual use. Bundled examples are labeled and separate from site results. Demonstration execution remains unverified.
 
-Tested versions are treenetproc 0.1.4, dendRoAnalyst 2.0.0 and dendrometeR 1.1.1. The latter two are outside `renv.lock`; install them when using their routes:
-
-```r
-renv::install(c("dendRoAnalyst@2.0.0", "dendrometeR@1.1.1"), lock = FALSE)
-```
+`renv::restore()` installs the tested versions of all three packages from the lockfile (treenetproc 0.1.4, dendRoAnalyst 2.0.0 and dendrometeR 1.1.1).
 
 treenetproc processing follows instrument cadence by default. The merge separately selects existing points using `merge_reso`, without averaging or changing the full-resolution export. See [merge settings](05_merge_environmental_data.Rmd#inputs-and-alignment).
 
