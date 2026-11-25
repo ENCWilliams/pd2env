@@ -1,39 +1,33 @@
 ---
-title: "Phase 00a: Project Setup"
+title: "00a Edit Project Settings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output: html_document
 ---
 
-## User Guidelines
+# How to use this file
 
-**Edit this project-root `00a_edit_settings.Rmd` to set your site details, input file locations, and define processing choices.**
+**Edit and save the private `00a_edit_settings.Rmd` in the project root for the site you are processing.** Opening `pd2env.Rproj` creates that file from the public starter in `templates/` if the private copy is missing. Git ignores the private copy so that site details, paths and processing choices stay local.
 
-Each run of the code in this repository is designed to process data from a single physical site. Sensor moves from one site to another can be successfully processed by this code as long as they are correctly indicated in the deployment metadata covered later in this file.
+Saving your edits here is sufficient; you do not have to run the code in this file for it to take effect for future stages. When you run a later stage from the top, it runs `00b_load_and_check_settings.Rmd` to load and check your saved settings. You can also run `00b_` on its own to review the settings before processing. If you change a setting or input after processing data, look up the change in the rerun guide to see where to restart. [Which stages to rerun](docs/precleaned_data.md#reruns)
 
-Opening `pd2env.Rproj` creates a private copy of the `00a_edit_settings.Rmd` file if it is missing and preserves an existing file without overwriting if it already exists. The project-root copy is ignored by Git to avoid committing site-, project-, and user-specific details and paths; however, `templates/00a_edit_settings.Rmd` is the public starter and is committed so it is available to new users.
+# Site settings and input files
 
-Save this file after editing your settings. You do not need to run or knit it. When you run the next stage (00b) from the top, it automatically loads and checks your saved settings from this file. IIf you change a setting or input after processing data, look up the change in [Which stages to rerun](docs/precleaned_data.md#reruns). The table gives the starting stage and any later steps needed to refresh your results.
+Each run processes one physical site. Replace the `NULL` placeholders for the inputs your stages require.
 
-For private inputs in the project’s Git-ignored data/ folder, build paths with here::here(). For example, use here::here("data", "deployments.csv") for a file named deployments.csv directly inside data/.
+## Site identifier
 
-## Site Settings - User Must Edit
+`site_id` is a label you choose for the physical site represented by this run, for example `site_a`. *Your input here is required for deployment metadata and `05_`; there is no default value.*
 
-Replace the `NULL` placeholders with values required by the stages you will run. These inputs have no usable defaults. Leave the FLUXNET file as `NULL` for dendrometer-only runs.
-
-### Site Identifier
-
-`site_id` is a label you choose for the physical site represented by this run, for example `site_a`. *Your input here is required for deployment metadata and `05_`; there is no default value.* Use the same label for later runs at that site.
-
-Setup adds it to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in precleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03a_`) and merge metadata (`05_`). Later processing compares the saved site ID with the current setting. This keeps outputs traceable to a site and helps catch/avoid reuse of saved inputs with a different site ID.
+Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in pre-cleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03a_`) and merge metadata (`05_`). Use the same site_id each time you process a given site. For example, before 05_ merges a saved dendrometer export with weather data, it checks that the export’s site label matches the `site_id` in this file. If the labels differ, the merge stops.
 
 ```{r site-identifier}
 site_id <- NULL
 ```
 
-### Define File Locations
+## Input file locations
 
-`here::here()` builds a path starting at the project folder containing `pd2env.Rproj`, avoiding the necessity of hard-coding a bunch of paths. For paths with subfolders, put each subfolder name in separate quotes, separated by commas, finishing with the filename.
+Keep private inputs under the project's Git-ignored `data/` folder if you store them inside the project. Use `here::here()` to build a path starting at the folder containing `pd2env.Rproj`. Enter each folder name in quotes, followed by the file name for a file input.
 
 For example, if you saved the deployment CSV directly in the project's `data/` folder, use:
 
@@ -43,20 +37,20 @@ deployment_metadata_file <- here::here("data", "deployments.csv")
 
 This points to **Project folder → data → deployments.csv**. If the file is inside another folder, add its name: `here::here("data", "my_site", "deployments.csv")` points inside `data/my_site/`. Replace the folder names and filename to match where you saved your CSV. `here::here()` constructs the file path only. Copy and fill the deployment template as described below before running `00b_`.
 
-#### `01a_` raw downloads
+### Raw point dendrometer downloads
 
-**Keep all the raw TOMST data and supporting download documents under the same overall folder, and point `raw_dendro_dir` at that folder.** Supporting files include available command/binary records and download logs. The data and supporting files may be in separate subfolders; `01a_` searches all subfolders automatically.
+For `01a_`, set `raw_dendro_dir` to the folder containing the original TOMST downloads and their supporting documents. Supporting files include available command/binary records and download logs. The data and supporting files may be in separate subfolders because `01a_` searches this folder recursively.
 
 ```{r required-site-settings}
 # Required for 01a_: folder containing original TOMST downloads and available evidence.
 raw_dendro_dir <- NULL
 ```
 
-#### `00b_` deployment file for assigning readings in `01b_`
+### Site deployment CSV
 
 Copy the [deployment CSV template](templates/deployment_metadata.csv) into your private `data/` folder, for example as `data/deployments.csv`. Fill in one row per physical deployment, keep all eight column headers, and save it as a CSV. Set `deployment_metadata_file` below to that copy's location using `here::here()` as shown above.
 
-Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when point dendrometers are installed, moved, replaced or removed. Choose the streams for a particular run at the end of `01c_`, after reviewing the site record.
+Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when point dendrometers are installed, moved, replaced or removed. `00b_` checks these records and `01b_` requires them to assign readings to a tree and organ.
 
 All eight column headers must be present, but some values may be missing. Leave optional cells blank or enter `NA` (uppercase); the loader treats both as missing.
 
@@ -71,6 +65,8 @@ All eight column headers must be present, but some values may be missing. Leave 
 | `dbh` | May be blank or `NA` only when `dbh_date` is also missing. Otherwise, enter a positive diameter at breast height in `dbh_unit` (default: cm). |
 | `dbh_date` | May be blank or `NA` only when `dbh` is also missing. Otherwise, enter the date of that DBH measurement. |
 
+When a point dendrometer moves between sites, enter its `removal_date` in the old site's CSV and add a row for the same serial number with its `install_date` in the new site's CSV. You can use the full download in both runs. The old site keeps eligible readings through the day before removal. With the default one-day wait, the new site can use readings starting the day after installation. [Deployment date rules](docs/deployment_metadata.md#date-boundaries-and-use_from)
+
 You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change.
 
 Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may enter the short labels `bl` and `bu` instead. Capitalization, spaces, hyphens and underscores are ignored when choosing these codes. Keep the same organ label for a given tree and measured part across deployments, including point dendrometer replacements. [Organ codes and stream IDs](docs/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
@@ -81,24 +77,24 @@ Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may e
 deployment_metadata_file <- NULL
 ```
 
-#### FLUXNET input for weather review and the environmental merge
+### FLUXNET file for weather review or the environmental merge
 
-Select the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_START` and `TIMESTAMP_END`. In a FLUXMET download, choose the `FLUXMET_HH` file. The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional rain view links each saved observation to its tower half-hour. `05_` uses the same file with its own column and period selections.
+Leave `fluxnet_input_file` as `NULL` for a dendrometer-only run. To use tower weather or run the optional `05_` merge, supply the site's half-hourly FLUXNET flux and meteorology CSV with `TIMESTAMP_START` and `TIMESTAMP_END`. In a FLUXMET download, choose the `FLUXMET_HH` file.
+
+The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional rain view links each saved observation to its tower half-hour. `05_` uses the same file with its own column and period selections.
 
 ```{r fluxnet-input-file}
 # Optional for weather review in 01c_ and the three package routes. Required for 05_.
 fluxnet_input_file <- NULL
 ```
 
-For a package comparison, choose the series and processing dates together at the end of `01c_`.
-
-## Optional Settings with Defaults - User Can Edit
+# Optional Settings with Defaults - User Can Edit
 
 The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Settings used by several stages appear once here. Each stage notebook shows its loaded values at the beginning as a reminder of what is set in this file. Output folder paths start at the project root.
 
 Generated outputs use fixed folders defined in `00b_` or the relevant stage. The folder descriptions below show where results will be saved; their locations are not editable settings in this notebook. [Generated folders and contents](../docs/output_folders.md)
 
-### Shared clock and recording intervals
+## Shared clock and recording intervals
 
 The workflow reads TOMST timestamps as UTC. Set `project_tz` to your site's *standard* time so readings are matched to the correct local deployment date. Use the same offset year-round.
 
@@ -127,7 +123,7 @@ expected_raw_sampling_interval_minutes <- 15
 reso <- expected_raw_sampling_interval_minutes
 ```
 
-### Shared report filenames and seasonal plots
+## Shared report filenames and seasonal plots
 
 For files that use these naming settings, the defaults add today's date and leave the prefix empty.
 
@@ -144,7 +140,9 @@ Set `focus_doy_window` to two (increasing) day-of-year numbers to add a seasonal
 focus_doy_window <- NULL
 ```
 
-### `00b_` and `01b_` deployment dates and measurements
+## `00b_` and `01b_` deployment settings
+
+### CSV columns, date format and DBH units
 
 Use the deployment template headers unless your CSV already uses different names. In `deployment_column_map`, keep the names on the left and edit the quoted CSV headers on the right. For example, `sensor_sn = "logger"` tells `00b_` to read sensor serials from the `logger` column. Include all eight mapped columns, even if some values are blank.
 
@@ -166,7 +164,7 @@ deployment_date_format <- "%Y-%m-%d"
 dbh_unit <- "cm"
 ```
 
-#### First usable deployment date
+### First usable date for each deployment
 
 `floor_offset_days` sets how many calendar days after installation `01b_` starts using readings. The default of `1` means that a sensor installed on June 1 can contribute readings starting June 2. Use a larger whole number to delay the start for every deployment, or enter a later `use_from` date in the deployment metadata CSV to set a data start date for a specific sensor different from other sensors at the site.
 
@@ -176,13 +174,15 @@ The logic is that starting with data at midnight the day after installation elim
 floor_offset_days <- 1
 ```
 
-`01b_` starts measurement processing at local midnight on the earliest usable date in the deployment manifest. Leave `project_start_date` as `NULL` to use that date automatically. To start the whole project later, enter a date such as `as.Date("2030-01-01")`. `01a_` uses complete downloads to verify identity.
+### Start date for the whole project
+
+`01b_` starts measurement processing at local midnight on the earliest usable date in the deployment manifest. Leave `project_start_date` as `NULL` to use that date automatically. To start the whole project later, enter a date such as `as.Date("2030-01-01")`. Each deployment's own date limits still apply. `01a_` uses complete downloads to verify identity.
 
 ```{r project-start-date}
 project_start_date <- NULL
 ```
 
-### `01c_` quality control and precleaning
+## `01c_` quality control and precleaning
 
 `01b_` previews how `errflag_keep` affects duplicate and gap counts in each download. When choosing among records at the same timestamp, `01b_` always prefers flag 0 if available. `01c_` applies `errflag_keep` to the reconciled readings when writing the checkpoint. The default keeps only flag `0`. To retain another flag after review, include it in `errflag_keep`. For example, `c(0, 34)` keeps reconciled readings with either flag. Readings with flag 0 still need signal review.
 
@@ -196,7 +196,9 @@ Choose whole-series QC exclusions in the **Reviewed series exclusions** section 
 
 `01c_` automatically creates the standard `01c_precleaned/` folder for observations, settings, processing status and manifests. `02_` reads that checkpoint. Its fixed location is defined in `00b_`. [Generated folders and contents](../docs/output_folders.md) · [Checkpoint contents](../docs/precleaned_data.md#checkpoint)
 
-### `02_` package inputs
+After reviewing site-wide coverage and signal quality, choose the study series and their common processing dates together at the end of `01c_`. Those choices determine which readings `02_` exports. [Choose the package processing series and dates](01c_qaqc_precleaning.Rmd#choose-the-package-processing-period)
+
+## `02_` package inputs
 
 Choose which package formats `02_` writes. The default includes all three. `02_` uses the tree/organ series and dates saved at the end of `01c_`.
 
@@ -207,9 +209,9 @@ package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
 
 `02_` writes the selected package inputs to `02_package_inputs/` for the processing notebooks.
 
-### `03a_` treenetproc
+## `03a_` treenetproc
 
-#### Alignment and diagnostic plots
+### Alignment and diagnostic plots
 
 Set `plot_l1_diagnostics = FALSE` in this notebook to skip the separate L1 plots in `03a_`. The default `TRUE` keeps them visible. This controls display only; alignment and saved L1 data are unchanged.
 
@@ -220,7 +222,7 @@ plot_l1_diagnostics <- TRUE
 
 The alignment section saves L1 data in `03a_L1_output/` for the cleaning section.
 
-#### Cleaning and review
+### Cleaning and review
 
 Review these treenetproc defaults for your data. The cleaning section of `03a_` uses them and its export records them in the metadata. Stage `04_` reads the saved reviewed growth.
 
@@ -260,7 +262,7 @@ Once the L1 and L2 results have been saved, save your review choices here and re
 
 The cleaning section saves L2 data and screening plots in `03b_L2_output/` for review before manual corrections.
 
-#### Manual corrections
+### Manual corrections
 
 `corrections_csv` points to the private CSV where you record approved corrections in `03a_`. The default is `dendro_corrections.csv` in the project root. The [cleaning and review section](../03a_treenetproc.Rmd#record-corrections) prepares a missing file and offers an interactive table editor. Save your decisions there, then reload them in the manual-corrections section.
 
@@ -270,7 +272,7 @@ corrections_csv <- here::here("dendro_corrections.csv")
 
 The manual-corrections section saves reviewed L2 data in `03c_L2_corrected/` for export.
 
-#### Growing season, figures and export
+### Growing season, figures and export
 
 `grow_seas_tol` sets the fraction of annual growth used to estimate the start and end of the growing season. The provisional default is `0.20`.
 
@@ -285,21 +287,23 @@ plot_years <- NULL
 
 The export section writes the combined dendrometer export, matching metadata and summary figures to `03d_dendro_output/`. `05_` reads the reviewed export from this folder.
 
-### `03b_` dendRoAnalyst, `03c_` dendrometeR and `04_` growth comparison
+## `03b_` and `03c_` gap filling for dendRoAnalyst and dendrometeR
 
-Both standalone packages and the comparison use the series and period selected for `02_`. Gap filling is optional for dendRoAnalyst and dendrometeR. Review gap lengths and the package's seasonal assumptions before enabling it across a winter.
+Both package routes use the series and period selected for `02_`. Gap filling is disabled by default in both routes. Review gap lengths and each package's seasonal assumptions before enabling gap filling across a winter.
 
 ```{r native-gap-filling}
 fill_package_gaps <- FALSE
 ```
 
-`stem_cycle_zoom_period` controls only the extra `04_` stem-cycle figure. The default `NULL` shows up to seven days around the earliest saved increment, or the opening week if there are no increments. To override it, enter two inclusive local timestamps within `process_period`, for example `c("2030-06-10 00:00:00", "2030-06-15 23:59:59")`. Changing this view requires only the window and zoom chunks in `04_`.
+## `04_` growth comparison and stem-cycle display window
+
+`04_` compares saved results for the series and period selected for `02_`. `stem_cycle_zoom_period` controls only the extra stem-cycle figure. The default `NULL` shows up to seven days around the earliest saved increment, or the opening week if there are no increments. To override it, enter two inclusive local timestamps within `process_period`, for example `c("2030-06-10 00:00:00", "2030-06-15 23:59:59")`. Changing this view requires only the window and zoom chunks in `04_`.
 
 ```{r stem-cycle-display-settings}
 stem_cycle_zoom_period <- NULL
 ```
 
-### `05_` environmental merge
+## `05_` optional environmental merge
 
 `merge_reso` selects dendrometer points from the full-resolution `03a_` export. The default `30` keeps existing points at `:00` and `:30`; `60` keeps only `:00`. Values are copied unchanged, without averaging, interpolation or timestamp shifts. Missing boundary points stay missing, and the original export retains every processing-grid row. FLUXNET keeps its half-hourly rows at either setting. Changing `merge_reso` requires rerunning only `05_`.
 
