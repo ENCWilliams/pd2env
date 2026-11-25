@@ -9,9 +9,13 @@ output: html_document
 
 **Edit this project-root `00a_edit_settings.Rmd` to set your site details, input file locations, and define processing choices.**
 
-Each run is designed to process data from a single physical site. Opening `pd2env.Rproj` creates a private copy of the `00a_edit_settings.Rmd` file if it is missing and preserves an existing file. The project-root copy is ignored by Git to avoid committing site-, project-, and user-specific details and paths; however, `templates/00a_edit_settings.Rmd` is the public starter.
+Each run of the code in this repository is designed to process data from a single physical site. Sensor moves from one site to another can be successfully processed by this code as long as they are correctly indicated in the deployment metadata covered later in this file.
 
-Save your edits in this file, then run `00b_load_and_check_settings.Rmd`. It reads the saved R chunks and checks the settings; you do not need to knit this notebook. After changing settings, rerun setup and the affected stages. For private inputs under the ignored `data/` folder, build paths with `here::here("data", ...)`.
+Opening `pd2env.Rproj` creates a private copy of the `00a_edit_settings.Rmd` file if it is missing and preserves an existing file without overwriting if it already exists. The project-root copy is ignored by Git to avoid committing site-, project-, and user-specific details and paths; however, `templates/00a_edit_settings.Rmd` is the public starter and is committed so it is available to new users.
+
+Save this file after editing your settings. You do not need to run or knit it. When you run the next stage (00b) from the top, it automatically loads and checks your saved settings from this file. IIf you change a setting or input after processing data, look up the change in [Which stages to rerun](docs/precleaned_data.md#reruns). The table gives the starting stage and any later steps needed to refresh your results.
+
+For private inputs in the project’s Git-ignored data/ folder, build paths with here::here(). For example, use here::here("data", "deployments.csv") for a file named deployments.csv directly inside data/.
 
 ## Site Settings - User Must Edit
 
