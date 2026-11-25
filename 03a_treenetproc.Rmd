@@ -60,7 +60,7 @@ Use the `02_` treenetproc bundle, limited by `process_series` and `process_perio
 ```{r setup-directories-define-names}
 input_path <- file.path(package_input_dir, "treenetproc", "inputs.rds")
 if (!file.exists(input_path)) stop("Missing treenetproc inputs; run 02_format_package_inputs.Rmd.")
-inputs <- readRDS(input_path)
+inputs <- read_rds(input_path)
 current_settings <- bind_cols(
   precleaning_settings(site_id, project_tz, errflag_keep),
   package_input_selection(process_series, process_period, project_tz)$settings
@@ -88,13 +88,13 @@ cat("Read", length(l0_data), "formatted series from", input_path, "\n")
 treenetproc performs the alignment. The project then counts missing dendrometer and temperature values for each series so you can spot missing channels before L2.
 
 ```{r proc-l1}
-l1_list <- map(names(l0_data), function(id) {
+l1_list <- imap(l0_data, function(data, id) {
   cat("Time-aligning", id, "...\n")
 
-  stopifnot(is.character(l0_data[[id]]$ts))   # never POSIXct -- see prose above
+  stopifnot(is.character(data$ts))   # never POSIXct -- see prose above
 
   aligned <- proc_L1(
-    data_L0     = l0_data[[id]],
+    data_L0     = data,
     reso        = reso,
     input       = "wide",
     date_format = "%Y-%m-%d %H:%M:%S",
@@ -111,10 +111,7 @@ l1_list <- map(names(l0_data), function(id) {
   attr(aligned, "pd2env_batch") <- input_batch
   aligned
 })
-names(l1_list) <- names(l0_data)
-
-l1_summary <- map_dfr(names(l1_list), function(id) {
-  df <- l1_list[[id]]
+l1_summary <- imap_dfr(l1_list, function(df, id) {
   dendro <- df %>% filter(series == id)
   temp   <- df %>% filter(series == paste0(id, "_temp"))
   tibble(
@@ -127,7 +124,7 @@ l1_summary <- map_dfr(names(l1_list), function(id) {
   )
 })
 
-print(as.data.frame(l1_summary))
+print(l1_summary, n = Inf, width = Inf)
 p <- report_path("l1_summary.csv", dir = l1_dir)
 write_csv(l1_summary, p)
 cat("Wrote", basename(p), "to", l1_dir, "\n")
@@ -139,7 +136,7 @@ Save one long-format RDS per series. Later review and correction use both L1 and
 
 ```{r save-l1}
 for (id in names(l1_list)) {
-  saveRDS(l1_list[[id]], file.path(l1_dir, paste0(id, "_L1.rds")))
+  write_rds(l1_list[[id]], file.path(l1_dir, paste0(id, "_L1.rds")), compress = "gz", version = 3)
 }
 print(paste("Wrote", length(l1_list), "L1 file(s) to", l1_dir))
 ```
@@ -301,7 +298,7 @@ rebuild_l2 <- function() {
         tz        = project_tz
       )
       attr(l2, "pd2env_batch") <- attr(dendro_l1, "pd2env_batch")
-      saveRDS(l2, file.path(l2_dir, paste0(id, "_L2.rds")))
+      write_rds(l2, file.path(l2_dir, paste0(id, "_L2.rds")), compress = "gz", version = 3)
       list(data = l2, status = tibble(
         tree_id = id, status = "ok", rows = nrow(l2),
         n_changes = sum(!is.na(l2$flags)),
@@ -325,9 +322,9 @@ rebuild_l2 <- function() {
   l2_results <- map2(l1_files, l2_tree_ids, process_to_l2)
   l2_status  <- map_dfr(l2_results, "status")
   l2_list    <- set_names(map(l2_results, "data"), l2_tree_ids)
-  l2_list    <- l2_list[!map_lgl(l2_list, is.null)]
+  l2_list    <- compact(l2_list)
 
-  print(as.data.frame(l2_status))
+  print(l2_status, n = Inf, width = Inf)
   p <- report_path("l2_status.csv", dir = l2_dir)
   write_csv(l2_status, p)
   cat("Wrote", basename(p), "to", l2_dir, "\n")
@@ -573,7 +570,7 @@ if (nrow(corrections) > 0) {
 }
 
 loaded_registry_version <- registry_at_read
-print(as.data.frame(corrections))
+print(corrections, n = Inf, width = Inf)
 ```
 
 ## Apply and review
@@ -589,7 +586,7 @@ if (!file.exists(corrections_csv) ||
 }
 review_file <- file.path(l2_corr_dir, "reviewed_batch.rds")
 # An interrupted correction pass must not authorize files from an earlier pass.
-saveRDS(NULL, review_file)
+write_rds(NULL, review_file, compress = "gz", version = 3)
 review_settings <- growth_batch_settings(correction_tree_ids, process_period,
                                          precleaned_checkpoint_checksums(precleaned_dir))
 review_settings$versions <- c(treenetproc = as.character(packageVersion("treenetproc")))
@@ -606,7 +603,7 @@ apply_corrections <- function(id) {
   } else character(0)
 
   if (length(force_dates) == 0 && length(delete_dates) == 0) {
-    saveRDS(l2, file.path(l2_corr_dir, paste0(id, "_L2corr.rds")))
+    write_rds(l2, file.path(l2_corr_dir, paste0(id, "_L2corr.rds")), compress = "gz", version = 3)
     return(tibble(tree_id = id, n_force = 0L, n_delete = 0L,
                   status = "unchanged", message = NA_character_))
   }
@@ -627,7 +624,7 @@ apply_corrections <- function(id) {
       plot_export = FALSE,
       tz          = project_tz
     )
-    saveRDS(l2c, file.path(l2_corr_dir, paste0(id, "_L2corr.rds")))
+    write_rds(l2c, file.path(l2_corr_dir, paste0(id, "_L2corr.rds")), compress = "gz", version = 3)
     tibble(tree_id = id, n_force = length(force_dates), n_delete = nrow(del),
            status = "corrected", message = NA_character_)
   }, error = function(e) {
@@ -637,7 +634,7 @@ apply_corrections <- function(id) {
 }
 
 corr_status <- map_dfr(correction_tree_ids, apply_corrections)
-print(as.data.frame(corr_status))
+print(corr_status, n = Inf, width = Inf)
 p <- report_path("corrections_status.csv", dir = l2_corr_dir)
 write_csv(corr_status, p)
 reviewed_files <- corr_status |>
@@ -645,7 +642,7 @@ reviewed_files <- corr_status |>
   transmute(tree_id, file = paste0(tree_id, "_L2corr.rds"),
             md5 = unname(tools::md5sum(file.path(l2_corr_dir, file))))
 review_status <- left_join(corr_status, reviewed_files, by = "tree_id")
-saveRDS(list(settings = review_settings, status = review_status), review_file)
+write_rds(list(settings = review_settings, status = review_status), review_file, compress = "gz", version = 3)
 cat("Wrote", basename(p), "to", l2_corr_dir, "\n")
 cat("Wrote", sum(corr_status$status != "failed"), "corrected L2 file(s) to", l2_corr_dir, "\n")
 ```
@@ -765,7 +762,7 @@ run_meta <- tibble(
 p <- report_path("run_metadata.csv", dir = agg_dir)
 write_csv(run_meta, p)
 cat("Wrote", basename(p), "to", agg_dir, "\n")
-print(as.data.frame(run_meta))
+print(run_meta, n = Inf, width = Inf)
 ```
 
 ## Review altered rows
@@ -787,7 +784,7 @@ flag_summary <- combined_data %>%
     .groups = "drop"
   )
 
-print(as.data.frame(flag_summary))
+print(flag_summary, n = Inf, width = Inf)
 p <- report_path("flag_summary.csv", dir = agg_dir)
 write_csv(flag_summary, p)
 cat("Wrote", basename(p), "to", agg_dir, "\n")
@@ -825,7 +822,7 @@ validate_stage_cadence(combined_data %>% rename(series = tree_id), reso)
 
 combined_csv <- file.path(agg_dir, paste0("combined_dendro_data_", export_date, ".csv"))
 write_csv(combined_export, combined_csv)
-write_csv(run_meta, sub("[.]csv$", "_metadata.csv", combined_csv))
+write_csv(run_meta, str_replace(combined_csv, "[.]csv$", "_metadata.csv"))
 print(paste("Data exported to:", combined_csv))
 
 growing_season_csv <- file.path(agg_dir, paste0("growing_season_", export_date, ".csv"))
@@ -952,7 +949,7 @@ write_summary_plots <- function(plot_data, doy_window = NULL, suffix = "") {
     filter(!is.infinite(period_growth))
 
   p_growth_dot <- period_growth %>%
-    mutate(tree_id = reorder(tree_id, period_growth, FUN = mean)) %>%
+    mutate(tree_id = fct_reorder(tree_id, period_growth, .fun = mean)) %>%
     ggplot(aes(x = period_growth, y = tree_id, color = factor(year))) +
     geom_line(aes(group = tree_id), colour = "grey70", linewidth = 0.4) +
     geom_point(size = 3) +

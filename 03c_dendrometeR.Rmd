@@ -156,13 +156,13 @@ Open `phase_observations` to inspect a tree's readings and phases. Its `interval
 
 ## Save the optional view
 
-Run this chunk to save both tables, the batch settings and the processing outcomes together. To reopen them in RStudio, run `setup`, use `rain_context <- readRDS(file.path(out_dir, "phase_rain_context.rds"))`, then inspect `rain_context$phase_observations` or `rain_context$rain_intervals`.
+Run this chunk to save both tables, the batch settings and the processing outcomes together. To reopen them in RStudio, run `setup`, use `rain_context <- read_rds(file.path(out_dir, "phase_rain_context.rds"))`, then inspect `rain_context$phase_observations` or `rain_context$rain_intervals`.
 
 ```{r save-rain-context, eval=FALSE}
 if (nrow(rain_intervals)) {
-  saveRDS(list(settings = meter_run$settings, status = meter_run$status,
-               phase_observations = phase_observations, rain_intervals = rain_intervals),
-          file.path(out_dir, "phase_rain_context.rds"))
+  write_rds(list(settings = meter_run$settings, status = meter_run$status,
+                 phase_observations = phase_observations, rain_intervals = rain_intervals),
+            file.path(out_dir, "phase_rain_context.rds"), compress = "gz", version = 3)
 } else {
   message("No tower intervals were loaded. Check the weather file and period before saving.")
 }
@@ -177,7 +177,7 @@ Every demonstration chunk has `eval=FALSE`: run chosen chunks manually after che
 Use the first successful native result where one exists. Daily statistics can also use an accepted `02_` input without successful phase detection. The displayed series comes from the saved run's selection and the current input-format status. The input reader still checks the current settings and checkpoint.
 
 ```{r demo-saved-results, eval=FALSE}
-meter_demo_run <- readRDS(here("03_dendrometeR_output", "results.rds"))
+meter_demo_run <- read_rds(here("03_dendrometeR_output", "results.rds"))
 meter_demo_native <- purrr::pluck(meter_demo_run$results, 1, .default = NULL)
 meter_demo_inputs <- read_growth_inputs("dendrometeR")$dendrometer
 meter_demo_available <- readr::read_csv(

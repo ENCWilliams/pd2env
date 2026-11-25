@@ -257,7 +257,7 @@ Use the first successful saved series and display its identity and recorded sett
 
 ```{r demo-saved-result, eval=FALSE}
 library(dendRoAnalyst)
-analyst_demo_run <- readRDS(here("03_dendRoAnalyst_output", "results.rds"))
+analyst_demo_run <- read_rds(here("03_dendRoAnalyst_output", "results.rds"))
 analyst_demo_native <- purrr::pluck(analyst_demo_run$results, 1, .default = NULL)
 tibble::lst(saved_result = names(analyst_demo_run$results)[1],
             saved_settings = analyst_demo_run$settings)
