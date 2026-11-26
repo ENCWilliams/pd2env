@@ -70,7 +70,9 @@ The [01a_ decision diagram and file-selection rules](deployment_metadata.md#down
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":365,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01b reconciles readings and assigns deployments
-    input["01b_ Start at local project midnight<br/>Check file zone labels, then keep readings with flags selected in 00a_"] --> within["Within a download at a repeated time, use flag 0 if present, otherwise the eligible rows<br/>For each field use the most frequent eligible value<br/>Break field ties by first occurrence"]
+    input["01b_ Start at local project midnight<br/>Remove rows with nonzero seconds"] --> grid["Remove timestamps outside the configured site-local grid"]
+    grid --> flags["Keep the error flags selected in 00a_<br/>Show counts after each step and the duplicate timestamps remaining per file"]
+    flags --> within["Within a download at a repeated time, prefer flag 0<br/>Count exact matches on all measurements and the flag together<br/>Choose the most frequent reading, breaking ties by file order<br/>Keep one whole supporting row, preferring the site zone"]
     within --> cutoff["Omit readings after the UTC download date"]
     cutoff --> vote["Across downloads at each sensor and UTC time, use flag 0 if present, otherwise the eligible records<br/>Count one vote per eligible download matching all measurements and the flag"]
     vote --> tie{"Tie for most votes?"}
@@ -88,7 +90,7 @@ flowchart TD
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-`01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
+The final optional section of `01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
 
 ## Decide what enters the QC checkpoint
 

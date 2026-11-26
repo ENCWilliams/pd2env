@@ -698,7 +698,7 @@ for (change_period in change_periods) {
 
 ## Missing timestamps at the instrument cadence
 
-Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. Off-grid timestamps are marked and counted separately; timestamps are not rounded. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
+Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. Current `01b_` exports exclude off-grid timestamps. This view still marks and counts any present in previously saved files. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
 
 Run lengths count absent grid slots, rather than the entire time between neighbouring observations. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `read-raw-signal` first to refresh `raw_readings`.
 

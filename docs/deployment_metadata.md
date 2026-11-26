@@ -91,7 +91,9 @@ Clear selections can be copied while other cases are open. The manifest stays em
 
 ### Repeated timestamps within a file
 
-These rules start in `01b_`. The `01a_` file selection preserves the original rows and flags in each selected download. Before collapsing repeats, drop rows whose flags are outside `errflag_keep` in `00a_`. The default keeps flag 0 only. At a repeated timestamp, use flag 0 if present, otherwise use the remaining eligible rows. For each field, take the most frequent eligible value and break a tie with the first value in file order. A timestamp with no eligible row is absent from the reconciled history. The parser excludes unparseable timestamps and nonzero seconds and records the original timestamp, source row, and reason in `01b_`. The source index is local to each file.
+These rules start in `01b_`. The `01a_` file selection preserves the original rows and flags in each selected download. Before resolving repeats, drop rows whose flags are outside `errflag_keep` in `00a_`. The default keeps flag 0 only. At a repeated timestamp, use flag 0 if present, otherwise use the remaining eligible rows. Count copies of each reading by matching `t1`, `t2`, `t3`, `value`, `ch8` and `errflag` together. Select the reading with the most copies. When counts tie, choose the reading that first appears in file order. Among copies of the selected reading, keep the first whole row with the site's time zone code if available, otherwise keep the first copy. A timestamp with no eligible row is absent from the reconciled history.
+
+The parser logs unreadable timestamps before applying the project dates. For each file, `01b_` removes nonzero seconds, removes whole-minute times outside the site-local grid set by `expected_raw_sampling_interval_minutes`, then applies `errflag_keep`. Each chunk shows before and after counts. The third also counts distinct timestamps still repeated in each file. The timestamp exclusion log preserves the original timestamp, source line and reason for each timestamp exclusion. The source index is local to each file.
 
 ### Several files for one point dendrometer and download date
 
@@ -139,7 +141,7 @@ For the contents and purpose of each file in `01a_resolution_reports/`, see the 
 | `01a_` identity and content | `empty_files_log.csv`, `identical_files_log.csv`, `file_identity_log.csv`, `downloaded_content_matches.csv`, `source_row_examples.csv` |
 | `01a_` review and selection | `same_date_resolution_log.csv`, `other_date_comparisons.csv`, `review_cases.csv`, `review_decisions.csv`, `selected_file_copies.csv` |
 | `01b_` row exclusions | `source_filter_log.csv`, `timestamp_exclusion_log.csv`, `deployment_exclusion_log.csv` |
-| `01b_` before-and-after flag counts per original download | `flag_filter_comparison.csv` |
+| `01b_` optional before-and-after flag comparison per download (run the final two chunks) | `flag_filter_comparison.csv` |
 | `01b_` resolution and assignment | `merge_resolution_log.csv`, `series_observation_provenance.csv`, `series_timestamp_conflicts.csv` |
 
 `01b_` writes one measurement file per processing series and a `series_manifest.csv` for QA/QC. [Precleaned data](precleaned_data.md)

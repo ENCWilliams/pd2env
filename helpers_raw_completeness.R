@@ -1,5 +1,10 @@
 # Annual completeness for retained observations on the configured sampling grid.
 
+# Integer slots fall on the configured grid anchored at site-local midnight.
+raw_grid_slot <- function(ts, interval_minutes, utc_offset_minutes) {
+  (as.numeric(ts) / 60 + utc_offset_minutes) / interval_minutes
+}
+
 validate_expected_raw_sampling_interval <- function(interval_minutes) {
   valid <- is.numeric(interval_minutes) &&
     length(interval_minutes) == 1L &&

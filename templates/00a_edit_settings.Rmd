@@ -134,7 +134,7 @@ Generated outputs use fixed folders defined in `00b_` or the relevant stage. The
 
 ## Adjust recording intervals and FLUXNET alignment
 
-`expected_raw_sampling_interval_minutes` is the time between point dendrometer readings. The default here is 15 minutes. Set it to the interval used by your instrument so the raw coverage and gap reports use the right spacing.
+`expected_raw_sampling_interval_minutes` is the time between point dendrometer readings. Set it to the interval used by your instrument. In `01b_`, this setting determines which timestamps are kept and how coverage and gaps are counted. The grid starts at site-local midnight. The 15-minute default keeps whole-minute readings at minutes `00`, `15`, `30` and `45` of each hour.
 
 `reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03a_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
 

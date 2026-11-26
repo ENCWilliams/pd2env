@@ -44,7 +44,7 @@ The zero-growth pair shows growth lines. The stem-cycle pair shows per-phase inc
 
 The treenetproc curve comes directly from `gro_yr` in the reviewed L2 for each successful series in `reviewed_batch.rds`. That record lists the file written by the correction pass and its checksum. An unchanged L2 is valid when the review required no correction. A failed correction produces a panel note, even when an older file for the series still exists. For files produced before the batch record was introduced, run `03a_` from alignment through corrections.
 
-The treenetproc route passes observed timestamps directly to native L1 alignment, including irregular raw times. Its output grid is `reso`; the expected raw cadence remains a QA setting. The other comparison adapters retain their configured raw-grid checks. Raw off-grid findings still require review, and a completed native alignment does not establish scientific validity.
+The treenetproc route passes the observed timestamps from its input directly to native L1 alignment on the `reso` grid. For newly processed inputs, `01b_` has already removed observations outside the configured raw cadence. Missing readings can still leave gaps. The other comparison adapters retain their configured raw-grid checks.
 
 Choose gap filling separately at the top of `03b_` and `03c_`. Both default to `FALSE`. `04_` shows the choices saved with the two dendRoAnalyst methods and the dendrometeR run, and keeps each source's settings with the comparison. dendrometeR 1.1.1 raised a difftime error in `fill_gaps()` during a synthetic check. The batch records that failure. Use a gap-free window or address it through the package version. treenetproc uses its native L1 behavior and configured L2 `interpol`.
 

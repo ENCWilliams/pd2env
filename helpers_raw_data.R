@@ -2,7 +2,8 @@
 
 
 # Nine fields with an optional trailing semicolon.
-raw_cols <- c("idx", "ts", "tz", "t1", "t2", "t3", "value", "ch8", "errflag")
+raw_value_cols <- c("t1", "t2", "t3", "value", "ch8", "errflag")
+raw_cols <- c("idx", "ts", "tz", raw_value_cols)
 tomst_ncol <- length(raw_cols)
 
 # Structural expectations and recognized flags for the TOMST format.
@@ -183,44 +184,32 @@ parse_strict_integer <- function(x) {
 }
 
 
-# Break frequency ties by first occurrence.
-mode_first <- function(x) {
-  ux <- unique(x)
-  if (length(ux) == 1L) return(ux[1L])
-  ux[which.max(tabulate(match(x, ux)))]
-}
+# Keep one recorded row per timestamp, counting support for its measurements and flag together.
+collapse_duplicate_timestamps <- function(df, preferred_tz = NULL) {
+  df <- as_tibble(df)
+  repeated <- duplicated(df$ts) | duplicated(df$ts, fromLast = TRUE)
+  if (!any(repeated)) return(arrange(df, ts))
 
+  winners <- df[repeated, ] %>%
+    mutate(file_row = which(repeated)) %>%
+    filter(errflag %in% 0L | !any(errflag %in% 0L), .by = ts) %>%
+    summarise(
+      copies = n(),
+      first_row = first(file_row),
+      keep_row = file_row[which.max(tz %in% preferred_tz)],
+      .by = all_of(c("ts", raw_value_cols))
+    ) %>%
+    arrange(desc(copies), first_row) %>%
+    distinct(ts, .keep_all = TRUE)
 
-# Prefer zero-flag rows, then take each field's most frequent value.
-collapse_duplicate_timestamps <- function(df) {
-  dt <- as.data.table(df)
-  setorder(dt, ts)                      # stable, so file order is kept within ties
-  dt[, n_ts_grp := .N, by = ts]
-  dt[, has_clean_grp := any(errflag %in% 0), by = ts]
-
-  keep_cols <- setdiff(names(dt), c("n_ts_grp", "has_clean_grp"))
-
-  singles <- dt[n_ts_grp == 1L, ..keep_cols]
-  dups    <- dt[n_ts_grp > 1L & (!has_clean_grp | errflag %in% 0), ..keep_cols]
-
-  if (nrow(dups) == 0L) {
-    setorder(singles, ts)
-    return(as_tibble(singles))
-  }
-
-  collapsed <- dups[, lapply(.SD, mode_first), by = ts,
-                    .SDcols = setdiff(keep_cols, "ts")]
-
-  out <- rbind(singles, collapsed, use.names = TRUE)
-  setorder(out, ts)
-  as_tibble(out)
+  slice(df, c(which(!repeated), winners$keep_row)) %>% arrange(ts)
 }
 
 
 # Parse year-first and day-first times with optional seconds.
 # Keep repeated timestamps for QC plots when collapse = FALSE.
-# Log timestamp exclusions with original source line numbers.
-read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL) {
+# Log timestamp exclusions with original source line numbers. Keep source fields when 01b_ needs to log a later exclusion.
+read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL, keep_source = FALSE) {
   raw <- readLines(path, warn = FALSE)
   source_line <- seq_along(raw)
 
@@ -252,7 +241,7 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL) {
 
   # Reject nonzero seconds before minute-precision export can hide them.
   nonzero_seconds <- !is.na(df$ts) & lubridate::second(df$ts) != 0
-  if (any(nonzero_seconds)) {
+  if (is.null(log_exclusions) && any(nonzero_seconds)) {
     cat("  QC:", basename(path), "-", sum(nonzero_seconds),
         "row(s) dropped: nonzero seconds\n")
   }
@@ -266,6 +255,7 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL) {
              reason = if_else(is.na(ts), "unparseable_timestamp", "nonzero_seconds")) %>%
       select(source_file, source_path, source_line, reason, raw_timestamp, everything()))
   }
+  if (keep_source) df <- mutate(df, source_line = source_line, raw_timestamp = raw_timestamp)
   df <- df[!rejected, ]
 
   if (collapse) collapse_duplicate_timestamps(df) else df
