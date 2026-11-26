@@ -342,7 +342,7 @@ run_tz_qc <- function(files, expected_code) {
   report[]
 }
 
-# 01b_ uses warnings; halt and ignore remain available for explicit QC review.
+# Use this helper to request a warning or stop during an explicit QC review.
 assert_tz_qc <- function(report, halt = FALSE, ignore = character()) {
   bad <- report[!(pass %in% TRUE) & !(serial %in% ignore)]
   if (nrow(bad) == 0) {

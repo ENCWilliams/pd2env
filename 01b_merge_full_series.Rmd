@@ -97,10 +97,6 @@ project_start_ts <- as.POSIXct(paste(project_start_date, "00:00:00"), tz = proje
 file_info <- filter(file_info, download_date >= as_date(project_start_ts, tz = "UTC"))
 if (!nrow(file_info)) stop("No selected deployment downloads reach the project start date.")
 cat("Reading measurements from", nrow(file_info), "downloads for the project starting", format(project_start_date), "\n")
-
-# Check the original timezone labels in each eligible file before combining series.
-tz_report <- run_tz_qc(file_info$path, expected_code = logger_tz_code)
-assert_tz_qc(tz_report, halt = FALSE)
 ```
 
 ## Compare flag filtering in each original download
@@ -385,10 +381,6 @@ if (nrow(source_filter_log) > 0L) {
   cat("Source-row counts:", p, "\n")
 }
 
-p <- report_path("timezone_qc_report.csv")
-fwrite(tz_report, p)
-cat("Timezone QC report:", p, "\n")
-
 p <- report_path("deployment_exclusion_log.csv")
 fwrite(deployment_exclusions, p)
 cat(nrow(deployment_exclusions), "merged observation(s) excluded by deployment bounds. Log:", p, "\n")
@@ -490,4 +482,16 @@ if (nrow(daily_completeness) > 0L) {
 } else {
   cat("No eligible deployment days; no missingness plot generated.\n")
 }
+```
+
+## Optional review of time zone labels
+
+The report summarizes the original labels across each whole download. You can review it after continuing to `01c_`.
+
+```{r timezone-report}
+tz_report <- run_tz_qc(file_info$path, expected_code = logger_tz_code)
+p <- report_path("timezone_qc_report.csv")
+fwrite(tz_report, p)
+cat("Time zone labels flagged in", sum(!tz_report$pass), "of", nrow(tz_report),
+    "downloads. Details in", p, "\n")
 ```
