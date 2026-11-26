@@ -36,7 +36,8 @@ In `01a_resolution_reports/`, start with **`review_cases.csv`** to see what need
 | `same_date_resolution_log.csv` | Gives the number of exports, selection status, chosen filename and reason for each eligible sensor and download date so you can see how each group was handled. |
 | `selected_file_copies.csv` | Links each copied filename to its original path and verified checksum so you can trace a copy back to its download, even while other cases remain open. |
 | `identity_review_evidence.csv` | Records checks of a proposed sensor label against download evidence and other dates, including agreement at shared times, so you can evaluate a relabeling before approving it. |
-| `review_decisions.csv` | Lists the file, action, reason and review time for each recorded decision so you can trace when and why an export was selected, relabeled or excluded. |
+| `review_decisions.csv` | Lists your decisions in the order you recorded them, with the file ID, action, accepted sensor number for a correction, reason and UTC review time. Excluding a group adds one row per affected file. |
+| `review_console_transcript.txt` | The RStudio review chunk appends a dated record of the conversation each time it runs, including menus, replies, displayed evidence and status updates, even when you leave a case open. |
 | `stale_reviews.csv` | Lists earlier decisions that the current inspection skipped because their saved inputs, sensor scope or selection rules no longer match. |
 | `approved_reviews.rds` | R creates this file at your first recorded decision and stores each choice with its inspection so it can reapply matching decisions on later runs. |
 | `inspection_result.rds` | Saves the inspection state that the RStudio review menu loads so you can return to an open case after knitting or restarting R. |

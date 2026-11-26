@@ -201,10 +201,12 @@ After running or knitting the scan, run **only the chunk below** to review its s
 
 Enter each selection (e.g., "1", "2", etc.) into the Console when prompted to inspect cases and record choices about how to handle each. 
 
-Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The knitted HTML displays the inspection as it stood when you knitted it.
+Each time you run this chunk, it appends the prompts, numbered choices, your replies, the evidence shown and the resulting status to the [Console transcript](01a_resolution_reports/review_console_transcript.txt). The Console prints its full path. A reply shown as `[Enter]` means you pressed Enter without typing a response.
+
+Enter `0` at a menu to go back or finish. When you record a decision, the reports and manifest update and the remaining cases appear here. The [decision history CSV](01a_resolution_reports/review_decisions.csv) lists each approved action, reason and time in order. The knitted HTML displays the inspection as it stood when you knitted it.
 
 For a same-date choice, select **Keep** beside the filename you want, or choose **Exclude both files** to send neither export to `01b_`. For larger groups you can keep one named file or exclude the entire group, including redundant copies. Enter one reason for your choice, or press Enter at the reason prompt to leave the case open.
-
+1
 For a filename correction, the Console shows which sensor the filename identifies and which sensor the readings match in the named command or binary file. You can then check exports from other dates. Once you finish reviewing that case, the counts for each reference export are available in [the identity review evidence table](01a_resolution_reports/identity_review_evidence.csv).
 
 For a same-date choice, this chunk reuses the saved tables, notes and report when the evidence and report files still match. The first review of an older report can rebuild it once to save that summary.
@@ -215,49 +217,60 @@ source(here::here("helpers_file_provenance.R"))
 source(here::here("helpers_same_date_review.R"))
 out_dir <- here::here("01a_resolution_reports")
 resolved_dir <- here::here("01a_same_date_resolved")
-result <- readr::read_rds(file.path(out_dir, "inspection_result.rds"))
+decision_history <- file.path(out_dir, "review_decisions.csv")
+transcript_path <- file.path(out_dir, "review_console_transcript.txt")
+transcript <- file(transcript_path, encoding = "UTF-8")
+with_review_transcript(transcript, {
+  result <- readr::read_rds(file.path(out_dir, "inspection_result.rds"))
 
-# Recover an approval saved just before an interrupted output write.
-if (file.exists(result$review_path)) {
-  saved <- readr::read_rds(result$review_path)
-  if (!identical(saved, result$decisions)) {
-    result$decisions <- saved
-    result <- provenance_apply_decisions(result)
-    output <- save_provenance_handoff(result, resolved_dir, out_dir)
-  }
-}
-
-repeat {
-  cases <- review_provenance(result)
-  if (!nrow(cases)) {
-    cat("No open decisions.\n")
-    break
-  }
-  at <- utils::menu(review_case_labels(cases), title = "Choose a case to inspect, or enter 0 to finish.")
-  if (at == 0L) break
-  evidence <- review_provenance(result, cases$case_id[at])
-  if (cases$action[at] == "identity") {
-    show_identity_download(evidence, result$inventory)
-  } else {
-    choice <- review_file_choice(result, evidence, out_dir)
-    tables <- if (is.null(choice)) provenance_case_tables(evidence) else
-      choice$tables[intersect(c("What each whole-file choice would leave out (pairwise)",
-        "Timestamps lost if you keep the named file"), names(choice$tables))]
-    for (name in names(tables)) {
-      cat("\n", name, "\n", sep = "")
-      print(tables[[name]], n = Inf, width = Inf)
+  # Recover an approval saved just before an interrupted output write.
+  if (file.exists(result$review_path)) {
+    saved <- readr::read_rds(result$review_path)
+    if (!identical(saved, result$decisions)) {
+      result$decisions <- saved
+      result <- provenance_apply_decisions(result)
+      output <- save_provenance_handoff(result, resolved_dir, out_dir)
     }
-    if (!is.null(choice)) cat(paste(choice$notes, collapse = "\n"), "\nFull comparison and CSVs:", choice$path, "\n")
   }
-  reviewed <- review_provenance_decision(result, evidence)
-  if (!identical(reviewed$decisions, result$decisions)) {
-    output <- save_provenance_handoff(reviewed, resolved_dir, out_dir)
-  } else if (!identical(reviewed$identity_review_evidence, result$identity_review_evidence)) {
-    write_provenance_reports(reviewed, out_dir)
-    readr::write_rds(reviewed, file.path(out_dir, "inspection_result.rds"), compress = "gz", version = 3)
+
+  if (nrow(result$decisions) > 0 && file.exists(decision_history)) {
+    cat("Your previously recorded decisions are listed in order in ", decision_history, "\n", sep = "")
   }
-  result <- reviewed
-}
+
+  repeat {
+    cases <- review_provenance(result)
+    if (!nrow(cases)) {
+      cat("No open decisions.\n")
+      break
+    }
+    at <- review_menu(review_case_labels(cases), "Choose a case to inspect, or enter 0 to finish.", transcript)
+    if (at == 0L) break
+    evidence <- review_provenance(result, cases$case_id[at])
+    if (cases$action[at] == "identity") {
+      show_identity_download(evidence, result$inventory)
+    } else {
+      choice <- review_file_choice(result, evidence, out_dir)
+      tables <- if (is.null(choice)) provenance_case_tables(evidence) else
+        choice$tables[intersect(c("What each whole-file choice would leave out (pairwise)",
+          "Timestamps lost if you keep the named file"), names(choice$tables))]
+      for (name in names(tables)) {
+        cat("\n", name, "\n", sep = "")
+        print(tables[[name]], n = Inf, width = Inf)
+      }
+      if (!is.null(choice)) cat(paste(choice$notes, collapse = "\n"), "\nFull comparison and CSVs:", choice$path, "\n")
+    }
+    reviewed <- review_provenance_decision(result, evidence, transcript)
+    if (!identical(reviewed$decisions, result$decisions)) {
+      output <- save_provenance_handoff(reviewed, resolved_dir, out_dir)
+      cat("Your decision was saved to ", decision_history, "\nThe Console transcript is in ", transcript_path, "\n", sep = "")
+    } else if (!identical(reviewed$identity_review_evidence, result$identity_review_evidence)) {
+      write_provenance_reports(reviewed, out_dir)
+      readr::write_rds(reviewed, file.path(out_dir, "inspection_result.rds"), compress = "gz", version = 3)
+    }
+    result <- reviewed
+  }
+  cat("Console transcript saved to ", transcript_path, "\n", sep = "")
+})
 ```
 
 ### Exports outside the deployment metadata

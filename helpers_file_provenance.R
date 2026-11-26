@@ -808,19 +808,64 @@ show_identity_check <- function(checks) {
   cat(sprintf("If selected for output, its copy will be named %s.\n\n", checks$proposed_output[1]))
 }
 
+# Mirror the review output to a text file while keeping the RStudio Console interactive.
+with_review_transcript <- function(transcript, code) {
+  open(transcript, "at")
+  on.exit(close(transcript))
+  withr::local_options(list(cli.num_colors = 1L))
+  withr::with_output_sink(transcript, split = TRUE, {
+    cat("\n01a Console review | ", format(Sys.time(), tz = "UTC", usetz = TRUE), "\n", sep = "")
+    cat("This review is being saved to ", summary(transcript)$description, "\n\n", sep = "")
+    withCallingHandlers(code,
+      message = function(m) append_review_text(transcript, conditionMessage(m)),
+      warning = function(w) append_review_text(transcript, paste0("Warning: ", conditionMessage(w), "\n")),
+      error = function(e) append_review_text(transcript, paste0("Error: ", conditionMessage(e), "\n")),
+      interrupt = function(i) append_review_text(transcript, "\nReview interrupted.\n"))
+  })
+}
+
+# Write Console input directly to the file so the reviewer sees each prompt and reply only once.
+append_review_text <- function(transcript, text) {
+  flush(transcript)
+  record <- file(summary(transcript)$description, open = "at", encoding = "UTF-8")
+  on.exit(close(record))
+  writeLines(text, record, sep = "")
+}
+
+review_answer <- function(prompt, transcript) {
+  if (is.null(transcript)) return(readline(prompt))
+  append_review_text(transcript, prompt)
+  answer <- readline(prompt)
+  append_review_text(transcript, paste0(if (nzchar(answer)) answer else "[Enter]", "\n"))
+  answer
+}
+
+review_menu <- function(choices, title, transcript) {
+  if (is.null(transcript)) return(utils::menu(choices, title = title))
+  if (!interactive()) stop("Run the review menu in an interactive R session.")
+  cat(title, "", paste0(seq_along(choices), ": ", choices), "", sep = "\n")
+  repeat {
+    answer <- review_answer("Selection: ", transcript)
+    at <- match(answer, as.character(0:length(choices))) - 1L
+    if (is.na(at)) at <- match(answer, choices)
+    if (!is.na(at)) return(at)
+    cat("Enter an item from the menu, or 0 to exit.\n")
+  }
+}
+
 # Resolve the whole sensor/date group before automatic selection runs again.
-review_same_date_decision <- function(result, files) {
+review_same_date_decision <- function(result, files, transcript = NULL) {
   group_files <- dplyr::filter(files, eligible, !empty, !review_excluded)
   candidates <- dplyr::filter(group_files, disposition != "redundant")
   labels <- if (anyDuplicated(candidates$file)) candidates$path else candidates$file
   exclude <- switch(as.character(nrow(group_files)),
     "1" = "Exclude this file.", "2" = "Exclude both files.", "Exclude all files for this sensor and date.")
-  at <- utils::menu(c(paste("Keep", labels), exclude),
-    title = "Which file, if any, should we keep for this sensor and date? Enter 0 to leave this case open.")
+  at <- review_menu(c(paste("Keep", labels), exclude),
+    "Which file, if any, should we keep for this sensor and date? Enter 0 to leave this case open.", transcript)
   if (at == 0L) return(result)
   keep <- at <= nrow(candidates)
   prompt <- if (keep) paste0("Why keep ", labels[at], "?") else "Why exclude every file for this sensor and date?"
-  reason <- trimws(readline(paste(prompt, "Type a reason, or press Enter to leave this case open. ")))
+  reason <- trimws(review_answer(paste(prompt, "Type a reason, or press Enter to leave this case open. "), transcript))
   if (!nzchar(reason)) return(result)
   if (keep) return(choose_provenance_file(result, candidates$file_id[at], reason))
 
@@ -829,11 +874,11 @@ review_same_date_decision <- function(result, files) {
 }
 
 # Offer the actions that apply to the selected case.
-review_provenance_decision <- function(result, evidence) {
+review_provenance_decision <- function(result, evidence, transcript = NULL) {
   case <- evidence$case
-  if (case$action == "select") return(review_same_date_decision(result, evidence$files))
+  if (case$action == "select") return(review_same_date_decision(result, evidence$files, transcript))
   actions <- c("Check the evidence for the sensor serial number in this filename.", "Exclude this file from further use.")
-  choice <- utils::menu(actions, title = "Choose an action, or enter 0 to leave this case open.")
+  choice <- review_menu(actions, "Choose an action, or enter 0 to leave this case open.", transcript)
   if (choice == 0L) return(result)
 
   if (choice == 1L) {
@@ -844,7 +889,7 @@ review_provenance_decision <- function(result, evidence) {
     } else {
       paste0("Press Enter to check sensor ", sensor, " from the download header, or type another eight-digit number. ")
     }
-    entered <- trimws(readline(prompt))
+    entered <- trimws(review_answer(prompt, transcript))
     if (nzchar(entered)) sensor <- entered
     if (is.na(sensor)) return(result)
     cat(sprintf("\nChecking the evidence for sensor %s...\n", sensor))
@@ -853,22 +898,22 @@ review_provenance_decision <- function(result, evidence) {
       dplyr::filter(file_id == case$file_id, proposed_sn == sensor) |>
       show_identity_check()
     confirm <- paste0("Assign sensor ", sensor, " to this file only.")
-    if (utils::menu(confirm, title = paste0("Do you approve sensor ", sensor, " as the serial number for ", case$file,
-        "? Enter 0 to leave this case open.")) == 0L) return(result)
+    if (review_menu(confirm, paste0("Do you approve sensor ", sensor, " as the serial number for ", case$file,
+        "? Enter 0 to leave this case open."), transcript) == 0L) return(result)
     if (identical(sensor, case$suggested_sn)) {
       cat("The inspection gives the following reason for this label.\n", case$suggested_reason, "\n", sep = "")
-      reason <- trimws(readline("Press Enter to record that reason for this file, or type your own. "))
+      reason <- trimws(review_answer("Press Enter to record that reason for this file, or type your own. ", transcript))
       if (!nzchar(reason)) return(approve_provenance_case(result, case$case_id))
     } else {
-      reason <- trimws(readline("Why should this file use that sensor label? Type a reason, or press Enter to cancel. "))
+      reason <- trimws(review_answer("Why should this file use that sensor label? Type a reason, or press Enter to cancel. ", transcript))
       if (!nzchar(reason)) return(result)
     }
     return(correct_provenance_identity(result, case$file_id, sensor, reason))
   }
 
-  at <- utils::menu(case$file, title = "Choose the export to exclude or enter 0 to cancel.")
+  at <- review_menu(case$file, "Choose the export to exclude or enter 0 to cancel.", transcript)
   if (at == 0L) return(result)
-  reason <- trimws(readline(paste0("Reason to exclude ", case$file, " (blank to cancel): ")))
+  reason <- trimws(review_answer(paste0("Reason to exclude ", case$file, " (blank to cancel): "), transcript))
   if (!nzchar(reason)) return(result)
   exclude_provenance_file(result, case$file_id, reason)
 }
