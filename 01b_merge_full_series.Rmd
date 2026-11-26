@@ -109,6 +109,7 @@ With the default errflag_keep = c(0):
 - If two rows share a timestamp and have flags 0 and 151, filtering drops the entire flag-`151` row. One reading remains.
 - If both rows have flag 0, both survive filtering. The next step combines them into one reading for that timestamp within the download.
 
+This chunk defines the comparison. The [summary table](#effect-of-flag-filtering-on-duplicates-and-gaps) appears immediately after the merge loop.
 
 ```{r compare-download-flags}
 compare_download_flags <- function(rows, keep_flags, interval_minutes, utc_offset_minutes) {
@@ -243,6 +244,30 @@ if (!length(reconciled_histories)) {
 }
 ```
 
+### Effect of flag filtering on duplicates and gaps
+
+The table totals the counts calculated within each source file. Overlapping downloads each contribute their own counts. Use `flag_filter_comparison.csv` to see the two rows for each file, including the number of separate gaps and the longest gap in sampling intervals. If a file has no usable timestamps or indices, the corresponding missing count and its total are unavailable.
+
+```{r flag-filter-report}
+flag_filter_comparison <- bind_rows(flag_comparisons)
+p <- report_path("flag_filter_comparison.csv")
+write_csv(flag_filter_comparison, p)
+cat("Per-download flag comparison:", p, "\n")
+
+flag_filter_comparison %>%
+  group_by(flag_filter) %>%
+  summarise(rows = sum(rows),
+            distinct_repeated_timestamps = sum(repeated_timestamps),
+            distinct_repeated_indices = sum(repeated_indices),
+            missing_original_index_numbers = sum(missing_index_numbers),
+            missing_expected_timestamps = sum(missing_timestamps),
+            separate_time_gaps = sum(gap_runs), .groups = "drop") %>%
+  pivot_longer(-flag_filter, names_to = "measure", values_to = "count") %>%
+  pivot_wider(names_from = flag_filter, values_from = count) %>%
+  mutate(measure = str_to_sentence(str_replace_all(measure, "_", " "))) %>%
+  knitr::kable(format.args = list(big.mark = ","))
+```
+
 ### Assign readings and check deployment coverage
 
 Match each reconciled reading to its tree and organ using the site-local deployment dates. Review the counts for each point dendrometer and check for overlapping assignments before exporting. The retained readings carry their error flags into `01c_`.
@@ -334,30 +359,6 @@ write_csv(series_manifest, file.path(full_series_dir, "series_manifest.csv"))
 ```
 
 ## Results
-
-### Effect of flag filtering on duplicates and gaps
-
-The table totals the counts calculated within each source file. Overlapping downloads each contribute their own counts. Use `flag_filter_comparison.csv` to see the two rows for each file, including the number of separate gaps and the longest gap in sampling intervals. If a file has no usable timestamps or indices, the corresponding missing count and its total are unavailable.
-
-```{r flag-filter-report}
-flag_filter_comparison <- bind_rows(flag_comparisons)
-p <- report_path("flag_filter_comparison.csv")
-write_csv(flag_filter_comparison, p)
-cat("Per-download flag comparison:", p, "\n")
-
-flag_filter_comparison %>%
-  group_by(flag_filter) %>%
-  summarise(rows = sum(rows),
-            distinct_repeated_timestamps = sum(repeated_timestamps),
-            distinct_repeated_indices = sum(repeated_indices),
-            missing_original_index_numbers = sum(missing_index_numbers),
-            missing_expected_timestamps = sum(missing_timestamps),
-            separate_time_gaps = sum(gap_runs), .groups = "drop") %>%
-  pivot_longer(-flag_filter, names_to = "measure", values_to = "count") %>%
-  pivot_wider(names_from = flag_filter, values_from = count) %>%
-  mutate(measure = str_to_sentence(str_replace_all(measure, "_", " "))) %>%
-  knitr::kable(format.args = list(big.mark = ","))
-```
 
 ### Reconciliation and deployment reports
 
