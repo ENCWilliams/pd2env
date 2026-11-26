@@ -153,7 +153,7 @@ compare_download_flags <- function(rows, keep_flags, interval_minutes, utc_offse
 
 ## Reconcile histories and assign deployments
 
-After flag filtering, resolve repeated readings for each point dendrometer at each UTC timestamp. In both steps, use only flag-0 readings when any are present.
+After flag filtering, resolve repeated readings for each point dendrometer at each UTC timestamp. In both steps, prefer flag-0 readings if any are present over non-flag-0 readings.
 
 1. **Within one download**, take the most frequent value for each field. If values tie, take the first one in file order.
 2. **Across downloads**, each eligible download gets one vote. Readings match when all three temperatures, displacement, channel 8 and the error flag agree exactly. Keep the version with the most votes. If versions tie, take the earliest download that supports a tied version and mark the choice for review.
