@@ -11,7 +11,7 @@ Combine `01a_` downloads by point dendrometer, assign observations to dated depl
 
 **How to run this stage in RStudio**
 
-Once `01a_` says the files are ready, choose **Knit** to build the series in a fresh R session and save an HTML report. Choose **Run All** to build the series in your current R session if you want to inspect the tables of error flags, conflicting readings or deployment assignments. Either option writes the series files for `01c_`.
+Choose **Knit** to build the series in a fresh R session and save an HTML report. Choose **Run All** to build the series in your current R session if you want to inspect the tables of error flags, conflicting readings or deployment assignments. Either option writes the series files for `01c_`.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -101,13 +101,14 @@ cat("Reading measurements from", nrow(file_info), "downloads for the project sta
 
 ## Compare flag filtering in each original download
 
-For each download, compare readings from project_start_date onward before and after applying errflag_keep. By default, only rows with flag 0 continue to reconciliation.
+For each download, compare readings from `project_start_date` onward before and after applying `errflag_keep`. The default keeps only flag 0.
 
 Count repeated and missing index numbers and timestamps over the same range in both comparisons. An index number identifies a row in the original download. A scheduled timestamp counts as missing only when no reading remains at that exact time. Removing one of two rows at the same time can therefore leave a gap in the index numbers while preserving the reading time.
 
-With the default errflag_keep = c(0):
-- If two rows share a timestamp and have flags 0 and 151, filtering drops the entire flag-`151` row. One reading remains.
-- If both rows have flag 0, both survive filtering. The next step combines them into one reading for that timestamp within the download.
+For example, suppose two rows share a timestamp.
+
+- With flags 0 and 151, only the flag-0 row remains. Its measurements may differ from the discarded row’s.
+- With two flag-0 rows, both remain until reconciliation combines them.
 
 This chunk defines the comparison. The [summary table](#effect-of-flag-filtering-on-duplicates-and-gaps) appears immediately after the merge loop.
 
@@ -152,25 +153,16 @@ compare_download_flags <- function(rows, keep_flags, interval_minutes, utc_offse
 
 ## Reconcile histories and assign deployments
 
-First drop every row whose flag is outside the selection in `00a_`, including a sole reading at a timestamp. Within one download, if a timestamp still repeats, prefer flag 0 whenever present. Otherwise use the remaining selected rows. For each field, take the most frequent eligible value and break ties by first occurrence in the file.
+After flag filtering, resolve repeated readings for each point dendrometer at each UTC timestamp. In both steps, use only flag-0 readings when any are present.
 
-When a flag-0 row remains at the same timestamp as a discarded row, removing the flagged row leaves no gap at that timestamp. The retained reading preserves the discarded row’s measurements only if all three temperature fields, displacement and channel 8 match exactly.
+1. **Within one download**, take the most frequent value for each field. If values tie, take the first one in file order.
+2. **Across downloads**, each eligible download gets one vote. Readings match when all three temperatures, displacement, channel 8 and the error flag agree exactly. Keep the version with the most votes. If versions tie, take the earliest download that supports a tied version and mark the choice for review.
 
-Across downloads from the same point dendrometer, compare the eligible records at each UTC timestamp. If flag 0 is present, a single flag-0 record wins even if two other downloads agree on a flagged record. If only selected nonzero flags remain, compare those versions and carry the winning flag into `01c_`.
-
-Among the records still under consideration, each download gets one vote. Records agree when every measurement field and the error flag match exactly. The original row index is local to each file and is excluded from the comparison. Choose the version supported by the most eligible downloads. If the highest counts tie, keep the version supported by the earliest eligible download and mark the reading for review.
-
-Prefer the configured site time zone label only among rows that match the chosen version exactly on all three temperature fields (`t1`, `t2`, `t3`), displacement (`value`), channel 8 (`ch8`) and the error flag (`errflag`). Take the earliest matching row with that label if one is available. Otherwise, keep the earliest supporting row with its recorded label. The UTC timestamp stays as recorded. The time zone QC report summarizes the original labels in each file.
+Among downloads supporting the chosen version, prefer the site time zone label if available. Otherwise, keep the earliest supporting download’s label. The timestamp stays in UTC. [Detailed reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
 
 ![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/01b_reconcile_downloads.png)
 
 [Editable Mermaid diagram](docs/workflow.md#reconcile-readings-and-assign-deployments)
-
-**How 01b and myClim handle three or more downloads.** Suppose downloads A, B and C all have flag 0 at the same timestamp. A and C agree on every measurement and B differs. All three records qualify, so `01b_` keeps the version shared by A and C.
-
-myClim can also accept three or more downloads in one call. Its `mc_join()` function joins compatible series two at a time. Given A, B and C in that order, it first joins A with B, then compares the combined history with C. If A and B disagree on the measurements used for comparison, myClim can ask the reviewer to resolve that disagreement before it considers C. [myClim joining documentation](https://labgis.ibot.cas.cz/myclim/reference/mc_join.html) · [Join implementation](https://rdrr.io/cran/myClim/src/R/join.R)
-
-**A limited check of file order.** Both input orders were tried in myClim 1.5.1 on one pair of downloads that began at the same timestamp and ended on different dates. The join completed with the longer file first. With the shorter file first, the R process was still running when we stopped it after 5.7 minutes. It may have finished given more time. With only one completed order for one pair, the effect of file order on run time and on the final values remains open.
 
 ```{r merge}
 value_cols <- c("t1", "t2", "t3", "value", "ch8", "errflag")

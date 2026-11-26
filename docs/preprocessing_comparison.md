@@ -28,6 +28,10 @@ Keep the original import. Compare the result of `mc_prep_clean()` and its `mc_in
 
 For `mc_join()`, review the version's serial grouping and `by_type`, set `comp_sensors` for temperature and displacement, and start with `tolerance = NULL`. Record each conflict, choice, reason, and resulting coverage.
 
+For example, suppose three flag-0 downloads A, B and C share a timestamp. A and C agree on all measurements and B differs. pd2env keeps the version supported by A and C. Given A, B and C in that order, myClim joins the series two at a time and may ask the reviewer to resolve the disagreement between A and B before considering C. [Join implementation](https://rdrr.io/cran/myClim/src/R/join.R)
+
+A file-order check in myClim 1.5.1 used two downloads with the same start time and different end dates. The join finished with the longer file first. With the shorter file first, the reviewer stopped the run after 5.7 minutes. Only one order finished, so the effect on runtime and retained values remains open.
+
 ### 5. Run the pd2env baseline on those inputs
 
 Configure the same files, timezone, cadence, and deployment facts in an isolated pd2env copy. Run `01a_` and `01b_` and review identity, selection, timestamp, resolution, and deployment reports. Record a deliberate stop as an outcome. Record the `errflag_keep` selection applied in `01b_`. Compare its output before gridding or growth processing.
