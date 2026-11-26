@@ -101,22 +101,14 @@ cat("Reading measurements from", nrow(file_info), "downloads for the project sta
 
 ## Compare flag filtering in each original download
 
-For each eligible download, start at midnight on `project_start_date` in the site clock. By default this is the earliest usable date in the validated deployment manifest. Compare all parsed rows from that point with the subset whose flags are in `errflag_keep` (default `c(0)`). Only the selected subset goes on to duplicate reconciliation and the download and deployment cutoffs.
+For each download, compare readings from project_start_date onward before and after applying errflag_keep. By default, only rows with flag 0 continue to reconciliation.
 
-Count each distinct timestamp or original index that occurs more than once as one repeated value. Use the project's portion of each file to establish its minimum and maximum valid original indices and its timestamp span. Check missing timestamps against the configured cadence anchored at site-local midnight. Keep both spans fixed for the flag-filtered count, even if the first or last row is removed. A reading off the grid still counts when checking for repeated timestamps. Only a reading exactly on an expected timestamp fills that slot.
+Count repeated and missing index numbers and timestamps over the same range in both comparisons. An index number identifies a row in the original download. A scheduled timestamp counts as missing only when no reading remains at that exact time. Removing one of two rows at the same time can therefore leave a gap in the index numbers while preserving the reading time.
 
-Removing a flagged row can leave a hole in the index sequence while preserving the timestamp if another row remains at that time. If the flagged row was the only reading at an expected time, removing it creates a time gap. Repeated timestamps can also occur among flag-0 rows. After reconciliation the series have new indices and one row per timestamp, so later all-row and flag-filtered signal summaries can be identical even when duplicates occurred in the original downloads. Later gap reports can also cover a shorter period because they use the retained series.
+With the default errflag_keep = c(0):
+- If two rows share a timestamp and have flags 0 and 151, filtering drops the entire flag-`151` row. One reading remains.
+- If both rows have flag 0, both survive filtering. The next step combines them into one reading for that timestamp within the download.
 
-**Worked comparison from two earlier reviews.** Each pair of counts below shows all parsed rows followed by rows with flag 0. In both sets, every removed row had flag 151, its own index number, and a flag-0 row at the same timestamp. Every distinct timestamp was therefore still present. Whether the retained row also preserves the discarded measurements depends on exact agreement in every measurement field.
-
-| Within-file count, summed across downloads | Five original downloads | 42 directly verified, selected downloads |
-|---|---:|---:|
-| Distinct timestamps appearing more than once | 10 → 3 | 736 → 734 |
-| Distinct original indices appearing more than once | 0 → 0 | 0 → 0 |
-| Missing original index numbers | 547 → 554 | 3,773 → 3,775 |
-| Missing 15-minute timestamps | 7 → 7 | 17 → 17 |
-
-In the five-download review, the three remaining repeated timestamps occurred during one instrument’s installation-day clock change. The later all-row and flag-0 signal summaries were identical after duplicate collapse and the study cutoff. The gap report for that retained period showed two missing quarter-hours on one tree. The 42-download review covered a verified subset. The [results for the current run](#effect-of-flag-filtering-on-duplicates-and-gaps) use the selected downloads and flags for this run.
 
 ```{r compare-download-flags}
 compare_download_flags <- function(rows, keep_flags, interval_minutes, utc_offset_minutes) {
