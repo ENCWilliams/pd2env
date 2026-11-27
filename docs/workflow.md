@@ -34,7 +34,7 @@ flowchart TD
 flowchart TD
     accTitle: Appendix B. Data and decisions at each stage
     settings["00a_ Set site options<br/>00b_ Validate settings and deployments"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
-    verify --> reconcile["01b_ Keep selected flags, reconcile in UTC<br/>Assign by local deployment dates"]
+    verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower rain across the record"]
     qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose series and dates for export"]
     checkpoint --> choose["02_ Choose package formats and apply the series and dates<br/>Review coverage and export status"]
@@ -70,19 +70,26 @@ The [01a_ decision diagram and file-selection rules](deployment_metadata.md#down
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":365,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01b reconciles readings and assigns deployments
-    files["01b_ Set aside fully repeated earlier downloads for each sensor"] --> grid["From local project midnight, remove rows with nonzero seconds<br/>or minutes off the configured site-local grid"]
+    files["01b_ Set aside fully repeated earlier downloads for each sensor"] --> order["Preserve original rows and indices<br/>Check clock and index jumps in file order"]
+    order --> grid["From local project midnight, remove rows with nonzero seconds<br/>or minutes off the configured site-local grid"]
     grid --> flags["Keep the error flags selected in 00a_<br/>Show counts after each step and the duplicate timestamps remaining per file"]
     flags --> cutoff["Drop readings before the sensor’s first usable local date<br/>Then drop readings after the file’s UTC download date"]
     cutoff --> within["Prefer flag 0 and collapse rows matching on every field except index"]
-    within --> compare["Pool all surviving readings by sensor and UTC time<br/>Prefer flag 0 when present"]
+    within --> start["Use the latest download with eligible readings for each sensor"]
+    start --> gaps["Consult older files only at missing UTC timestamps"]
+    gaps --> compare["Compare whole readings within the starting file or at a recovered time<br/>Prefer flag 0 when present"]
     compare --> tie{"Different measurements or flags remain?"}
-    tie -->|Yes| review["Save the source candidates and review each sensor timestamp once"]
+    tie -->|Yes| code{"Exactly one version with the expected sensor code?"}
+    code -->|Yes| assign
+    code -->|No| mismatch{"Temperature or displacement differs?"}
+    mismatch -->|Yes| drop["Drop the timestamp and save the candidates<br/>Report local ranges, loss percentages and stream gaps"]
+    mismatch -->|No| review["Review the conflicting metadata before export"]
     tie -->|No| zone["For matching readings prefer the configured zone code<br/>Otherwise keep the earliest supporting label"]
     zone --> assign["Assign by sensor and site-local deployment dates"]
     assign -->|Outside usable dates| exclusions["Log the exclusion"]
     assign -->|Overlap or collision| stoprun["Stop for deployment review"]
     assign -->|Unique assignment| save["Save the tree and organ series<br/>Carry flags into 01c_"]
-    class tie decision
+    class tie,code,mismatch decision
     class save output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26

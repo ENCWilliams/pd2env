@@ -184,6 +184,34 @@ parse_strict_integer <- function(x) {
 }
 
 
+# Identify jumps using physical file order. Keep logger indices independent of the clock.
+download_order_events <- function(rows, interval_minutes) {
+  clock <- filter(rows, !is.na(ts))
+  step <- diff(as.numeric(clock$ts))
+  back <- which(step < 0) + 1L
+  ahead <- which(step > interval_minutes * 60) + 1L
+  next_back <- back[findInterval(ahead, back) + 1L]
+  returns <- which(clock$ts[next_back] < clock$ts[ahead])
+  excursions <- ahead[returns]
+
+  indexed <- transmute(rows, source_line, index = parse_strict_integer(idx)) %>% filter(!is.na(index))
+  index_back <- which(diff(as.double(indexed$index)) < 0) + 1L
+  tibble(
+    event = rep(c("clock_backward", "clock_ahead_then_back", "index_backward"),
+                c(length(back), length(excursions), length(index_back))),
+    before_line = c(clock$source_line[back - 1L], clock$source_line[excursions - 1L], indexed$source_line[index_back - 1L]),
+    event_line = c(clock$source_line[back], clock$source_line[excursions], indexed$source_line[index_back]),
+    return_line = c(rep(NA_integer_, length(back)), clock$source_line[next_back[returns]], rep(NA_integer_, length(index_back)))
+  ) %>% arrange(event_line)
+}
+
+# Show the recorded rows immediately before and after each requested source line.
+download_row_context <- function(rows, lines) {
+  positions <- which(rows$source_line %in% lines)
+  nearby <- sort(unique(c(positions - 1L, positions, positions + 1L)))
+  slice(rows, nearby[nearby >= 1L & nearby <= nrow(rows)])
+}
+
 # Represent each distinct eligible reading at a repeated timestamp by one recorded row and its copy count.
 duplicate_reading_versions <- function(df, preferred_tz = NULL, match_tz = FALSE) {
   repeated <- duplicated(df$ts) | duplicated(df$ts, fromLast = TRUE)
@@ -221,8 +249,9 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL, keep_sou
   raw <- raw[well_formed]
   if (length(raw) == 0) return(NULL)
 
+  index_type <- if (keep_source) col_character() else col_guess()
   df <- read_delim(I(raw), delim = ";", col_names = FALSE,
-                   col_types = cols(X2 = col_character()), show_col_types = FALSE, lazy = FALSE)
+                   col_types = cols(X1 = index_type, X2 = col_character()), show_col_types = FALSE, lazy = FALSE)
   if (ncol(df) == tomst_ncol + 1L) df <- df[, -ncol(df)]   # drop trailing empty column
   names(df) <- raw_cols
   raw_timestamp <- df$ts

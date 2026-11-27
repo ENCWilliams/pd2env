@@ -112,6 +112,7 @@ make_issues <- function(rows, field, values, problem) {
 }
 ```
 
+
 ```{r check-datetime-col-fn}
 check_datetime_col <- function(df, orig_row) {
   dt_pattern <- "^\\d{4}\\.\\d{2}\\.\\d{2} \\d{2}:\\d{2}$"
@@ -128,6 +129,7 @@ check_datetime_col <- function(df, orig_row) {
   bind_rows(issues_fmt, issues_parse)
 }
 ```
+
 
 ```{r check-timezone-col-fn}
 check_timezone_col <- function(df, orig_row) {

@@ -93,7 +93,7 @@ Clear selections can be copied while other cases are open. The manifest stays em
 
 Before row filtering, `01b_` sets aside an earlier download when all its readings occur in order in one later download from the same sensor. The comparison includes repeated copies, the recorded timestamp, time zone code, all measurements and the flag. Ignore the file index and differences in date or numeric formatting. Keep each sensor's latest download and every earlier file without a complete match.
 
-After the row filters and date limits, prefer flag 0 when present. Within each retained file, collapse rows matching on `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8` and `errflag`. Keep the first whole row of each exact reading. The copy count describes how often it occurred. Carry all distinct readings into the pooled comparison, including alternatives at the same timestamp within one file.
+After the row filters and date limits, prefer flag 0 when present. Within each retained file, collapse rows matching on `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8` and `errflag`. Keep the first whole row of each exact reading. The copy count describes how often it occurred. Preserve every occurrence’s original file index, source line and neighbors for review. Inspect forward excursions, backward clock steps and index decreases in physical file order before choosing a reading.
 
 The parser logs unreadable timestamps before applying the project dates. For each file, one sampling-grid check removes any reading with nonzero seconds or a minute outside the site-local grid set by `expected_raw_sampling_interval_minutes`. Each row counts once in the per-file removal total. The next chunk applies `errflag_keep` and reports the distinct timestamps still repeated in each file. Both chunks show before and after counts. The timestamp exclusion log preserves the original timestamp, source line and reason for each timestamp exclusion. The source index is local to each file.
 
@@ -123,13 +123,13 @@ A full saved-file match does not establish that every downloaded reading was sav
 
 ### Overlap across download dates
 
-1. Use the readings that passed the sensor deployment start and source-file download date checks before within-file duplicate resolution.
-2. For each point dendrometer and UTC timestamp, use only flag-0 records if any download has flag 0. Otherwise compare only the nonzero flags selected in `00a_`.
-3. Pool all retained files by sensor and UTC timestamp. Count each timestamp once as an exact agreement, a difference in time zone label alone, or a disagreement in measurements or eligible flags. For disagreements, save each eligible source row and its copy count for review before exporting.
-4. Among rows supporting that version, take the earliest row carrying the configured site `tz` code. If none carries it, keep the earliest supporting row with its recorded code. The per-file time zone QC report describes the labels in the original downloads.
-5. Assign the retained rows to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage. Sort each series by timestamp and rebuild `idx` from zero for export.
+1. Start each sensor with its latest download containing an eligible reading after the grid, flag and date checks. Every timestamp present in that file is occupied, including those with competing readings.
+2. Use older files only for UTC timestamps absent from the starting file. Compare every eligible older source at those missing times, including observed times beyond either end of the starting file.
+3. Among the candidates under consideration at a timestamp, prefer flag 0 when present. For readings that match on every measurement and flag, keep a recorded row carrying the configured site time zone code when available, then the earliest supporting download and physical line.
+4. At a remaining tie, keep the whole reading if exactly one version has the expected TOMST sensor code (`ch8`). If temperature or displacement differs and the other columns cannot identify one reading, omit that sensor timestamp from the series. Save every competing source occurrence with its timestamp decision, filename, original index, line and copy count. A remaining tie involving only metadata requires review.
+5. Assign the reconciled readings to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage. Sort each series by timestamp and generate a zero-based export index. The observation provenance records the selected row’s original index and physical file line.
 
-`unambiguous` covers a single source or agreement across all sources. `preferred_flag_zero` means only one flag-0 version remained after setting aside flagged alternatives. Reconciled records carry their flags into `01c_`, which reports the nonzero count for each tree/organ file.
+`unambiguous` covers a single reading version in the applicable sources. `preferred_flag_zero` and `preferred_sensor_code` identify the column that resolved a tie during the final comparison. Reconciled records carry their flags into `01c_`, which reports the nonzero count for each tree/organ file.
 
 ## Reports to review
 
@@ -142,9 +142,9 @@ For the contents and purpose of each file in `01a_resolution_reports/`, see the 
 | `01a_` report | `file_provenance_report.md` contains the full evidence. The notebook shows the open decisions and manifest status and links to the report. |
 | `01a_` identity and content | `empty_files_log.csv`, `identical_files_log.csv`, `file_identity_log.csv`, `downloaded_content_matches.csv`, `source_row_examples.csv` |
 | `01a_` review and selection | `same_date_resolution_log.csv`, `other_date_comparisons.csv`, `review_cases.csv`, `review_decisions.csv`, `selected_file_copies.csv` |
-| `01b_` row exclusions | `source_filter_log.csv`, `timestamp_exclusion_log.csv`, `deployment_exclusion_log.csv` |
+| `01b_` row exclusions and loss by sensor | `source_filter_log.csv`, `timestamp_exclusion_log.csv`, `deployment_exclusion_log.csv`, `dropped_reading_ranges.csv`, `dropped_reading_percentages.csv` |
 | `01b_` optional before-and-after flag comparison per download (run the final two chunks) | `flag_filter_comparison.csv` |
-| `01b_` pooled conflict candidates by sensor and UTC timestamp | `pooled_reading_conflicts.csv` |
+| `01b_` starting downloads, recovered times and tie review | `download_reconciliation_summary.csv`, `recovered_intervals.csv`, `pooled_reading_conflicts.csv`, `file_order_review.rds` |
 | `01b_` resolution and assignment | `merge_resolution_log.csv`, `series_observation_provenance.csv`, `series_timestamp_conflicts.csv` |
 
 `01b_` writes one measurement file per processing series and a `series_manifest.csv` for QA/QC. [Precleaned data](precleaned_data.md)
