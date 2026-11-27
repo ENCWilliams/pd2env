@@ -111,6 +111,7 @@ if (length(missing_files) > 0) {
   stop("Missing series files: ", paste(basename(missing_files), collapse = ", "))
 }
 series_for_file <- set_names(series_manifest$series_id, series_manifest$file)
+series_ids <- sort(series_manifest$series_id)
 cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 ```
 
@@ -387,7 +388,6 @@ precipitation_plot <- ggplot() +
         strip.placement = "outside", strip.text.y.left = element_text(angle = 0), strip.background = element_blank(),
         panel.border = element_rect(fill = NA, colour = "grey70", linewidth = 0.3))
 
-series_ids <- sort(series_manifest$series_id)
 trace_colours <- tree_palette(series_ids)
 flag_codes <- unique(raw_all$errflag[!is.na(raw_all$errflag) & raw_all$errflag != 0])
 
@@ -446,17 +446,20 @@ timestamp_gaps$summary %>%
 
 # Choose series for closer review {#choose-review-series}
 
-Use the coverage, individual traces and gap summary above to choose the series you want to examine together. The default includes every series. To narrow the review, copy the list of IDs below into the assignment and remove the IDs you want to set aside for now.
+## Choose series for closer review {#choose-review-series}
+
+By default the plots include every series. To narrow the review, paste the list below over `series_ids` and leave the names you want to plot.
 
 ```{r list-review-series, echo=FALSE, comment=NA}
 dput(series_ids)
 ```
 
 ```{r choose-review-series}
+# Choose which series to plot together while you review their data.
 review_series <- series_ids
 ```
 
-Run `choose-review-series` and `prepare-review-diagnostics`, then rerun whichever diagnostics you need through **Flatlines and displacement variation**. You can add an ID back at any time. The notebook prints the report folder for this selection. Whole-series exclusions and the study series and dates for `02_` are separate decisions at the end.
+After editing the list, run `choose-review-series` and `prepare-review-diagnostics`, then rerun any diagnostics through [Flatlines and displacement variation](#raw-signal-descriptive-summary). The chunk prints their report folder. You can add IDs back before making the final QC decisions below.
 
 ```{r prepare-review-diagnostics}
 unknown_ids <- setdiff(review_series, series_ids)
@@ -759,9 +762,9 @@ knitr::kable(raw_qc_clean, col.names = qc_headers, digits = 4, caption = "Displa
 
 [Editable Mermaid diagram](docs/workflow.md#decide-what-enters-the-qc-checkpoint)
 
-Choose whole series to exclude here. Leave `character()` to keep every series, or enter exact IDs from the tables above, for example `c("tree_01t", "tree_02b")`. Record the reason beside each excluded ID as an R comment. This choice applies to the entire history of each listed series. After writing the checkpoint, choose which retained series and dates to use for the package comparison.
 
 ```{r choose-series-exclusions}
+# List IDs here only when QC rules out their entire record. An empty list keeps every series.
 series_to_exclude <- character()
 series_to_exclude
 ```
