@@ -258,32 +258,32 @@ knitr::kable(sensor_ranges, digits = 4,
 
 ## Displacement at or above the TOMST limit of 8,890 µm {#displacement-at-the-tomst-measuring-limit}
 
-Readings at or above TOMST’s **8,890 µm** measuring span can hide further stem expansion. The workflow keeps these readings in any series you retain. Use the visit dates when choosing a study period. [TOMST point dendrometer specifications](https://tomst.com/products/point-dendrometer/)
+Readings at or above TOMST’s **8,890 µm** measuring span can hide further stem expansion. The workflow keeps these readings in any series you retain. [TOMST point dendrometer specifications](https://tomst.com/products/point-dendrometer/)
 
-For each affected sensor and tree/organ, the table shows when its latest visit began and when it next recorded a value below 8,890 µm. “None observed” means the record ended before a lower reading appeared. Counts cover observed readings only. Times use the project clock (`r project_tz_entered`).
+For each affected sensor and tree/organ, the table shows the most recent period with readings at or above the limit. “Date limit reached” is the date and time of the first reading at or above 8,890 µm in that period. “Next below” gives the time of the next reading below the limit, or “None observed” if the record ended first. Counts cover observed readings only. Times use the project clock (`r project_tz_entered`).
 
 ```{r tomst-displacement-limit}
-limit_visits <- summarize_tomst_limit(sensor_readings)
-limit_report <- report_path("displacement_limit_visits.csv")
-limit_visits %>%
+limit_periods <- summarize_tomst_limit(sensor_readings)
+limit_report <- report_path("displacement_limit_periods.csv")
+limit_periods %>%
   mutate(across(where(lubridate::is.POSIXct), ~ format_project_iso8601(.x, project_tz))) %>%
   write_csv(limit_report, na = "")
 
-if (nrow(limit_visits)) {
-  limit_visits %>%
-    slice_max(visit, n = 1, by = c(sensor_sn, series_id)) %>%
+if (nrow(limit_periods)) {
+  limit_periods %>%
+    slice_max(limit_period, n = 1, by = c(sensor_sn, series_id)) %>%
     arrange(series_id, sensor_sn) %>%
     mutate(across(where(lubridate::is.POSIXct), ~ format(.x, "%Y-%m-%d %H:%M", tz = project_tz)),
            next_below = coalesce(next_below, "None observed")) %>%
     select(series_id, sensor_sn, first_at_limit, readings_at_or_above, next_below, record_end, final_displacement_um) %>%
-    knitr::kable(col.names = c("Tree/organ", "Sensor SN", "Latest visit began", "Readings ≥ 8,890 µm",
+    knitr::kable(col.names = c("Tree/organ", "Sensor SN", "Date limit reached", "Readings ≥ 8,890 µm",
                                "Next below", "Last reading", "Final (µm)"))
 } else {
   cat("No retained displacement readings reached the TOMST threshold.\n")
 }
 ```
 
-[Download all visits, including the peak displacement and last time at or above the threshold in each visit](`r file.path(basename(out_dir), basename(limit_report))`).
+[Download all periods at or above the limit, including the peak displacement and last reading time in each period](`r file.path(basename(out_dir), basename(limit_report))`).
 
 ## Tower precipitation for the raw traces
 
