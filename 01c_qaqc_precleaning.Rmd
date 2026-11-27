@@ -180,7 +180,7 @@ The detailed CSV lists each unexpected value, reason and count by stream. A blan
 
 # Review measurements and gaps for all series {#structural-and-signal-review}
 
-Use these results to judge which series and dates support the intended package route. With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps before excluding a series.
+Use these results to judge which series and dates support the intended package route(s). With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps before excluding a series.
 
 ## Missing fields in recorded rows {#missing-values}
 
