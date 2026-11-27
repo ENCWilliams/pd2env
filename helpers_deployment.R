@@ -37,9 +37,12 @@ add_deployment_series_ids <- function(deployments) {
          call. = FALSE)
   }
 
-  # Give lower and upper branches distinct codes while keeping existing trunk IDs.
+  # Keep the position in a qualified trunk or branch label.
   organ <- tolower(series_component(deployments$organ, "organ"))
   organ_code <- substr(organ, 1L, 1L)
+  position <- stringr::str_match(organ, "^(?:branch|trunk)[._-]+(.+)$")[, 2]
+  qualified <- !is.na(position)
+  organ_code[qualified] <- paste0(organ_code[qualified], "-", gsub("[._-]+", "-", position[qualified]))
   organ_key <- gsub("[._-]+", "", organ)
   organ_code[organ_key %in% c("branchlower", "bl")] <- "bl"
   organ_code[organ_key %in% c("branchupper", "bu")] <- "bu"
@@ -198,23 +201,26 @@ validate_deployment_metadata <- function(deployments) {
 
   deployments$effective_start <- dplyr::coalesce(deployments$use_from, default_start)
 
-  ordered <- order(deployments$sensor_sn, deployments$install_date)
-  by_sensor <- split(ordered, deployments$sensor_sn[ordered])
-  for (rows in by_sensor) {
-    if (length(rows) < 2L) next
-    for (j in seq_len(length(rows) - 1L)) {
-      current <- rows[j]
-      following <- rows[j + 1L]
-      if (is.na(deployments$removal_date[current]) ||
-          deployments$install_date[following] < deployments$removal_date[current]) {
-        stop(
-          "Deployment windows overlap for sensor ",
-          deployments$sensor_sn[current], " in metadata row(s) ",
-          current, " and ", following, ".",
-          call. = FALSE
-        )
-      }
+  # The removal date is the first day a replacement or a move can start.
+  windows <- deployments |>
+    dplyr::mutate(manifest_row = dplyr::row_number()) |>
+    dplyr::arrange(install_date, manifest_row)
+  for (fields in list("sensor_sn", c("tree_id", "organ"))) {
+    overlap <- windows |>
+      dplyr::mutate(previous_row = dplyr::lag(manifest_row), previous_end = dplyr::lag(removal_date),
+                    .by = dplyr::all_of(fields)) |>
+      dplyr::filter(!is.na(previous_row), is.na(previous_end) | install_date < previous_end) |>
+      dplyr::slice_head(n = 1)
+    if (!nrow(overlap)) next
+    reason <- if (identical(fields, "sensor_sn")) {
+      paste0("Sensor ", overlap$sensor_sn, " has two active deployments. Check its installation and removal dates.")
+    } else {
+      paste0("Sensors ", deployments$sensor_sn[overlap$previous_row], " and ", overlap$sensor_sn,
+             " both occupy tree ", overlap$tree_id, ", organ '", overlap$organ, "'. ",
+             "For a replacement, check the dates. For separate positions, give each a distinct organ label in the CSV.")
     }
+    stop("Deployment CSV data rows ", overlap$previous_row, " and ", overlap$manifest_row,
+         " overlap on ", overlap$install_date, ". ", reason, call. = FALSE)
   }
 
   deployments

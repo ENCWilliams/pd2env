@@ -81,7 +81,7 @@ When a point dendrometer moves between sites, enter its `removal_date` in the ol
 
 You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change outside the scope of the current project state.
 
-Lower and upper branch labels give stream IDs ending in `bl` and `bu`. You may enter the short labels `bl` and `bu` in the organ field instead. Capitalization, spaces, hyphens and underscores are ignored when choosing these codes. Keep the same organ label for a given tree and measured part across deployments, including point dendrometer replacements. [Organ codes and stream IDs](docs/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
+If two point dendrometers are installed on the same tree at the same time, give each measured position its own organ label. For example, `branch - east` and `branch - west` give distinct stream IDs. Lower and upper branches keep the codes `bl` and `bu`. You can also enter these short labels directly. Capitalization, spaces, hyphens and underscores are ignored when choosing the lower and upper branch codes. Keep the same organ label across replacements at a given position. [Organ codes and stream IDs](docs/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
 
 
 ```{r deployment-metadata-file}

@@ -33,7 +33,7 @@ flowchart TD
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":215,"nodeSpacing":18,"rankSpacing":18,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: Appendix B. Data and decisions at each stage
-    settings["00a_ Set site options<br/>00b_ Validate settings and deployments"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
+    settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower rain across the record"]
     qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose series and dates for export"]

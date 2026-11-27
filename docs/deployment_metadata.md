@@ -20,7 +20,7 @@ Use one row per physical deployment. Set `deployment_column_map` to match existi
 
 Keep all headers, including those for optional values. Close the old row and create a new one when a point dendrometer moves. Use the destination site's CSV for a move between sites. Ordinary downloads leave deployment rows unchanged.
 
-The loader rejects missing required values, invalid dates or cutoffs, overlapping deployments for one point dendrometer, nonpositive or unpaired DBH values, and conflicting DBH values for a tree and measurement date.
+When `00b_` reads the CSV, it stops if a sensor has overlapping deployments or if two sensors overlap on the same tree and organ. The message identifies the data rows (counting from 1 after the header), sensor serial numbers and an overlapping date. Correct the dates for a move or replacement. For simultaneous measurements at different positions, distinguish the positions in the `organ` column. The loader also checks required values, dates and cutoffs. Each supplied DBH must be positive, paired with a date and consistent for that tree and measurement date.
 
 ## Date boundaries and `use_from`
 
@@ -49,8 +49,10 @@ A series ID combines the filename-safe tree ID and an organ code. The original o
 | `branch` | `b` | `tree_01b` |
 | `branch - lower` or `bl` | `bl` | `tree_01bl` |
 | `branch - upper` or `bu` | `bu` | `tree_01bu` |
+| `branch - east` | `b-east` | `tree_01b-east` |
+| `trunk - west` | `t-west` | `tree_01t-west` |
 
-Capitalization, spaces, hyphens and underscores are ignored when recognizing the lower and upper branch codes, so `branch_lower` also gives `bl`. Other organ labels use their first lowercase letter. Keep one consistent organ label for a given tree and measured part across deployments, including point dendrometer replacements. The loader rejects different tree/organ combinations that produce the same ID, including alternate labels for the same branch position on one tree and case-only tree differences.
+Capitalization, spaces, hyphens and underscores are ignored when recognizing the lower and upper branch codes, so `branch_lower` also gives `bl`. For other positions, write `branch - position` or `trunk - position` to include the position in the ID. Other organ labels use their first lowercase letter. Keep one consistent organ label for a given tree and measured part across deployments, including point dendrometer replacements. The loader rejects different tree/organ combinations that produce the same ID, including alternate labels for the same branch position on one tree and case-only tree differences.
 
 ### Choose streams for a run
 

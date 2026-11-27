@@ -102,7 +102,7 @@ stopifnot(
 
 ## Deployment metadata
 
-Load and validate one CSV row per physical deployment. Compare the displayed count with your site's deployment record. `01b_` uses these records to assign observations to tree and organ series. [Fields and date rules](docs/deployment_metadata.md)
+Load and validate one CSV row per physical deployment. Setup stops and identifies the conflicting rows if one sensor has overlapping deployments or two sensors overlap on the same tree and organ. Check the installation and removal dates. If the sensors occupied separate positions, enter distinct organ labels such as `branch - east` and `branch - west`. After setup passes, compare the displayed count with your site's deployment record. [Fields and date rules](docs/deployment_metadata.md)
 
 ```{r deployment-settings-used-here}
 tibble::lst(deployment_metadata_file, deployment_column_map,
