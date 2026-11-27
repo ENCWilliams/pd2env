@@ -68,6 +68,109 @@ print(zero_growth$status)
 print(stem_cycle$status)
 ```
 
+## Match zero-growth readings by series and time
+
+These project summaries use the saved native results. For each tree or organ, match the two packages at exactly the same timestamps within the selected period. Include finite processed displacement, which can reflect cleaning or gap filling. Convert dendRoAnalyst millimetres to micrometres for the numerical comparisons.
+
+```{r match-zero-growth-points}
+study_bounds <- as.POSIXct(batch$period, tz = project_tz)
+zero_outcomes <- zero_growth$status |>
+  transmute(series_id, package = tolower(package), outcome) |>
+  pivot_wider(names_from = package, values_from = outcome, names_glue = "{package}_outcome")
+
+match_zero_points <- function(id) {
+  l2 <- treenet$results[[paste(id, "treenetproc", sep = "/")]]$l2
+  zg <- analyst_zero$results[[paste(id, "dendRoAnalyst", sep = "/")]]$phases$ZG_phase
+  if (is.null(l2) || is.null(zg)) return(NULL)
+
+  tree <- l2 |> filter(series == id, is.finite(value))
+  tree <- tibble(ts = tree$ts, tree_max_um = tree[["max"]] %||% NA_real_,
+                 tree_twd_um = tree[["twd"]] %||% NA_real_)
+  analyst <- zg |> filter(is.finite(dm))
+  analyst <- tibble(ts = analyst$TIME, analyst_max_um = 1000 * (analyst[["GRO"]] %||% NA_real_),
+                    analyst_twd_um = 1000 * (analyst[["TWD"]] %||% NA_real_))
+  inner_join(tree, analyst, by = "ts", relationship = "one-to-one") |>
+    filter(between(ts, study_bounds[1], study_bounds[2])) |>
+    mutate(series_id = id, .before = 1) |>
+    arrange(ts)
+}
+
+matched_points <- map(selected_ids, match_zero_points) |>
+  list_rbind(ptype = tibble(series_id = character(), ts = as.POSIXct(character(), tz = project_tz),
+                            tree_max_um = double(), tree_twd_um = double(),
+                            analyst_max_um = double(), analyst_twd_um = double()))
+```
+
+## Compare growth over the shared period
+
+Use the first and last matched times with finite running maxima from both packages. Growth is the increase in each package's own running maximum between those endpoints, including across January 1. A positive difference means treenetproc estimated more growth. The table shows the actual dates compared and requires at least two matched times to calculate growth.
+
+```{r compare-period-growth}
+growth_change <- matched_points |>
+  filter(is.finite(tree_max_um), is.finite(analyst_max_um)) |>
+  summarise(paired_times = n(), start = first(ts), end = last(ts),
+            treenetproc_growth_um = if (n() >= 2) last(tree_max_um) - first(tree_max_um) else NA_real_,
+            dendroanalyst_growth_um = if (n() >= 2) last(analyst_max_um) - first(analyst_max_um) else NA_real_,
+            .by = series_id)
+growth_change <- zero_outcomes |>
+  left_join(growth_change, by = "series_id") |>
+  mutate(paired_times = replace_na(paired_times, 0L),
+         across(c(start, end), ~ format_project_iso8601(.x, project_tz)),
+         difference_um = treenetproc_growth_um - dendroanalyst_growth_um)
+print(growth_change, n = Inf, width = Inf)
+```
+
+## Compare tree water deficit at shared timestamps
+
+Subtract dendRoAnalyst TWD from treenetproc TWD at each matched time with two finite deficits. A positive mean signed difference means treenetproc reported a larger deficit on average. The mean absolute difference gives the typical size of the disagreement in either direction. The paired timestamp count shows how much of the record contributed.
+
+```{r compare-paired-twd}
+twd_difference <- matched_points |>
+  filter(is.finite(tree_twd_um), is.finite(analyst_twd_um)) |>
+  mutate(difference_um = tree_twd_um - analyst_twd_um) |>
+  summarise(paired_times = n(), mean_signed_difference_um = mean(difference_um),
+            mean_absolute_difference_um = mean(abs(difference_um)), .by = series_id)
+twd_difference <- zero_outcomes |>
+  left_join(twd_difference, by = "series_id") |>
+  mutate(paired_times = replace_na(paired_times, 0L))
+print(twd_difference, n = Inf, width = Inf)
+```
+
+## Compare stem-cycle counts and median magnitudes
+
+For each series, use the overlap of the two saved input records within the study period. Count native phase-3 increments ending within that window and take the median of their finite magnitudes in micrometres. Each package defines its own events. The differences are dendRoAnalyst minus dendrometeR. A successful pair can have zero events and an undefined median. A failed route or missing common window leaves the paired statistics unavailable.
+
+```{r compare-stem-cycle-statistics}
+stem_windows <- map(selected_ids, function(id) {
+  analyst <- analyst_stem$results[[paste(id, "dendRoAnalyst", sep = "/")]]
+  meter_series <- meter$results[[paste(id, "dendrometeR", sep = "/")]]
+  analyst_times <- as.POSIXct(analyst$observed$Time, tz = project_tz)
+  meter_times <- as.POSIXct(rownames(meter_series$observed), format = "%Y-%m-%d %H:%M:%S", tz = project_tz)
+  tibble(series_id = id,
+         start = max(study_bounds[1], first(analyst_times), first(meter_times)),
+         end = min(study_bounds[2], last(analyst_times), last(meter_times)))
+}) |> list_rbind() |> filter(start < end)
+
+stem_events <- stem_cycle$comparison |>
+  inner_join(stem_windows, by = "series_id") |>
+  filter(between(ts, start, end)) |>
+  mutate(magnitude_um = if_else(unit == "mm", 1000 * value, value)) |>
+  summarise(count = n(), median_um = median(magnitude_um[is.finite(magnitude_um)]),
+            .by = c(series_id, package))
+
+stem_statistics <- stem_cycle$status |>
+  select(series_id, package, outcome) |>
+  left_join(stem_windows, by = "series_id") |>
+  left_join(stem_events, by = c("series_id", "package")) |>
+  mutate(count = if_else(is.na(start), NA_integer_, replace_na(count, 0L)),
+         package = tolower(package), across(c(start, end), ~ format_project_iso8601(.x, project_tz))) |>
+  pivot_wider(names_from = package, values_from = c(outcome, count, median_um),
+              names_glue = "{package}_{.value}") |>
+  mutate(count_difference = dendroanalyst_count - dendrometer_count,
+         median_difference_um = dendroanalyst_median_um - dendrometer_median_um)
+print(stem_statistics, n = Inf, width = Inf)
+```
+
 ## Save the comparison tables
 
 Each pair keeps its source settings, native objects, values and outcomes. Both pairs are loaded and checked before writing either comparison.
@@ -76,6 +179,9 @@ Each pair keeps its source settings, native objects, values and outcomes. Both p
 out_dir <- here("04_growth_comparison")
 save_growth_run(zero_growth, file.path(out_dir, "zero_growth"))
 save_growth_run(stem_cycle, file.path(out_dir, "stem_cycle"))
+write_csv(growth_change, file.path(out_dir, "zero_growth", "growth_change.csv"))
+write_csv(twd_difference, file.path(out_dir, "zero_growth", "twd_difference.csv"))
+write_csv(stem_statistics, file.path(out_dir, "stem_cycle", "increment_summary.csv"))
 ```
 
 ## Read the comparison plots
