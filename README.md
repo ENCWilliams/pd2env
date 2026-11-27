@@ -52,7 +52,7 @@ Choose the series and processing period together at the end of `01c_` after revi
 |---|---|
 | treenetproc | [03a](03a_treenetproc.Rmd): alignment, cleaning/review, manual corrections and export |
 | dendRoAnalyst | [03b](03b_dendRoAnalyst.Rmd) saves native zero-growth and stem-cycle results with optional [phase weather summaries](03b_dendRoAnalyst.Rmd#phase-weather) |
-| dendrometeR | [03c](03c_dendrometeR.Rmd) saves native stem-cycle results with an optional [half-hour rain view](03c_dendrometeR.Rmd#rain-context) |
+| dendrometeR | [03c](03c_dendrometeR.Rmd) saves native stem-cycle results with an optional [half-hour precipitation view](03c_dendrometeR.Rmd#precipitation-context) |
 | Final method comparisons | After running all three `03_` notebooks for the same batch, run [04](04_compare_growth.Rmd) to compare their saved results |
 | Environmental merge | [05](05_merge_environmental_data.Rmd) joins reviewed `03a_` exports to FLUXNET |
 

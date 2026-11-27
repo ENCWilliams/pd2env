@@ -12,7 +12,7 @@ Save `process_period` at the end of `01c_` before exporting `dendrometeR` inputs
 **How to run this stage in RStudio**
 
 - Once you have chosen the gap-filling setting below, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. Choose **Run All** to inspect the detected phases in your current R session. Both save the package results for `04_`.
-- For the [tower rain view](#rain-context), run `setup`, then run the chunks in that section in order using the saved observations and phases. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
+- For the [tower precipitation view](#precipitation-context), run `setup`, then run the chunks in that section in order using the saved observations and phases. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
 
 [dendrometeR package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
 
@@ -21,7 +21,7 @@ Save `process_period` at the end of `01c_` before exporting `dendrometeR` inputs
 | Input preparation and gap review | Independent `02_` grid; `is.dendro()` checks format and optional `fill_gaps()` fills short gaps |
 | Stem-cycle processing | `phase_def()` identifies phases and `cycle_stats()` summarizes cycles |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, save files and plot phase-3 increments |
-| Optional tower rain view | Project code links each saved phase observation to its enclosing tower half-hour |
+| Optional tower precipitation view | Project code links each saved phase observation to its enclosing tower half-hour |
 | Additional demonstrations | `daily_stats()`, `fill_plot()`, `phase_plot()` and `climate_seg()` |
 
 # Input preparation and gap review
@@ -110,13 +110,13 @@ The project plot shows dendrometeR’s phase-3 increments in micrometres at phas
 plot_growth_comparison(run)
 ```
 
-# Optional tower rain for saved observations {#rain-context}
+# Optional tower precipitation for saved observations {#precipitation-context}
 
 Run `setup`, then the chunks in this section in order. They read the standalone result saved by `03c_` and use its selection and clock. Knitting skips this section.
 
 ## Load observations and native phases
 
-```{r load-rain-context-run, eval=FALSE}
+```{r load-precipitation-context-run, eval=FALSE}
 meter_path <- file.path(out_dir, "results.rds")
 if (!file.exists(meter_path)) stop("Run 03c_ through save-results to create the standalone dendrometeR result.")
 meter_run <- read_method_run(meter_path, "03c_ dendrometeR", growth_weather_batch("dendrometeR"),
@@ -126,7 +126,7 @@ print(select(meter_run$status, series_id, outcome, step, message))
 
 Start with every timestamp in the saved `phase_def()` table. The observed displacement stays missing wherever the input had a gap. Some rows, including those near the beginning or end of a series, can have an unassigned phase or cycle. They still appear in the view. A series that failed processing keeps its outcome in the status table.
 
-```{r read-rain-context-observations, eval=FALSE}
+```{r read-precipitation-context-observations, eval=FALSE}
 meter_tz <- meter_run$settings$project_tz
 successful_ids <- meter_run$status %>% filter(status == "ok") %>% pull(series_id)
 phase_points <- map(successful_ids, function(id) {
@@ -144,37 +144,37 @@ phase_points <- map(successful_ids, function(id) {
 
 ## Link observations to tower half-hours
 
-Each tower interval includes its start and excludes its end. At a 15-minute cadence, 10:00 and 10:15 share the 10:00–10:30 rain record. The 10:30 observation belongs to the next interval. **Wet** means precipitation was measured sometime during that half-hour. **Zero** means the gauge measured zero throughout it. **Unknown** covers gaps, gap-filled values and unverified measurements.
+Each tower interval includes its start and excludes its end. At a 15-minute cadence, 10:00 and 10:15 share the 10:00–10:30 precipitation record. The 10:30 observation belongs to the next interval. **Wet** means precipitation was measured sometime during that half-hour. **Zero** means the gauge measured zero throughout it. **Unknown** covers gaps, gap-filled values and unverified measurements.
 
-```{r read-rain-context-intervals, eval=FALSE}
-rain_bounds <- as.POSIXct(meter_run$settings$period, tz = meter_tz)
-print(tibble::lst(fluxnet_input_file, series = meter_run$settings$series_ids, rain_bounds, project_tz_entered))
-rain_intervals <- read_tower_weather(fluxnet_input_file, rain_bounds, meter_tz, project_utc_offset_minutes) %>%
-  tower_rain_intervals()
+```{r read-precipitation-context-intervals, eval=FALSE}
+precipitation_bounds <- as.POSIXct(meter_run$settings$period, tz = meter_tz)
+print(tibble::lst(fluxnet_input_file, series = meter_run$settings$series_ids, precipitation_bounds, project_tz_entered))
+precipitation_intervals <- read_tower_weather(fluxnet_input_file, precipitation_bounds, meter_tz, project_utc_offset_minutes) %>%
+  tower_precipitation_intervals()
 ```
 
-```{r link-rain-context, eval=FALSE}
+```{r link-precipitation-context, eval=FALSE}
 phase_observations <- phase_points %>%
-  left_join(select(rain_intervals, interval_start, interval_end, rain_state),
+  left_join(select(precipitation_intervals, interval_start, interval_end, precipitation_state),
             by = join_by(ts >= interval_start, ts < interval_end), relationship = "many-to-one") %>%
   select(-interval_end) %>%
-  mutate(rain_state = coalesce(rain_state, "Unknown"))
+  mutate(precipitation_state = coalesce(precipitation_state, "Unknown"))
 
-print(count(phase_observations, series_id, rain_state, name = "observations"))
-print(head(select(phase_observations, series_id, ts, phase, interval_start, rain_state)), width = Inf)
+print(count(phase_observations, series_id, precipitation_state, name = "observations"))
+print(head(select(phase_observations, series_id, ts, phase, interval_start, precipitation_state)), width = Inf)
 ```
 
-Open `phase_observations` to inspect a tree's readings and phases. Its `interval_start` identifies a row in `rain_intervals`, which stores the tower bounds, quality code and measured millimetres once for the whole site. A blank link means the source has no enclosing interval. For an amount across several half-hours, sum the relevant measured rows in `rain_intervals` once each and check for missing coverage.
+Open `phase_observations` to inspect a tree's readings and phases. Its `interval_start` identifies a row in `precipitation_intervals`, which stores the tower bounds, quality code and measured millimetres once for the whole site. A blank link means the source has no enclosing interval. For an amount across several half-hours, sum the relevant measured rows in `precipitation_intervals` once each and check for missing coverage.
 
 ## Save the optional view
 
-Run this chunk to save both tables, the batch settings and the processing outcomes together. To reopen them in RStudio, run `setup`, use `rain_context <- read_rds(file.path(out_dir, "phase_rain_context.rds"))`, then inspect `rain_context$phase_observations` or `rain_context$rain_intervals`.
+Run this chunk to save both tables, the batch settings and the processing outcomes together. To reopen them in RStudio, run `setup`, use `precipitation_context <- read_rds(file.path(out_dir, "phase_precipitation_context.rds"))`, then inspect `precipitation_context$phase_observations` or `precipitation_context$precipitation_intervals`.
 
-```{r save-rain-context, eval=FALSE}
-if (nrow(rain_intervals)) {
+```{r save-precipitation-context, eval=FALSE}
+if (nrow(precipitation_intervals)) {
   write_rds(list(settings = meter_run$settings, status = meter_run$status,
-                 phase_observations = phase_observations, rain_intervals = rain_intervals),
-            file.path(out_dir, "phase_rain_context.rds"), compress = "gz", version = 3)
+                 phase_observations = phase_observations, precipitation_intervals = precipitation_intervals),
+            file.path(out_dir, "phase_precipitation_context.rds"), compress = "gz", version = 3)
 } else {
   message("No tower intervals were loaded. Check the weather file and period before saving.")
 }
@@ -275,7 +275,7 @@ if (!is.null(meter_demo_native)) {
 
 ## Climate segmentation using bundled paired examples
 
-For site precipitation, use the [half-hour rain view](#rain-context). Native `climate_seg()` requires environmental observations at every timestamp used by the cycles. Half-hourly tower rain leaves the intervening quarter-hours uncovered for native segmentation. This example uses the package's paired `dmED` and `envED` datasets. Mean, minimum, maximum and sum are available. The paired temperature example uses means.
+For site precipitation, use the [half-hour precipitation view](#precipitation-context). Native `climate_seg()` requires environmental observations at every timestamp used by the cycles. Half-hourly tower precipitation leaves the intervening quarter-hours uncovered for native segmentation. This example uses the package's paired `dmED` and `envED` datasets. Mean, minimum, maximum and sum are available. The paired temperature example uses means.
 
 The preparation and phase calls below may encounter the documented version-1.1.1 limitations. If a call fails, keep the error and stop this demonstration.
 

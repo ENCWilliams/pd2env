@@ -35,7 +35,7 @@ flowchart TD
     accTitle: Appendix B. Data and decisions at each stage
     settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
-    reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower rain across the record"]
+    reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower precipitation across the record"]
     qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose series and dates for export"]
     checkpoint --> choose["02_ Choose package formats and apply the series and dates<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
@@ -43,7 +43,7 @@ flowchart TD
     choose --> dinput["dendrometeR input<br/>Instrument grid, µm"]
     tinput --> tproc["03a_ Align and clean<br/>Save reviewed L2<br/>Optional T1–tower check"]
     ainput --> aproc["03b_ Choose dendRoAnalyst gap filling<br/>Run phase.zg and phase.sc<br/>Optional weather by phase"]
-    dinput --> dproc["03c_ Choose dendrometeR gap filling<br/>Run phase_def and cycle_stats<br/>Optional rain by observation"]
+    dinput --> dproc["03c_ Choose dendrometeR gap filling<br/>Run phase_def and cycle_stats<br/>Optional precipitation by observation"]
     tproc -.-> env["05_ Optional merge<br/>Reviewed points and FLUXNET intervals"]
     tproc --> zg["04_ Zero growth<br/>Plot growth and compare period growth and tree water deficit"]
     aproc --> zg
@@ -58,7 +58,7 @@ flowchart TD
 
 All three packages start with independently formatted observations from the same checkpoint. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
 
-The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals. In `03a_`, tower air can be compared with sensor T1, the frost reference. In `03b_`, measured weather can be summarized for saved phases. In `03c_`, each observation can be linked to its original rain interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
+The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals. In `03a_`, tower air can be compared with sensor T1, the frost reference. In `03b_`, measured weather can be summarized for saved phases. In `03c_`, each observation can be linked to its original precipitation interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
 
 ## Verify download identity and select exports
 
@@ -105,7 +105,7 @@ flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
     raw["01c_ Review retained logger metadata<br/>One row per stream with the percentage unexpected in each field"]
     raw --> signal["Review each sensor's T1 and displacement ranges<br/>Compare annual coverage, gaps and flatlines with the displacement traces"]
-    rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the rain strip between the displacement and sensor T1 traces on the same date axis"]
+    precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
     signal --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
     exclude -->|Yes| record["List the series in excluded_series.csv<br/>Record the reason beside the notebook selection"]
@@ -119,7 +119,7 @@ flowchart TD
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-The default checkpoint retains flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower rain strip between the traces. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
+The default checkpoint retains flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower precipitation strip between the traces. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
 
 ## Format three independent package inputs
 

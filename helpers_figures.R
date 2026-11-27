@@ -119,9 +119,9 @@ prepare_qc_weather_plot_data <- function(signals, weather) {
   }
   air <- filter(weather, !is.na(air_temp)) %>%
     mutate(panel = factor(panels[2], levels = panels), quality = quality(air_temp_qc))
-  rain <- filter(weather, !is.na(precip)) %>%
+  precipitation <- filter(weather, !is.na(precip)) %>%
     mutate(panel = factor(panels[3], levels = panels), quality = quality(precip_qc))
-  list(points = points, air = air, rain = rain)
+  list(points = points, air = air, precipitation = precipitation)
 }
 
 # Use a white plot background so saved figures stay legible in dark-mode viewers.

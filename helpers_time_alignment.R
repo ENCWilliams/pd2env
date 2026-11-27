@@ -113,11 +113,11 @@ read_tower_weather <- function(path, bounds, tz, offset_minutes) {
   )
 }
 
-# Keep a single measured rain total and its source boundaries for each tower half-hour.
-tower_rain_intervals <- function(weather) {
+# Keep a single measured precipitation total and its source boundaries for each tower half-hour.
+tower_precipitation_intervals <- function(weather) {
   dplyr::transmute(weather, interval_start, interval_end, precip_qc,
-    rain_mm = dplyr::if_else(precip_qc == 0 & is.finite(precip) & precip >= 0, precip, NA_real_),
-    rain_state = dplyr::case_when(rain_mm > 0 ~ "Wet", rain_mm == 0 ~ "Zero", .default = "Unknown"))
+    precipitation_mm = dplyr::if_else(precip_qc == 0 & is.finite(precip) & precip >= 0, precip, NA_real_),
+    precipitation_state = dplyr::case_when(precipitation_mm > 0 ~ "Wet", precipitation_mm == 0 ~ "Zero", .default = "Unknown"))
 }
 
 validate_stage_cadence <- function(data, reso) {

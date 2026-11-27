@@ -254,18 +254,18 @@ if (is.null(fluxnet_input_file)) {
 }
 ```
 
-In the precipitation strip along the bottom of the plot, dark blue marks half-hours with measured rain and white marks measured zero. Light gray means no measured precipitation value is available for that half-hour. The optional daily plot below shows how much rain fell.
+In the precipitation strip, dark blue marks half-hours with measured precipitation above zero and white marks measured zero. Light gray means no measured precipitation value is available for that half-hour. The optional daily plot below shows the amount in millimetres.
 
 ```{r prepare-precipitation-bands}
-precip_bands <- tibble()
+precipitation_bands <- tibble()
 record_span <- range(raw_readings$ts)
 if (nrow(weather_qc) && nrow(raw_readings)) {
   # Combine touching half-hours with the same measured state. Gaps stay gray.
-  precip_bands <- tower_rain_intervals(weather_qc) %>%
-    filter(!is.na(rain_mm),
+  precipitation_bands <- tower_precipitation_intervals(weather_qc) %>%
+    filter(!is.na(precipitation_mm),
            interval_end > record_span[1], interval_start < record_span[2]) %>%
     arrange(interval_start) %>%
-    mutate(state = rain_state,
+    mutate(state = precipitation_state,
            new_band = interval_start != lag(interval_end) | state != lag(state),
            band = cumsum(coalesce(new_band, TRUE))) %>%
     group_by(band, state) %>%
@@ -308,32 +308,32 @@ A sensor that reports the same displacement every day has 100% coverage even if 
 
 ### Raw displacement and sensor temperature traces {#raw-displacement-traces}
 
-The notebook displays and saves one page per tree/organ. The T1 trace uses the sensor's recorded temperatures in °C and breaks at missing sampling intervals. For a direct comparison with measured tower air temperature, use the optional [time series and paired scatterplot in `03a_`](03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature).
+The notebook displays and saves one page per tree/organ. The T1 trace uses the sensor's recorded temperatures in degrees C and breaks at missing sampling intervals. For a direct comparison with measured tower air temperature, use the optional [time series and paired scatterplot in `03a_`](03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature).
 
 ```{r raw-signal-qc-plots, fig.width=11, fig.height=8.5}
-panels <- c("Displacement", "Rain", "T1")
-panel_labels <- c(Displacement = "Raw displacement (\u00b5m)", Rain = "", T1 = "Sensor T1 (\u00b0C)")
-rain_bands <- bind_rows(
+panels <- c("Displacement", "Precipitation", "T1")
+panel_labels <- c(Displacement = "Raw displacement (\u00b5m)", Precipitation = "Precipitation", T1 = "Sensor T1 (\u00b0C)")
+strip_bands <- bind_rows(
   tibble(start = record_span[1], end = record_span[2], state = "No data available"),
-  precip_bands
-) %>% mutate(panel = factor("Rain", levels = panels))
-rain_colours <- c(Wet = "#084594", Zero = "white", "No data available" = "#DADADA")
-# I(0) and I(1) span the height of the rain strip without assigning rain a displacement value.
-rain_plot <- ggplot() +
-  geom_rect(data = rain_bands, aes(xmin = start, xmax = end, ymin = I(0), ymax = I(1),
+  precipitation_bands
+) %>% mutate(panel = factor("Precipitation", levels = panels))
+precipitation_colours <- c(Wet = "#084594", Zero = "white", "No data available" = "#DADADA")
+# I(0) and I(1) draw each band across the full height of the precipitation strip.
+precipitation_plot <- ggplot() +
+  geom_rect(data = strip_bands, aes(xmin = start, xmax = end, ymin = I(0), ymax = I(1),
                                    fill = state), show.legend = TRUE) +
   facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE, switch = "y",
              labeller = labeller(panel = panel_labels)) +
-  scale_fill_manual("Tower precipitation", values = rain_colours, limits = names(rain_colours),
+  scale_fill_manual("Tower precipitation", values = precipitation_colours, limits = names(precipitation_colours),
                     labels = c("Measured precipitation", "Measured zero", "No data available"),
                     guide = guide_legend(order = 1, override.aes = list(colour = "grey65"))) +
   scale_x_datetime(timezone = project_tz, limits = record_span, expand = expansion(mult = 0)) +
   labs(x = paste0("Date (", project_tz_entered, ")"),
-       y = NULL, caption = "Gray in the rain strip marks intervals without a verified precipitation measurement.") +
+       y = NULL, caption = "Gray marks half-hours without a verified precipitation measurement.") +
   theme_paper(base_size = 13) +
   legend_compact() +
-  theme(panel.heights = grid::unit(c(1, 0.065, 0.52), "null"),
-        strip.placement = "outside", strip.background = element_blank(),
+  theme(panel.heights = grid::unit(c(1, 0.5, 0.52), c("null", "in", "null")),
+        strip.placement = "outside", strip.text.y.left = element_text(angle = 0), strip.background = element_blank(),
         panel.border = element_rect(fill = NA, colour = "grey70", linewidth = 0.3))
 
 series_ids <- sort(series_manifest$series_id)
@@ -352,7 +352,7 @@ raw_signal_plots <- map(series_ids, function(sid) {
            gap_minutes = as.numeric(difftime(ts, lag(ts), units = "mins")),
            run = cumsum(coalesce(gap_minutes > expected_raw_sampling_interval_minutes, FALSE))) %>%
     add_count(run, name = "run_length")
-  p <- rain_plot +
+  p <- precipitation_plot +
     geom_line(data = readings, aes(ts, value), colour = trace_colours[[sid]], linewidth = 0.35) +
     geom_line(data = filter(sensor_t1, run_length > 1), aes(ts, temperature, group = run),
               colour = "#A24B23", linewidth = 0.25) +
@@ -371,7 +371,7 @@ raw_signal_plots <- map(series_ids, function(sid) {
     labs(subtitle = "Points and drop-lines mark nonzero error flags")
 })
 
-raw_signal_pdf <- report_path("00_raw_displacement_and_rain_by_series.pdf")
+raw_signal_pdf <- report_path("00_raw_displacement_and_precipitation_by_series.pdf")
 ggsave(raw_signal_pdf, plot = raw_signal_plots, width = 11, height = 8.5,
        device = grDevices::cairo_pdf, onefile = TRUE, bg = "white")
 walk(raw_signal_plots, print)
@@ -410,7 +410,7 @@ if (nrow(weather_qc)) {
       ggnewscale::new_scale_color() +
       geom_segment(data = daily$air, aes(x = interval_start, xend = interval_end,
                                         y = air_temp, yend = air_temp, colour = quality), linewidth = 0.8) +
-      geom_rect(data = daily$rain, aes(xmin = interval_start, xmax = interval_end,
+      geom_rect(data = daily$precipitation, aes(xmin = interval_start, xmax = interval_end,
                                       ymin = 0, ymax = precip, fill = quality, colour = quality), linewidth = 0.35) +
       scale_colour_manual(name = "Tower data", values = colours) +
       scale_fill_manual(values = colours, guide = "none") +
@@ -455,7 +455,7 @@ for (plot_year in sort(unique(year(raw_all$ts)))) {
 
 ### Change from each series' starting reading
 
-Subtract each series' first available reading to compare signed changes in micrometres on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
+Subtract each series' first available reading to compare signed changes in micrometers on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
 
 Each line is labeled with its tree/organ ID at the last reading available in that period.
 
