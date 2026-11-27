@@ -97,12 +97,14 @@ flowchart TD
 
 The final optional section of `01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
 
-## Decide what enters the QC checkpoint
+<a id="decide-what-enters-the-qc-checkpoint"></a>
+
+## Which readings does 01c save?
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    accTitle: How 01c decides what enters the QC checkpoint
+    accTitle: How 01c chooses which readings to save
     raw["01c_ Review retained logger metadata<br/>One row per stream with the percentage unexpected in each field"]
     raw --> signal["Review sensor ranges, TOMST span limits, annual coverage and gap counts<br/>Inspect one full-record raw trace per tree and organ"]
     precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
@@ -113,14 +115,14 @@ flowchart TD
     exclude -->|No| has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
-    keep --> checkpoint["Save the full checkpoint and status<br/>Then choose series and dates for processing"]
+    keep --> saved["Save reviewed readings and per-series status<br/>Then choose study series and dates"]
     class exclude,has decision
-    class checkpoint output
+    class saved output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-The default checkpoint retains flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower precipitation strip between the traces. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
+By default, the saved readings have error flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower precipitation strip between the traces. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Precleaned data files](precleaned_data.md)
 
 ## Format three independent package inputs
 

@@ -108,21 +108,6 @@ legend_compact <- function() {
   )
 }
 
-prepare_qc_weather_plot_data <- function(signals, weather) {
-  panels <- c("Displacement (µm)", "Temperature (°C)", "Precipitation (mm / half-hour)")
-  points <- signals %>%
-    tidyr::pivot_longer(c(value, temperature), names_to = "field", values_to = "reading") %>%
-    mutate(panel = factor(if_else(field == "value", panels[1], panels[2]), levels = panels))
-  quality <- function(code) {
-    case_when(is.na(code) ~ "QC unavailable", code == 0 ~ "Measured", TRUE ~ "Gap-filled")
-  }
-  air <- filter(weather, !is.na(air_temp)) %>%
-    mutate(panel = factor(panels[2], levels = panels), quality = quality(air_temp_qc))
-  precipitation <- filter(weather, !is.na(precip)) %>%
-    mutate(panel = factor(panels[3], levels = panels), quality = quality(precip_qc))
-  list(points = points, air = air, precipitation = precipitation)
-}
-
 # Use a white plot background so saved figures stay legible in dark-mode viewers.
 plot_bg <- element_rect(fill = "white", colour = NA)
 

@@ -1,6 +1,6 @@
 # Shared precleaned data
 
-`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. After reviewing the results, enter any whole-series QC exclusions in [Reviewed series exclusions](../01c_qaqc_precleaning.Rmd#reviewed-series-exclusions) and run the remaining chunks. If an older private `00a_` lists exclusions, carry those IDs into the review before refreshing the checkpoint. An unknown ID stops the step before any files are copied.
+`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. After reviewing the results, enter any [whole-series QC exclusions](../01c_qaqc_precleaning.Rmd#reviewed-series-exclusions) and run the remaining chunks. If an older private `00a_` lists exclusions, carry those IDs into the review before refreshing the checkpoint. An unknown ID stops the step before any files are copied.
 
 ## Checkpoint
 
@@ -84,7 +84,7 @@ Project-defined R names use lowercase. Checkpoint format version 3 records that 
 | Retained error flags (`errflag_keep`) | `01b_` onward |
 | Excluded series (`series_to_exclude`) | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
-| `process_series` or `process_period` | Run **Choose the package processing series and dates** in `01c_`. Rerun `02_` and the chosen processing routes. |
+| `process_series` or `process_period` | Run the [study selection](../01c_qaqc_precleaning.Rmd#choose-the-package-processing-period) at the end of `01c_`, then rerun `02_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Refresh the `01c_` gap diagnostics if used. Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |

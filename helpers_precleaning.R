@@ -149,6 +149,44 @@ summarize_tomst_limit <- function(sensor_readings) {
 }
 
 # Find missing instrument timestamps between each series' first and last recorded times.
+summarize_timestamp_gaps <- function(readings, interval_minutes) {
+  timestamps <- distinct(readings, tree_id, ts)
+  spans <- timestamps %>%
+    group_by(tree_id) %>%
+    summarise(first_ts = min(ts), last_ts = max(ts), .groups = "drop")
+
+  # Anchor the sampling grid to local midnight, then trim it to the recorded span.
+  grid <- spans %>%
+    mutate(ts = map2(first_ts, last_ts,
+                     ~ seq(floor_date(.x, "day"), .y, by = paste(interval_minutes, "mins")))) %>%
+    unnest(ts) %>%
+    filter(ts >= first_ts) %>%
+    select(tree_id, ts)
+  off_grid <- anti_join(timestamps, grid, by = c("tree_id", "ts"))
+  missing <- grid %>%
+    anti_join(timestamps, by = c("tree_id", "ts")) %>%
+    arrange(tree_id, ts) %>%
+    mutate(gap_id = cumsum(coalesce(
+      as.numeric(difftime(ts, lag(ts), units = "mins")) != interval_minutes, TRUE
+    )), .by = tree_id)
+
+  runs <- missing %>%
+    count(tree_id, gap_id, name = "slots") %>%
+    summarise(n_gaps = n(), missing_rows = sum(slots), mean_gap_rows = mean(slots),
+              longest_gap_rows = max(slots, 0L), .by = tree_id)
+  summary <- spans %>%
+    select(tree_id) %>%
+    left_join(runs, by = "tree_id") %>%
+    left_join(count(off_grid, tree_id, name = "off_grid_timestamps"), by = "tree_id") %>%
+    mutate(interval_minutes = interval_minutes,
+           across(c(n_gaps, missing_rows, mean_gap_rows, longest_gap_rows, off_grid_timestamps), ~ replace_na(.x, 0))) %>%
+    left_join(count(grid, tree_id, name = "expected_slots"), by = "tree_id") %>%
+    mutate(pct_missing = 100 * missing_rows / expected_slots) %>%
+    arrange(tree_id)
+
+  list(summary = summary, spans = spans, missing = missing, off_grid = off_grid)
+}
+
 # Describe displacement variation on the project clock for one retained set of readings.
 summarize_raw_qc <- function(df, tz) {
   # Use the site's calendar day for daily amplitudes.

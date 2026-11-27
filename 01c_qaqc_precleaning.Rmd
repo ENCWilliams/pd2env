@@ -32,9 +32,9 @@ output:
 }
 </style>
 
-Use this notebook to decide which trunk and branch records cover and have reliable data for the period you want to study. The plots and tables help you spot gaps, sudden jumps, and long stretches when a sensor recorded the same value. After reviewing the records, you can set aside any series you consider unusable. The notebook saves the reviewed readings and your choice of trees, trunks or branches, and dates so each R package starts from the same observations.
+Use the traces and coverage tables to decide which trunk and branch records are usable. Save the reviewed readings, then choose the series and dates for the package comparison.
 
-**How to run this stage in RStudio**
+# Set up the QC review in RStudio
 
 - **First review.** Run through the site-wide gap table, then [choose series for closer review](#choose-review-series). Revise the list and rerun the diagnostics as needed. [Finish QC](#finish-qc-and-choose-the-study-data) to save your decisions.
 - **Full run.** Both **Knit** and **Run All** save the reviewed readings using the exclusions entered below. **Knit** creates an HTML report in a fresh R session. **Run All** displays results in your current session.
@@ -59,9 +59,9 @@ source(here("helpers_figures.R"))
 theme_set(theme_paper())
 ```
 
-## Settings used here
+## Active project settings {#settings-used-here}
 
-`00b_` loads your settings from `00a_` and sets the checkpoint folder (`precleaned_dir`). Choose any whole-series exclusions after reviewing the signals, flags and gaps.
+`00b_` loads the settings from `00a_` and sets the folder for precleaned data (`precleaned_dir`).
 
 ```{r settings-used-here}
 tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
@@ -69,7 +69,7 @@ tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_inte
             report_prefix, add_date_suffix)
 ```
 
-## Inputs and reports
+## Series input and QC report folders {#inputs-and-reports}
 
 This notebook reads the series files that `01b_` saved in `01b_full_series/` and writes plots and reports to `01c_eda_plots_reports/`.
 
@@ -80,7 +80,7 @@ out_dir <- here("01c_eda_plots_reports")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 ```
 
-## Read series from the manifest
+## Check the series files listed by `01b_` {#read-series-from-the-manifest}
 
 `01b_` supplies the measurement files, their assigned series identities and the flag selection used to build them. If that selection has changed, rebuild the files from the original downloads in `01b_`.
 
@@ -115,9 +115,11 @@ series_ids <- sort(series_manifest$series_id)
 cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 ```
 
-## Read the series files for review
+# Review logger metadata for all series {#informational-data-review}
 
-Each merged CSV contains nine semicolon-delimited fields. In order, they are the index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. Sensor T1 supplies the treenetproc frost reference, and displacement supplies all three package inputs. T2 and T3 are unused channels on TOMST point dendrometers and should display a value of -200.
+## Read the logger fields {#read-the-series-files-for-review}
+
+The nine CSV fields are index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. All three packages use displacement. treenetproc also uses sensor T1 as its frost reference.
 
 The [raw-data helpers](helpers_raw_data.R) record unexpected logger metadata for each stream. After running this chunk, use `print_issues(report, file_name)` to see the affected rows, values and reasons for one file.
 
@@ -125,11 +127,11 @@ The [raw-data helpers](helpers_raw_data.R) record unexpected logger metadata for
 report <- map(files, check_series_metadata, expected_code = logger_tz_code) %>% list_rbind()
 ```
 
-# Informational data review
+## Unexpected metadata values and retained error flags
 
 Each row is one tree + organ data stream. The logger's time-zone label should match the site's quarter-hour code (`r logger_tz_code` for `r project_tz_entered`). The unused temperature channels should read `r tomst_constant_fields[["t2"]]` for T2 and `r tomst_constant_fields[["t3"]]` for T3. The expected sensor code is `r tomst_constant_fields[["ch8"]]`. Recognized error flags are `r paste(tomst_recognized_errflags, collapse = ", ")`, so a retained, recognized nonzero flag passes this check.
 
-Each percentage gives the share of the stream’s readings with a missing, unreadable or unexpected value in that field. A blank field counts as unexpected. **0%** means every reading matched the expected value or codes. The package routes use the same retained readings after this review.
+Each percentage is the share of readings with a missing, unreadable or unexpected value. **0%** means every reading matched. This table is informational.
 
 ```{r review-logger-metadata}
 metadata_fields <- c(col3 = "time_zone", col5 = "t2", col6 = "t3",
@@ -174,13 +176,13 @@ flag_report <- map_dfr(files, function(f) {
 write_csv(flag_report, report_path("error_flag_report.csv"))
 ```
 
-For a nonzero percentage, the detailed CSV gives the recorded value, the reason it was unexpected and its exact count in that stream. A blank value indicates a missing field. The separate flag report gives each file's nonzero total and counts for every selected or observed code, including zero counts. [Unexpected values and counts](`r file.path("01c_eda_plots_reports", basename(report_path("metadata_unexpected_values.csv")))`) · [Retained flag counts](`r file.path("01c_eda_plots_reports", basename(report_path("error_flag_report.csv")))`)
+The detailed CSV lists each unexpected value, reason and count by stream. A blank means missing. The flag report gives each file’s nonzero total and counts for every selected or observed code, including zero counts. [Unexpected values and counts](`r file.path("01c_eda_plots_reports", basename(report_path("metadata_unexpected_values.csv")))`) · [Retained flag counts](`r file.path("01c_eda_plots_reports", basename(report_path("error_flag_report.csv")))`)
 
-# Structural and signal review
+# Review measurements and gaps for all series {#structural-and-signal-review}
 
 Use these results to judge which series and dates support the intended package route. With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps before excluding a series.
 
-## Missing values
+## Missing fields in recorded rows {#missing-values}
 
 The notebook shows missing timestamps, T1 and displacement in recorded rows. The saved missing-field report includes all columns. Check any skipped-file messages before interpreting an empty result. The sampling-grid check below measures gaps between records.
 
@@ -201,9 +203,9 @@ if (nrow(na_report) == 0) {
 
 ```
 
-## Raw signal
+## Read raw displacement and sensor temperature {#raw-signal}
 
-Review each raw displacement trace for shifts, flat runs and drift. The narrow strip below displacement shows tower precipitation, and the lower panel shows T1 temperature from the same point dendrometer. All three share the date axis across the full site record. Each tree/organ has its own displacement scale. Points and drop-lines on the displacement trace mark nonzero error flags.
+Review the raw measurements for sudden shifts, flat runs and drift.
 
 ```{r read-raw-signal}
 
@@ -231,9 +233,9 @@ raw_readings <- map_dfr(files, function(f) {
 raw_all <- raw_readings %>% filter(!is.na(value))
 ```
 
-### Raw temperature and displacement ranges by sensor
+## Temperature and displacement ranges by sensor {#raw-temperature-and-displacement-ranges-by-sensor}
 
-Each row shows one point dendrometer's lowest and highest T1 temperature and raw displacement across its full record retained by `01b_`, before study dates or whole-series exclusions are chosen. The tree/organ IDs identify where the sensor was deployed. Each range uses the available readings for that measurement, including zeros.
+Each row gives one sensor’s minimum and maximum T1 and displacement across its full `01b_` record, including zeros. The tree/organ IDs show where it was deployed.
 
 ```{r raw-sensor-ranges}
 sensor_readings <- raw_readings %>%
@@ -254,11 +256,11 @@ knitr::kable(sensor_ranges, digits = 4,
                            "Displacement min (µm)", "Displacement max (µm)"))
 ```
 
-### Displacement at the TOMST measuring limit
+## Displacement at or above the TOMST limit of 8,890 µm {#displacement-at-the-tomst-measuring-limit}
 
-TOMST specifies a measuring span of **8,890 µm**. This review flags raw displacement readings **at or above 8,890 µm** as possible sensor saturation. A flat trace at that level can hide further stem expansion. Use the dates when choosing a study period. The readings stay in the checkpoint. [TOMST point dendrometer specifications](https://tomst.com/products/point-dendrometer/)
+Readings at or above TOMST’s **8,890 µm** measuring span can hide further stem expansion. The workflow keeps these readings in any series you retain. Use the visit dates when choosing a study period. [TOMST point dendrometer specifications](https://tomst.com/products/point-dendrometer/)
 
-The table shows the latest visit to the threshold for each affected sensor and tree/organ. A visit starts at the first reading at or above the threshold. “Next below” gives the time of the first subsequent reading strictly below 8,890 µm. “None observed” means the record ends without one. Counts include only observed readings. The sensor’s position during a gap is unknown. Times use the project clock (`r project_tz_entered`).
+For each affected sensor and tree/organ, the table shows when its latest visit began and when it next recorded a value below 8,890 µm. “None observed” means the record ended before a lower reading appeared. Counts cover observed readings only. Times use the project clock (`r project_tz_entered`).
 
 ```{r tomst-displacement-limit}
 limit_visits <- summarize_tomst_limit(sensor_readings)
@@ -283,9 +285,9 @@ if (nrow(limit_visits)) {
 
 [Download all visits, including the peak displacement and last time at or above the threshold in each visit](`r file.path(basename(out_dir), basename(limit_report))`).
 
-### Tower precipitation for the raw traces
+## Tower precipitation for the raw traces
 
-Read half-hourly FLUXNET weather, if provided, for the full observed point dendrometer span, with one extra day at each end. The Python reader shares the interval and clock checks used in `05_`. The resulting `weather_qc` table contains the original interval boundaries, precipitation, air temperature and available quality codes. Dates beyond the tower record remain unknown - since data is published periodically, there may be a longer point dendrometer record than FLUXNET record for the current year.
+The shared `05_` reader loads half-hourly FLUXNET precipitation, air temperature, interval bounds and available quality codes for the observed point dendrometer span plus a day at each end. Recent sensor readings can extend beyond the published tower record.
 
 ```{r read-qc-weather}
 weather_qc <- tibble()
@@ -326,9 +328,9 @@ if (nrow(weather_qc) && nrow(raw_readings)) {
 }
 ```
 
-### Annual displacement coverage
+## Percentage of days with displacement readings by year {#annual-displacement-coverage}
 
-The columns run from the project start year through the last download year for sensors in the deployment manifest. Each cell shows the percentage of all 365 or 366 days with at least one local displacement reading that passes the current error-flag setting. Coverage includes all series under review. If a sensor was replaced, the percentages follow the serial numbers in the order shown.
+Each cell gives the percentage of a full calendar year with at least one retained displacement reading per local day. Columns span the project start year through the last download year for deployed sensors. For replacement sensors, percentages follow the listed serial numbers.
 
 ```{r annual-displacement-coverage}
 downloads <- read_csv(here("01a_same_date_resolved", "resolved_file_manifest.csv"),
@@ -356,11 +358,11 @@ annual_coverage <- deployments %>%
 knitr::kable(annual_coverage, col.names = c("Tree + organ", "Sensor SN", years))
 ```
 
-A sensor that reports the same displacement every day has 100% coverage even if it recorded a flat line all year - 100% coverage does not guarantee a signal trace that is physiologically likely/possible. Check each candidate tree and year against the raw signal plots below. Leave any interval where the sensor appears stuck out of the comparison.
+A stuck sensor can report 100% coverage. Check the traces before including a tree and year in the comparison.
 
-### Raw displacement and sensor temperature traces {#raw-displacement-traces}
+## Raw displacement and temperature traces for each series {#raw-displacement-traces}
 
-The notebook displays and saves one page per tree/organ. The T1 trace uses the sensor's recorded temperatures in degrees C and breaks at missing sampling intervals. For a direct comparison with measured tower air temperature, use the optional [time series and paired scatterplot in `03a_`](03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature).
+Each tree/organ gets one page with displacement on its own scale, tower precipitation in the middle strip and sensor T1 (°C) below. All panels share the full site date axis. Points and drop-lines mark nonzero flags on displacement. The T1 line breaks across missing intervals. [Compare sensor and tower temperatures in `03a_`](03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature)
 
 ```{r raw-signal-qc-plots, fig.width=11, fig.height=8.5}
 panels <- c("Displacement", "Precipitation", "T1")
@@ -444,7 +446,7 @@ timestamp_gaps$summary %>%
   knitr::kable(digits = 2, col.names = c("Series", "Gaps", "Missing slots", "Missing (%)", "Longest gap (slots)"))
 ```
 
-# Choose series for closer review {#choose-review-series}
+# Compare the shortlisted series
 
 ## Choose series for closer review {#choose-review-series}
 
@@ -477,7 +479,7 @@ if (!setequal(review_series, series_ids)) {
 cat("Reviewing:", paste(review_series, collapse = ", "), "\nReports:", review_dir, "\n")
 ```
 
-### Revisit individual raw traces
+## Revisit individual raw traces
 
 When you select a subset, this chunk displays those series’ full-record displacement, sensor temperature and tower precipitation plots again. The first-pass PDF contains every series.
 
@@ -485,58 +487,11 @@ When you select a subset, this chunk displays those series’ full-record displa
 if (!setequal(review_series, series_ids)) walk(raw_signal_plots[review_series], print)
 ```
 
+## Compare raw displacement within each year {#review-series-on-a-shared-scale-by-year}
 
-Run this chunk in RStudio to inspect the first local date with both point dendrometer and tower data for the review series. To inspect another day or a subset of those series, edit the first two lines below and rerun just this chunk. Enter a date as `"YYYY-MM-DD"` and use tree/organ IDs from the `01b_` manifest. The plot reuses the weather already loaded for the overview.
-
-Points show raw readings. The temperature and precipitation panels show values and quality for each reported half-hour. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value.
-
-```{r plot-qc-weather, eval=FALSE, fig.width=12, fig.height=8}
-weather_qc_day <- NULL
-weather_qc_series <- NULL
-
-if (nrow(weather_qc)) {
-  signals <- filter(raw_readings, tree_id %in% review_series, between(ts, weather_bounds[1], weather_bounds[2]))
-  if (!is.null(weather_qc_series)) signals <- filter(signals, tree_id %in% weather_qc_series)
-  weather <- filter(weather_qc, !is.na(precip) | !is.na(air_temp))
-  day <- if (is.null(weather_qc_day)) {
-    days <- sort(unique(as.Date(signals$ts, tz = project_tz)))
-    days[days %in% as.Date(weather$interval_start, tz = project_tz)][1]
-  } else as.Date(weather_qc_day)
-  day_start <- as.POSIXct(as.character(day), format = "%Y-%m-%d", tz = project_tz)
-  day_end <- day_start + ddays(1)
-  signals <- filter(signals, ts >= day_start, ts < day_end)
-  weather <- filter(weather, interval_start >= day_start, interval_start < day_end)
-  if (nrow(signals) && nrow(weather)) {
-    daily <- prepare_qc_weather_plot_data(signals, weather)
-    colours <- c("Measured" = "#245677", "Gap-filled" = "#BC6827", "QC unavailable" = "#747474")
-    p_weather <- ggplot() +
-      geom_point(data = daily$points, aes(ts, reading, colour = tree_id), size = 1.2, na.rm = TRUE) +
-      scale_colour_manual(name = "Tree / organ", values = tree_palette(daily$points$tree_id)) +
-      ggnewscale::new_scale_color() +
-      geom_segment(data = daily$air, aes(x = interval_start, xend = interval_end,
-                                        y = air_temp, yend = air_temp, colour = quality), linewidth = 0.8) +
-      geom_rect(data = daily$precipitation, aes(xmin = interval_start, xmax = interval_end,
-                                      ymin = 0, ymax = precip, fill = quality, colour = quality), linewidth = 0.35) +
-      scale_colour_manual(name = "Tower data", values = colours) +
-      scale_fill_manual(values = colours, guide = "none") +
-      facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
-      scale_x_datetime(timezone = project_tz, date_breaks = "2 hours", date_labels = "%H:%M") +
-      labs(title = paste("Dendrometer readings and tower weather on", day),
-           x = paste("Local time", project_tz), y = NULL) +
-      legend_compact()
-    print(p_weather)
-  } else {
-    cat("No overlapping review date with readings for the selected series and available tower weather.\n")
-  }
-}
-```
-
-### Review series on a shared scale, by year
-
-Overlay the review series on one y-axis for each local calendar year to compare magnitudes and timing. Original sensor baselines are retained, so vertical position does not measure tree size or annual growth. Each year's y-axis range is chosen independently.
+Each local calendar year has its own y-axis. Compare the timing and magnitude of changes within a year. Each sensor retains its original baseline, so a higher line alone cannot establish tree size or growth.
 
 ```{r raw-signal-qc-by-year, fig.width=14, fig.height=6}
-# Use a shared scale to compare recorded signals directly within each year.
 for (plot_year in sort(unique(year(review_signal$ts)))) {
   year_data <- review_signal %>% filter(year(ts) == plot_year)
 
@@ -558,11 +513,9 @@ for (plot_year in sort(unique(year(review_signal$ts)))) {
 }
 ```
 
-### Change from each series' starting reading
+## Displacement change from each series’ first reading {#change-from-each-series-starting-reading}
 
-Subtract each series' first available reading to compare signed changes in micrometers on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
-
-Each line is labeled with its tree/organ ID at the last reading available in that period.
+Each series starts at zero at its first reading of the year or, for the full-record plot, its first reading overall. The signed change in µm includes sensor jumps and flagged readings. Each line ends with its tree/organ ID.
 
 ```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
 change_periods <- c(as.character(sort(unique(year(review_signal$ts)))), if (nrow(review_signal)) "full_record")
@@ -637,7 +590,7 @@ ggsave(report_path("missing_native_timestamps.png", review_dir), plot = p_native
 print(p_native_gaps)
 ```
 
-## Gaps between observations
+## When displacement gaps occur and how long they last {#gaps-between-observations}
 
 The gap length plot shows how much time passed between readings with a dendrometer value. The timeline shows which days those gaps span. Use the `01b_` map to review coverage before the first or after the last reading.
 
@@ -738,11 +691,9 @@ if (nrow(gap_summary)) {
 
 ## Flatlines and displacement variation {#raw-signal-descriptive-summary}
 
-These tables use `summarize_raw_qc()` from the [precleaning helpers](helpers_precleaning.R) to describe each series, first with all available displacement readings and then with flag-0 readings. Review them with the raw traces and missingness reports before setting exclusions.
+Compare all available displacement readings (`raw_signal_qc_all.csv`) with flag-0 readings (`raw_signal_qc_clean.csv`). Both tables use the project’s [precleaning helpers](helpers_precleaning.R).
 
-Displacement summaries and `diff_sd` use micrometres. `diff_sd` describes variability between successive available readings. `longest_flat_run` is a count of consecutive identical displacement values among the available readings. Equal readings on either side of a gap can belong to the same run. Check the timestamps and raw trace before interpreting that count as a continuous flatline. Daily amplitudes use each project-local day's available maximum minus minimum, including partial days.
-
-Both tables for the review series are displayed and saved as `raw_signal_qc_all.csv` and `raw_signal_qc_clean.csv`, using the shared report prefix and date suffix. They replace the earlier suspect-only reports.
+**SD of changes** measures variation between successive readings in µm. **Longest flat run** counts consecutive identical readings. A gap can separate two of those readings, so check the trace before interpreting the duration. Daily amplitude is the local day’s maximum minus minimum displacement, including partial days.
 
 ```{r raw-signal-qc-table}
 raw_qc_all <- summarize_raw_qc(review_signal, project_tz)
@@ -756,12 +707,21 @@ knitr::kable(raw_qc_all, col.names = qc_headers, digits = 4, caption = "All disp
 knitr::kable(raw_qc_clean, col.names = qc_headers, digits = 4, caption = "Displacement readings with error flag 0")
 ```
 
-# Reviewed series exclusions
+# Save the reviewed readings and choose the study data {#finish-qc-and-choose-the-study-data}
 
-![Stage 01c separates the reviewer’s decision about an entire series from the rules applied to individual readings.](docs/01c_precleaning_decisions.png)
+Use `series_to_exclude` for whole records ruled out during QC. Use `process_series` to choose from the remaining records for this study.
 
-[Editable Mermaid diagram](docs/workflow.md#decide-what-enters-the-qc-checkpoint)
+For example, if you rule out three of 13 series during QC, you save ten reviewed series. Choose two for this comparison and the other eight stay available. For a different pair, [change the study selection](#choose-the-package-processing-period) and rerun `02_`. If you change the QC exclusions, apply them and save the readings again.
 
+## Choose whole-series QC exclusions {#reviewed-series-exclusions}
+
+Leave `character()` to keep every series. To exclude whole records, paste the list below over `character()` and leave **only the IDs to exclude**. Add the reason as a comment.
+
+The list includes every series from `01b_`, even if you left some out of the plots. If a sensor was usable until it flatlined, you can keep the series here and choose an earlier study period below.
+
+```{r list-series-for-exclusion, echo=FALSE, comment=NA}
+dput(series_ids)
+```
 
 ```{r choose-series-exclusions}
 # List IDs here only when QC rules out their entire record. An empty list keeps every series.
@@ -769,7 +729,7 @@ series_to_exclude <- character()
 series_to_exclude
 ```
 
-For a private review in RStudio, you can enter the assignment in the Console while viewing this section. Run the next chunk to save the excluded series in `excluded_series.csv` in the QC reports folder, then run **Write the checkpoint**. The original series files remain in `01b_full_series/`. A fresh knit uses the assignment saved in this notebook.
+Run `apply-series-exclusions` as written. It records the exclusions in `excluded_series.csv` and copies the retained series files into `01c_verified_data_files/`. Knit uses the exclusions saved in the notebook.
 
 ```{r apply-series-exclusions}
 unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)
@@ -797,11 +757,12 @@ cat(sum(is_excluded), "excluded series recorded in", excluded_report, "\n")
 
 ```
 
-## Save the reviewed point dendrometer data streams to process next
+## Save the series that passed QC {#save-the-series-that-passed-qc}
 
-The series already contain only the flags selected in `00a_`. Keep rows with displacement or T1 present, including recorded zeros. Save their observed timestamps in `project_tz`. This step writes observations, settings, per-series status and manifests to `01c_precleaned/` for `02_`. [Checkpoint contract](docs/precleaned_data.md)
+Run this chunk to save the retained series’ full histories in `01c_precleaned/`. Stage `02_` reads the RDS. The CSV contains the same observations. [Precleaned data files and row rules](docs/precleaned_data.md#checkpoint)
 
-```{r save-precleaned-checkpoint}
+```{r save-reviewed-readings}
+# Include the full recorded span of every series kept after QC.
 verified_manifest <- filter(series_manifest, !is_excluded)
 preclean_results <- map(seq_len(nrow(verified_manifest)), function(i) {
   preclean_series_file(
@@ -829,17 +790,15 @@ write_csv(
 )
 knitr::kable(preclean_status, col.names = c("Series", "File", "Raw rows", "Flags excluded", "No measurement",
                                            "Retained rows", "Status", "Message"))
-cat("Precleaned checkpoint:", precleaned_dir, "\n")
+cat("Precleaned data saved in", precleaned_dir, "\n")
 if (nrow(precleaned) == 0L) {
-  stop("No observations remain in the checkpoint; review precleaning_status.csv.")
+  stop("No observations remain after precleaning. See precleaning_status.csv.")
 }
 ```
 
-## Choose the package processing series and dates {#choose-the-package-processing-period}
+## Choose study series and one shared date range for `02_` {#choose-the-package-processing-period}
 
-IDs distinguish trunk (`t`), branch (`b`), lower branch (`bl`) and upper branch (`bu`). Set `process_period` to two inclusive timestamps in the project clock. For a multi-year comparison, use the [coverage table and raw signal plots](#annual-displacement-coverage) to look for two growing seasons and the intervening winter with usable readings.
-
-In a fresh RStudio session, run setup first. Then run `show-available-series` to display a copyable list of IDs with retained readings in the saved checkpoint.
+Run `show-available-series` to list the tree/organ IDs with saved observations. In a fresh RStudio session, run `setup` first. The suffix identifies the organ (`t` trunk, `b` branch, `bl` lower branch, `bu` upper branch).
 
 ```{r show-available-series, echo=FALSE, comment=NA}
 available_series <- read_csv(file.path(precleaned_dir, "precleaning_status.csv"),
@@ -847,20 +806,31 @@ available_series <- read_csv(file.path(precleaned_dir, "precleaning_status.csv")
   filter(rows_precleaned > 0) %>%
   arrange(series_id) %>%
   pull(series_id)
-cat("process_series <- c(", paste(encodeString(available_series, quote = '"'), collapse = ", "), ")\n", sep = "")
+dput(available_series)
 ```
 
-**Uncomment the first two assignment lines** in `choose-processing-selection` by removing their leading `#`. Replace the example IDs with the ones you want from the list above, and replace the example dates with your start and end timestamps. Edit only those two lines. You can also enter the assignments in the RStudio Console.
+**Edit the first two lines of the next chunk.** Remove the leading `#` from each setting you want to change.
 
-To use **all retained series**, explicitly set `process_series <- NULL`. To use **all dates**, set `process_period <- NULL`. Leaving an assignment commented uses the value already loaded in R, which may be your previously saved choice. The standalone phase routes and `04_` need explicit dates.
+- **`process_series`** — Paste the displayed `c(...)` list after `<-` and delete the IDs you want to leave out of this study. To reuse your plotting shortlist in the same session, enter `process_series <- intersect(review_series, available_series)`. Use `NULL` for all available series.
+- **`process_period`** — Enter one start and one end timestamp in the project clock. Both endpoints are included, and every selected series uses the same window. Use explicit dates for the standalone phase routes and `04_`. For an all-dates export, use `NULL`.
 
-Run `choose-processing-selection` to save your choices. Its last line displays the selected series and dates so you can check them before running `02_` and your package routes.
+Run `choose-processing-selection` to save the choices and check the displayed IDs and dates before opening `02_`. A line left commented keeps the value already loaded in R, which can be a previously saved choice.
 
 ```{r choose-processing-selection}
 # process_series <- c("tree_01t", "tree_02bu")
 # process_period <- c("2030-01-01 00:00:00", "2031-12-31 23:59:59")
+# Save the IDs and shared dates for 02_. The other reviewed series stay available for later runs.
 selection <- package_input_selection(process_series, process_period, project_tz)
 saveRDS(list(process_series = selection$series_ids, process_period = process_period),
         processing_selection_file)
 selection$settings
 ```
+
+<details>
+<summary>How QC decisions affect the saved data</summary>
+
+![How whole-series exclusions and missing measurements determine which readings are saved.](docs/01c_precleaning_decisions.png)
+
+[Editable decision diagram](docs/workflow.md#which-readings-does-01c-save)
+
+</details>

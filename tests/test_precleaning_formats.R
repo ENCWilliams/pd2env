@@ -90,7 +90,7 @@ check_formats <- function() {
   env$is_excluded <- FALSE
   env$full_series_dir <- work
   env$deployments <- identity
-  eval(read_chunk("01c_qaqc_precleaning.Rmd", "save-precleaned-checkpoint"), envir = env)
+  eval(read_chunk("01c_qaqc_precleaning.Rmd", "save-reviewed-readings"), envir = env)
   eval(read_chunk("02_format_package_inputs.Rmd", "save-package-inputs"), envir = env)
   eval(read_chunk("03a_treenetproc.Rmd", "setup-directories-define-names"), envir = env)
   stopifnot(identical(env$l0_data$`1001t`, old))
