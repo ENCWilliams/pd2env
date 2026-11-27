@@ -20,13 +20,14 @@ source_rmd_chunks <- function(rmd_path, envir = parent.frame(), chunks = NULL) {
 }
 
 # Read starter defaults and private settings, optionally copying only selected values.
-load_local_settings <- function(settings = NULL, envir = parent.frame()) {
-  path <- here::here("00a_edit_settings.Rmd")
+load_local_settings <- function(settings = NULL, envir = parent.frame(),
+                                filename = "00a_edit_settings.Rmd") {
+  path <- here::here(filename)
   if (!file.exists(path)) {
-    stop("Open pd2env.Rproj in a fresh R session to create 00a_edit_settings.Rmd, then edit its settings.")
+    stop("Open pd2env.Rproj in a fresh R session to create ", filename, ", then edit its settings.")
   }
   local_settings <- new.env(parent = envir)
-  source_rmd_chunks(here::here("templates", "00a_edit_settings.Rmd"),
+  source_rmd_chunks(here::here("templates", filename),
                     envir = local_settings)
   source_rmd_chunks(path, envir = local_settings)
   values <- as.list(local_settings)

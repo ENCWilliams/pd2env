@@ -1,0 +1,30 @@
+---
+title: "Package input settings"
+output: html_document
+---
+
+Edit and save your private project-root copy of this file after reviewing the site-wide results in `01c_`. Editing and saving is sufficient. The stages load these choices when you run them.
+
+# Which series do you want to move forward with?
+
+Copy the series list printed at the end of `01c_` into `process_series` and leave only the IDs you want. For example, `c("tree_01t", "tree_02bu")` selects two series. The default `NULL` includes every series from `01b_`.
+
+```{r processing-series}
+process_series <- NULL
+```
+
+# What time frame do you want to use?
+
+Enter a start and end such as `c("2030-01-01 00:00:00", "2031-12-31 23:59:59")`. Both endpoints are included and every series uses this window in the project clock set in `00a_`. Use explicit dates for the three-package comparison. The default `NULL` includes all recorded dates.
+
+```{r processing-period}
+process_period <- NULL
+```
+
+# Optional Settings with Defaults - User Can Edit
+
+Keep the package names you want `02_` to export in `package_outputs`. The default includes all three formats. Keep all three for the `04_` comparison.
+
+```{r package-formats}
+package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")
+```

@@ -37,7 +37,7 @@ Review the traces and coverage tables, then choose which trunk and branch series
 # Set up the QC review in RStudio
 
 - **First review.** Run through the site-wide gap table, then [answer the two questions](#finish-qc-and-choose-the-study-data) and run the final save chunk.
-- **Full run.** **Run All** displays the review in RStudio. **Knit** produces an HTML report. Both save the series and dates entered at the end. On the first run, the defaults include all series and dates.
+- **Full run.** **Run All** displays the review in RStudio. **Knit** produces an HTML report. Both use the series and dates saved in your private `02_edit_settings.Rmd`. Its starter defaults include all series and dates.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -50,7 +50,6 @@ library(here)         # project-root-relative paths (anchors on .Rproj file)
 
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
-previous_selection <- list(series = process_series, period = process_period)
 
 source(here("helpers_raw_data.R"))
 source(here("helpers_precleaning.R"))
@@ -451,27 +450,22 @@ timestamp_gaps$summary %>%
 
 ## Which series do you want to move forward with?
 
-To reuse your saved series, run the code as written. To choose a different set, copy the list below over `previous_selection$series` and leave only the IDs you want. Use `NULL` for every series.
+Copy the list below into `process_series` in your private [02_edit_settings.Rmd](02_edit_settings.Rmd) and leave only the IDs you want. Use `NULL` for every series.
 
 ```{r show-available-series, echo=FALSE, comment=NA}
 dput(series_ids)
 ```
 
-```{r choose-processing-series}
-process_series <- previous_selection$series
-if (is.null(process_series)) series_ids else process_series
-```
-
 ## What time frame do you want to use? {#choose-the-package-processing-period}
 
-To reuse your saved dates, run the code as written. To change them, replace `previous_selection$period` with a start and end such as `c("2030-01-01 00:00:00", "2031-12-31 23:59:59")`. Both endpoints are included and apply to every chosen series in the project clock (`r project_tz_entered`). Use explicit dates for the three-package comparison, or `NULL` to export all dates.
+Set `process_period` in the same private file. Both endpoints are included and apply to every chosen series in the project clock (`r project_tz_entered`). Use explicit dates for the three-package comparison, or `NULL` to export all dates. Save the file, then run this chunk to load your answers.
 
 ```{r choose-processing-selection}
-process_period <- previous_selection$period
-if (is.null(process_period)) "All recorded dates" else process_period
+load_local_settings(filename = "02_edit_settings.Rmd")
+tibble::lst(process_series, process_period)
 ```
 
-Run the chunk below to save your answers. `01c_` saves the chosen series and `02_` exports their readings within your date range. To change either answer later, rerun `01c_` and then `02_`.
+Run the chunk below to save the chosen series. `02_` exports their readings within your date range. To change either answer later, edit the private settings file and rerun `01c_` and `02_`.
 
 ```{r save-reviewed-readings}
 selection <- package_input_selection(process_series, process_period, project_tz)

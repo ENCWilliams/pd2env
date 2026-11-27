@@ -11,5 +11,7 @@
 !/templates/
 /templates/*
 !/templates/00a_edit_settings.Rmd
+!/templates/02_edit_settings.Rmd
 /00a_edit_settings.Rmd
+/02_edit_settings.Rmd
 /00a_project_settings.Rmd

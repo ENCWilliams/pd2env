@@ -9,7 +9,7 @@
 | File | Contents |
 |---|---|
 | `precleaned_data.rds`, `precleaned_data.csv` | Long observations with typed R timestamps or explicit fixed-offset CSV timestamps |
-| `processing_selection.rds` | Tree/organ series and inclusive processing dates chosen after QC. A `NULL` series choice includes every series listed by `01b_`. A `NULL` period includes all dates. |
+| `processing_selection.rds` | Record of the tree/organ series and inclusive processing dates loaded from `02_edit_settings.Rmd` at the last `01c_` save. A `NULL` series choice includes every series listed by `01b_`. A `NULL` period includes all dates. |
 | `precleaning_settings.csv` | Format version, site, timezone, retained error flags and the record of zero handling |
 | `precleaning_status.csv` | Row counts and status by series, including empty or failed series |
 | `series_manifest.csv`, `deployment_manifest.csv` | Series identity and deployment metadata |
@@ -25,7 +25,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-Choose `process_series` and `process_period` together at the end of `01c_`, then select `package_outputs` at the top of `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. The original `01b_` files retain all series. `01c_` saves the full observed histories of the chosen series. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
+After the site-wide `01c_` review, edit and save `process_series`, `process_period` and `package_outputs` in your private `02_edit_settings.Rmd`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. The original `01b_` files retain all series. `01c_` saves the full observed histories of the chosen series. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
@@ -82,8 +82,8 @@ Project-defined R names use lowercase. Checkpoint format version 3 records that 
 | Deployment dates or reviewed starts, with the same sensor roster | `01b_` onward |
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
 | Retained error flags (`errflag_keep`) | `01b_` onward |
-| `package_outputs` | `02_` |
-| `process_series` or `process_period` | Rerun `01c_` with the [new series and time frame](../01c_qaqc_precleaning.Rmd#finish-qc-and-choose-the-study-data), then `02_` and the chosen processing routes. |
+| `package_outputs` in `02_edit_settings.Rmd` | `02_` |
+| `process_series` or `process_period` in `02_edit_settings.Rmd` | Save the settings, then rerun `01c_` with the [new series and time frame](../01c_qaqc_precleaning.Rmd#finish-qc-and-choose-the-study-data), then `02_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |

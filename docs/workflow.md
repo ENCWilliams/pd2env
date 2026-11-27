@@ -36,8 +36,8 @@ flowchart TD
     settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower precipitation across the record"]
-    qc --> checkpoint["Choose series and one shared period<br/>Save readings for the selected series"]
-    checkpoint --> choose["02_ Choose package formats and apply the series and dates<br/>Review coverage and export status"]
+    qc --> checkpoint["Save series and dates in private 02_edit_settings<br/>Save readings for the selected series"]
+    checkpoint --> choose["02_ Read private package formats, series and dates<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Observed times, mm"]
     choose --> dinput["dendrometeR input<br/>Instrument grid, µm"]
@@ -109,7 +109,7 @@ flowchart TD
     raw --> signal["Review sensor ranges, TOMST span limits, annual coverage and gap counts<br/>Inspect one full-record raw trace per tree and organ"]
     precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
     context -.-> signal
-    signal --> study["Choose which series to move forward with<br/>Choose one time frame for all selected series"]
+    signal --> study["In private 02_edit_settings<br/>Choose series and one shared time frame"]
     study --> has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]

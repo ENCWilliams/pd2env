@@ -227,8 +227,8 @@ Each notebook from `00b_` through `05_` also has a `code_folding` setting at the
 - **`00b_load_and_check_settings.Rmd`** loads and checks the settings you saved in `00a_`.
 - **`01a_resolve_same_date_duplicates.Rmd`** uses the `review-saved-cases` chunk in RStudio to confirm a sensor’s identity or choose which export to keep or exclude when a case needs review.
 - **`01b_merge_full_series.Rmd`** uses the error flags and deployment settings you chose in `00a_`.
-- **`01c_qaqc_precleaning.Rmd`** — After reviewing the site-wide traces and gap summary, choose the series to move forward with (`process_series`) and their shared time frame (`process_period`).
-- **`02_format_package_inputs.Rmd`** — `package_outputs` selects which package input formats to write.
+- **`01c_qaqc_precleaning.Rmd`** — After reviewing the site-wide traces and gap summary, choose `process_series` and `process_period` in your private `02_edit_settings.Rmd`.
+- **`02_format_package_inputs.Rmd`** — `package_outputs` in the same private `02_edit_settings.Rmd` selects which input formats to write.
 - **`03a_treenetproc.Rmd`** — `tol_jump`, `tol_out`, `lowtemp`, `frost_thr` and `interpol` control L2 cleaning. `grow_seas_tol` sets the threshold for season timing. `plot_l1_diagnostics` controls alignment plots, `review_tree`, `review_year` and `review_months` select cleaning close-ups, and `plot_years` selects the years shown in summary figures.
 - **`03b_dendRoAnalyst.Rmd`** — `fill_dendroanalyst_gaps` enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
 - **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` defaults to `TRUE`. Gapped series go through `fill_gaps()` with native defaults before stem-cycle phase detection.
