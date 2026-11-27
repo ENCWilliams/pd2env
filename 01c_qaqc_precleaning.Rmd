@@ -450,7 +450,9 @@ timestamp_gaps$summary %>%
 
 ## Choose series for closer review {#choose-review-series}
 
-By default the plots include every series. To narrow the review, paste the list below over `series_ids` and leave the names you want to plot.
+By default the plots include every series. If you would like to more closely inspect likely series but drop clearly unusable series from the exploratory plots and tables, paste the list below in place of `series_ids` and delete any streams you want to omit from the plots. The logic is to make those streams you are interested in more easily reviewable by removing plots and data about streams you plan to discard anyway.
+
+After editing the list, run `choose-review-series` and `prepare-review-diagnostics`, then rerun any diagnostics through [Flatlines and displacement variation](#raw-signal-descriptive-summary). The chunk prints their report folder. You can add IDs back before making the final QC decisions below.
 
 ```{r list-review-series, echo=FALSE, comment=NA}
 dput(series_ids)
@@ -458,10 +460,11 @@ dput(series_ids)
 
 ```{r choose-review-series}
 # Choose which series to plot together while you review their data.
-review_series <- series_ids
+review_series <- c("701t", "702t", "703t", "705t",
+"708t", "709t", "710t")
 ```
 
-After editing the list, run `choose-review-series` and `prepare-review-diagnostics`, then rerun any diagnostics through [Flatlines and displacement variation](#raw-signal-descriptive-summary). The chunk prints their report folder. You can add IDs back before making the final QC decisions below.
+
 
 ```{r prepare-review-diagnostics}
 unknown_ids <- setdiff(review_series, series_ids)
@@ -515,7 +518,7 @@ for (plot_year in sort(unique(year(review_signal$ts)))) {
 
 ## Displacement change from each series’ first reading {#change-from-each-series-starting-reading}
 
-Each series starts at zero at its first reading of the year or, for the full-record plot, its first reading overall. The signed change in µm includes sensor jumps and flagged readings. Each line ends with its tree/organ ID.
+Each series starts at zero at its first reading of the year or, for the full-record plot, its first reading overall. The signed change in µm includes sensor jumps and flagged readings. Each line ends with a label displaying its tree/organ ID.
 
 ```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
 change_periods <- c(as.character(sort(unique(year(review_signal$ts)))), if (nrow(review_signal)) "full_record")
