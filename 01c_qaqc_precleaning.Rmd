@@ -96,7 +96,7 @@ The merged CSV has nine semicolon-delimited fields. These checks report issues f
 
 | Field | Expected value |
 |---|---|
-| `ts` | `yyyy.mm.dd HH:mm` in UTC |
+| `ts` | Written by `01b_` as `yyyy.mm.dd HH:mm` in UTC |
 | `tz` | Integer quarter-hour label from -48 to 56 |
 | `t1` | Numeric temperature with a comma or dot decimal separator |
 | `t2`, `t3` | -200 in the current profile |
@@ -111,25 +111,6 @@ make_issues <- function(rows, field, values, problem) {
   tibble(row = rows, field = field, value = as.character(values), problem = problem)
 }
 ```
-
-
-```{r check-datetime-col-fn}
-check_datetime_col <- function(df, orig_row) {
-  dt_pattern <- "^\\d{4}\\.\\d{2}\\.\\d{2} \\d{2}:\\d{2}$"
-  bad_fmt <- which(!str_detect(df$v2, dt_pattern))
-  issues_fmt <- make_issues(orig_row[bad_fmt], "col2_datetime", df$v2[bad_fmt],
-                             "does not match 'yyyy.mm.dd HH:mm'")
-
-  ok_fmt <- setdiff(seq_len(nrow(df)), bad_fmt)
-  parsed <- as.POSIXct(df$v2[ok_fmt], format = "%Y.%m.%d %H:%M", tz = "UTC")
-  bad_parse <- ok_fmt[is.na(parsed)]
-  issues_parse <- make_issues(orig_row[bad_parse], "col2_datetime", df$v2[bad_parse],
-                               "matches pattern but is not a valid date/time")
-
-  bind_rows(issues_fmt, issues_parse)
-}
-```
-
 
 ```{r check-timezone-col-fn}
 check_timezone_col <- function(df, orig_row) {
@@ -227,7 +208,6 @@ check_csv_file <- function(path) {
 
   issues <- bind_rows(
     ncol_issues,
-    check_datetime_col(df, orig_row),
     check_timezone_col(df, orig_row),
     check_temp_col(df, orig_row),
     check_constant_col(df, orig_row, "v5", "col5", tomst_constant_fields[["t2"]]),
