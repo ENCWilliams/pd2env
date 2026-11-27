@@ -7,11 +7,11 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Use this stage to review the full site record, write the shared precleaned checkpoint and choose the series and dates for `02_`. The checks, raw-signal plots and gap summaries are project code.
+Use this notebook to decide which trunk and branch records cover and have reliable data for the period you want to study. The plots and tables help you spot gaps, sudden jumps, and long stretches when a sensor recorded the same value. After reviewing the records, you can set aside any series you consider unusable. The notebook saves the reviewed readings and your choice of trees, trunks or branches, and dates so each R package starts from the same observations.
 
 **How to run this stage in RStudio**
 
-- **For a first review**, use the green arrow on each chunk in order. Review coverage and the raw plots before choosing whole-series exclusions. Then write the checkpoint and [choose the series and dates](#choose-the-package-processing-period) for `02_`. Run that final chunk to save your choices.
+- **For a first review**, run the chunks in order. Scan the [metadata table](#informational-data-review), then use the [structural and signal review](#structural-and-signal-review) to inspect measurement problems, coverage, gaps and flatlines before choosing whole-series exclusions. Write the checkpoint and [choose the series and dates](#choose-the-package-processing-period) for `02_`.
 - **For a full run**, choose **Knit** to write the checkpoint and an HTML QC report in a fresh R session. Choose **Run All** to write the checkpoint and inspect the results in your current session. Both apply the whole-series exclusions written in this notebook. For the optional single-day weather plot, run its chunk after the full-record plots.
 
 ```{r setup, message=FALSE, warning=FALSE}
@@ -90,43 +90,26 @@ series_for_file <- set_names(series_manifest$series_id, series_manifest$file)
 cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 ```
 
-## Structural checks
+## Read the series files for review {#structural-checks}
 
-The merged CSV has nine semicolon-delimited fields. These checks report issues for review.
-
-| Field | Expected value |
-|---|---|
-| `ts` | Written by `01b_` as `yyyy.mm.dd HH:mm` in UTC |
-| `tz` | Integer quarter-hour label from -48 to 56 |
-| `t1` | Numeric temperature with a comma or dot decimal separator |
-| `t2`, `t3` | -200 in the current profile |
-| `value` | Signed integer dendrometer reading |
-| `ch8` | 206 in the current profile |
-| `errflag` | Integer. Unexpected codes are reported for review. |
-
-Run the checks below, then review the results under **Review formatting issues**.
+Each merged CSV contains nine semicolon-delimited fields. In order, they are the index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. Sensor T1 supplies the treenetproc frost reference, and displacement supplies all three package inputs.
 
 ```{r make-issues-fn}
-make_issues <- function(rows, field, values, problem) {
-  tibble(row = rows, field = field, value = as.character(values), problem = problem)
+make_issues <- function(rows, field, values, problem, review = "structural") {
+  tibble(row = rows, field = field, value = as.character(values), problem = problem, review = review)
 }
 ```
 
 ```{r check-timezone-col-fn}
-check_timezone_col <- function(df, orig_row) {
+check_timezone_col <- function(df, orig_row, expected_code) {
   v3 <- parse_strict_integer(df$v3)
-  bad_na <- which(is.na(v3))
-  issues_na <- make_issues(orig_row[bad_na], "col3", df$v3[bad_na],
-                            "not an integer")
-
-  # Odd labels are valid for offsets with 45-minute increments.
-  bad_range <- which(!is.na(v3) &
-    (v3 < tomst_tz_label_range[1] | v3 > tomst_tz_label_range[2]))
-  issues_range <- make_issues(orig_row[bad_range], "col3", v3[bad_range],
-                             paste0("expected a quarter-hour offset in ",
-                                    paste(tomst_tz_label_range, collapse = "..")))
-
-  bind_rows(issues_na, issues_range)
+  reason <- case_when(
+    is.na(v3) ~ "not an integer",
+    !between(v3, tomst_tz_label_range[1], tomst_tz_label_range[2]) ~ "outside the TOMST time-zone range",
+    v3 != expected_code ~ paste("differs from site code", expected_code)
+  )
+  bad <- which(!is.na(reason))
+  make_issues(orig_row[bad], "col3", df$v3[bad], reason[bad], review = "informational")
 }
 ```
 
@@ -144,7 +127,7 @@ check_constant_col <- function(df, orig_row, col, field_label, expected) {
   v <- suppressWarnings(as.numeric(df[[col]]))
   bad <- which(is.na(v) | v != expected)
   make_issues(orig_row[bad], field_label, df[[col]][bad],
-              paste0("expected ", expected))
+              paste0("expected ", expected), review = "informational")
 }
 ```
 
@@ -161,13 +144,13 @@ check_errflag_col <- function(df, orig_row) {
   v9 <- parse_strict_integer(df$v9)
   bad_na <- which(is.na(v9))
   issues_na <- make_issues(orig_row[bad_na], "col9", df$v9[bad_na],
-                            "not an integer")
+                            "not an integer", review = "informational")
 
   unexpected <- which(!is.na(v9) & !(v9 %in% tomst_recognized_errflags))
-  issues_unexpected <- make_issues(orig_row[unexpected], "col9", v9[unexpected],
+  issues_unexpected <- make_issues(orig_row[unexpected], "col9", df$v9[unexpected],
                                     paste0("value not in known set {",
                                            paste(tomst_recognized_errflags, collapse = ","),
-                                           "} - note only, verify if new/valid"))
+                                           "} - note only, verify if new/valid"), review = "informational")
 
   bind_rows(issues_na, issues_unexpected)
 }
@@ -176,7 +159,7 @@ check_errflag_col <- function(df, orig_row) {
 For each file, count the fields first so a misplaced delimiter cannot shift every column. Rows with nine fields then go through the individual checks.
 
 ```{r check-csv-file-fn}
-check_csv_file <- function(path) {
+check_csv_file <- function(path, expected_code) {
   raw <- readLines(path, warn = FALSE)
   raw <- raw[nzchar(raw)]  # drop blank lines
 
@@ -208,7 +191,7 @@ check_csv_file <- function(path) {
 
   issues <- bind_rows(
     ncol_issues,
-    check_timezone_col(df, orig_row),
+    check_timezone_col(df, orig_row, expected_code),
     check_temp_col(df, orig_row),
     check_constant_col(df, orig_row, "v5", "col5", tomst_constant_fields[["t2"]]),
     check_constant_col(df, orig_row, "v6", "col6", tomst_constant_fields[["t3"]]),
@@ -218,22 +201,21 @@ check_csv_file <- function(path) {
   )
 
   list(n_rows = length(raw), n_cols_mode = ncol_mode,
-       ok = nrow(issues) == 0, issues = issues)
+       ok = !any(issues$review == "structural"), issues = issues)
 }
 ```
 
 ```{r batch-check-csv-fn}
-batch_check_csv <- function(files) {
+batch_check_csv <- function(files, expected_code) {
   if (length(files) == 0) {
     warning("No series files supplied for structural QC.")
     return(invisible(NULL))
   }
 
   results <- map(files, function(f) {
-    tryCatch(check_csv_file(f), error = function(e) {
+    tryCatch(check_csv_file(f, expected_code), error = function(e) {
       list(n_rows = NA, n_cols_mode = NA, ok = FALSE,
-           issues = tibble(row = NA_integer_, field = "file",
-                           value = "", problem = conditionMessage(e)))
+           issues = make_issues(NA_integer_, "file", "", conditionMessage(e)))
     })
   })
 
@@ -243,7 +225,7 @@ batch_check_csv <- function(files) {
       n_rows      = res$n_rows,
       n_cols_mode = res$n_cols_mode,
       ok          = res$ok,
-      n_issues    = nrow(res$issues)
+      n_issues    = sum(res$issues$review == "structural")
     )
   })
 
@@ -253,7 +235,7 @@ batch_check_csv <- function(files) {
 }
 ```
 
-For a closer look at one file, `print_issues(report, file_name)` shows its individual problems after the report has run. The next two functions shorten long lists of affected rows for the summary.
+For a closer look at one file, `print_issues(report, file_name)` shows its individual findings and their review category. In `report`, `ok` and `n_issues` refer to structural file and measurement checks. The next two functions shorten long lists of affected rows.
 
 ```{r print-issues-fn}
 print_issues <- function(report, file_name) {
@@ -262,7 +244,7 @@ print_issues <- function(report, file_name) {
   if (nrow(report$issues[[i]]) == 0) {
     cat(file_name, ": no issues found\n")
   } else {
-    cat(file_name, ": ", nrow(report$issues[[i]]), " issue(s)\n", sep = "")
+    cat(file_name, ": ", nrow(report$issues[[i]]), " finding(s)\n", sep = "")
     print(report$issues[[i]])
   }
 }
@@ -307,17 +289,19 @@ compact_row_ranges <- function(rows, max_runs = 10) {
 }
 ```
 
-### Review formatting issues
+### Summarize the field checks
 
-The summary groups problems by file and field. Use the example and row ranges to locate repeated problems in the series file.
+The file scan records the row, field, value and reason for each finding. The structural summary groups these by file and field so the affected readings are easy to locate.
 
 ```{r data-format-check-report}
-report <- batch_check_csv(files)
+report <- batch_check_csv(files, logger_tz_code)
 
-issues_summary <- report %>%
+findings <- report %>%
   select(file, issues) %>%
-  unnest(issues) %>%
-  as_tibble() %>%
+  unnest(issues)
+
+issues_summary <- findings %>%
+  filter(review == "structural") %>%
   group_by(file, field) %>%
   summarise(
     n_issues        = n(),
@@ -328,20 +312,79 @@ issues_summary <- report %>%
     .groups = "drop"
   )
 
-if (nrow(issues_summary) == 0) {
-  cat("No structural issues found in any file. No report generated.\n")
+write_csv(issues_summary, report_path("structural_issues_summary.csv"))
+```
+
+# Informational data review
+
+Each row is one tree/organ stream. The logger's time-zone label should match the site's quarter-hour code (`r logger_tz_code` for `r project_tz_entered`). The unused temperature channels should read `r tomst_constant_fields[["t2"]]` for T2 and `r tomst_constant_fields[["t3"]]` for T3. The expected sensor code is `r tomst_constant_fields[["ch8"]]`. Recognized error flags are `r paste(tomst_recognized_errflags, collapse = ", ")`, so a retained, recognized nonzero flag passes this check.
+
+Each percentage gives the share of checked readings with a missing, unreadable or unexpected value in that field. **0%** means every checked reading matched, and a dash means the check was unavailable. The denominator includes every row with exactly nine columns, even when a field is blank. The package routes use the same retained readings after this review.
+
+```{r review-logger-metadata}
+metadata_fields <- c(col3 = "time_zone", col5 = "t2", col6 = "t3",
+                     col8 = "sensor_code", col9 = "error_flag")
+metadata_details <- findings %>%
+  filter(review == "informational") %>%
+  transmute(series_id = unname(series_for_file[file]), field = unname(metadata_fields[field]),
+            value = na_if(value, ""), reason = problem) %>%
+  count(series_id, field, value, reason, name = "readings")
+write_csv(metadata_details, report_path("metadata_unexpected_values.csv"), na = "")
+
+stream_sizes <- report %>%
+  transmute(series_id = unname(series_for_file[file]),
+            rows_checked = n_rows - map_int(issues, ~ sum(.x$field == "ncol")))
+
+metadata_summary <- expand_grid(series_id = stream_sizes$series_id, field = unname(metadata_fields)) %>%
+  left_join(stream_sizes, by = "series_id") %>%
+  left_join(count(metadata_details, series_id, field, wt = readings, name = "unexpected"),
+            by = c("series_id", "field")) %>%
+  mutate(pct = 100 * coalesce(unexpected, 0L) / na_if(rows_checked, 0L)) %>%
+  pivot_wider(id_cols = c(series_id, rows_checked), names_from = field,
+              names_prefix = "pct_", values_from = pct)
+write_csv(metadata_summary, report_path("metadata_review_summary.csv"))
+
+metadata_summary %>%
+  mutate(across(starts_with("pct_"), ~ case_when(
+    is.na(.x) ~ "—", .x == 0 ~ "0%", .x < 0.01 ~ "<0.01%", .default = sprintf("%.2f%%", .x)
+  ))) %>%
+  knitr::kable(col.names = c("Stream", "Rows checked", "Time zone", "T2", "T3", "Sensor code", "Error flag"),
+               caption = "Percentage of checked readings with an unexpected value")
+```
+
+```{r error-flag-check-report}
+
+flag_report <- map_dfr(files, function(f) {
+  read_delim(f, delim = ";", col_names = FALSE, col_types = cols_only(X9 = col_double())) %>%
+    count(errflag = X9, name = "n") %>%
+    mutate(file = basename(f), nonzero_rows = sum(n[!is.na(errflag) & errflag != 0]), .before = 1)
+}) %>%
+  complete(nesting(file, nonzero_rows), errflag = c(errflag_keep, errflag), fill = list(n = 0L))
+
+write_csv(flag_report, report_path("error_flag_report.csv"))
+```
+
+For a nonzero percentage, the detailed CSV gives the recorded value, the reason it was unexpected and its exact count in that stream. A blank value indicates a missing field. The separate flag report gives each file's nonzero total and counts for every selected or observed code, including zero counts. [Unexpected values and counts](`r file.path("01c_eda_plots_reports", basename(report_path("metadata_unexpected_values.csv")))`) · [Retained flag counts](`r file.path("01c_eda_plots_reports", basename(report_path("error_flag_report.csv")))`)
+
+# Structural and signal review
+
+Use these results to judge which series and dates support the intended package route. With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps before excluding a series.
+
+## File structure and measurement fields
+
+This table locates unreadable or empty files, rows with an unexpected field count, and T1 or displacement values that fail the format check. T1 matters for treenetproc’s frost screening. Displacement supplies the growth and phase calculations.
+
+```{r review-file-structure}
+if (nrow(issues_summary)) {
+  print(issues_summary, n = Inf, width = Inf)
 } else {
-  cat("Issue summary by file and field:\n")
-  print(issues_summary, n = Inf)
-  p <- report_path("structural_issues_summary.csv")
-  fwrite(issues_summary, p)
-  cat("Wrote", basename(p), "to", out_dir, "\n")
+  cat("No file-structure or measurement-format issues found.\n")
 }
 ```
 
 ## Missing values
 
-Count missing fields in each readable file. This catches a missing value in a recorded row. The timestamp check below looks for readings that were never recorded. Check any skipped-file messages before interpreting an empty report.
+The notebook shows missing timestamps, T1 and displacement in recorded rows. The saved missing-field report includes all columns. Check any skipped-file messages before interpreting an empty result. The sampling-grid check below measures gaps between records.
 
 ```{r na-check-report}
 check_na_by_file <- function(f) {
@@ -367,46 +410,17 @@ na_report <- map_dfr(files, check_na_by_file)
 if (nrow(na_report) == 0) {
   cat("No NAs found in any file. No report generated.\n")
 } else {
-  cat("Files with NA values:\n")
-  print(na_report, n = Inf)
+  measurement_na <- filter(na_report, column %in% c("v2", "v4", "v7"))
+  if (nrow(measurement_na)) {
+    print(measurement_na, n = Inf)
+  } else {
+    cat("Missing fields occur only in logger metadata.\n")
+  }
   p <- report_path("na_report.csv")
   fwrite(na_report, p)
   cat("Wrote", basename(p), "to", out_dir, "\n")
 }
 
-```
-
-## Error flags
-
-Each row represents one tree/organ file from `01b_`. The `nonzero_rows` column counts all readings with a nonzero flag. Each selected or observed nonzero code has its own column. For example, `flag_151` counts readings with flag 151 and shows zero in files where it is absent. With the default `errflag_keep <- c(0)`, `nonzero_rows` should be zero for every file. The CSV lists the counts by file and code and includes flag 0 when selected or present. To change which flags are eligible, edit `00a_` and rerun from `01b_`. [Choosing which error flags to keep](templates/00a_edit_settings.Rmd#choosing-which-error-flags-to-keep)
-
-```{r error-flag-check-report}
-
-flag_report <- map_dfr(files, function(f) {
-  read_delim(f, delim = ";", col_names = FALSE, col_types = cols_only(X9 = col_double())) %>%
-    count(errflag = X9, name = "n") %>%
-    mutate(file = basename(f), nonzero_rows = sum(n[errflag != 0]), .before = 1)
-}) %>%
-  complete(nesting(file, nonzero_rows), errflag = c(errflag_keep, errflag), fill = list(n = 0L))
-
-write_csv(flag_report, report_path("error_flag_report.csv"))
-flag_report %>%
-  pivot_wider(names_from = errflag, names_prefix = "flag_", values_from = n) %>%
-  select(-any_of("flag_0")) %>%
-  print(n = Inf, width = Inf)
-
-```
-
-Structural QC recognizes `r paste(tomst_recognized_errflags, collapse = ", ")` and reports other codes for review. The displacement plots mark retained nonzero flags, and the descriptive tables compare all available displacement readings with flag-0 readings.
-
-## Point dendrometer timezone labels
-
-`01b_` checks the point dendrometer's quarter-hour labels against `logger_tz_code`. Measurement timestamps stay in UTC until checkpoint formatting.
-
-```{r timezone-qc-report}
-cat("Timezone-label QC ran in 01b_ on serial-named resolved downloads before ",
-    "deployment segments were combined into physical series. See 01b_merge_reports/.\n",
-    sep = "")
 ```
 
 ## Raw signal
@@ -858,11 +872,11 @@ if (nrow(gaps) == 0) {
 }
 ```
 
-## Raw-signal descriptive summary
+## Flatlines and displacement variation {#raw-signal-descriptive-summary}
 
 These tables describe available readings by series, once using all nonmissing readings and once using only zero-flag readings. Review them with the raw traces and missingness reports before setting exclusions.
 
-Displacement summaries and `diff_sd` use micrometres. `diff_sd` describes variability between successive available readings. `longest_flat_run` counts identical values in successive available rows; consult the gap report for timestamp continuity. Daily amplitudes use each project-local day's available maximum minus minimum, including partial days.
+Displacement summaries and `diff_sd` use micrometres. `diff_sd` describes variability between successive available readings. `longest_flat_run` is a count of consecutive identical displacement values among the available readings. Equal readings on either side of a gap can belong to the same run. Check the timestamps and raw trace before interpreting that count as a continuous flatline. Daily amplitudes use each project-local day's available maximum minus minimum, including partial days.
 
 Both complete tables are printed and saved as `raw_signal_qc_all.csv` and `raw_signal_qc_clean.csv`, using the shared report prefix and date suffix. They replace the earlier suspect-only reports.
 
@@ -909,7 +923,7 @@ write_csv(raw_qc_clean, report_path("raw_signal_qc_clean.csv"))
 cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
 ```
 
-## Reviewed series exclusions
+# Reviewed series exclusions
 
 ![Stage 01c separates the reviewer’s decision about an entire series from the rules applied to individual readings.](docs/01c_precleaning_decisions.png)
 

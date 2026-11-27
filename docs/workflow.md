@@ -103,9 +103,10 @@ The final optional section of `01b_` compares duplicates and gaps in each downlo
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
-    raw["01c_ Review tree and organ series from 01b_<br/>Count nonzero flags per file, check structure and gaps<br/>Review annual coverage alongside displacement traces"]
+    raw["01c_ Review retained logger metadata<br/>One row per stream with the percentage unexpected in each field"]
+    raw --> signal["Review file structure and measurement fields<br/>Compare annual coverage, gaps and flatlines with the displacement traces"]
     rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show rain in a narrow strip below each trace on its date axis"]
-    raw --> exclude{"Exclude the series<br/>on QC grounds?"}
+    signal --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
     exclude -->|Yes| record["Record the excluded series and reason"]
     exclude -->|No| has{"Displacement or T1 present?"}

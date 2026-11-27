@@ -3,6 +3,7 @@ suppressPackageStartupMessages({
   library(data.table)
 })
 source("helpers_raw_data.R")
+source("helpers_precleaning.R")
 
 read_qc_chunk <- function(label) {
   lines <- readLines("01c_qaqc_precleaning.Rmd", warn = FALSE)
@@ -26,7 +27,7 @@ check_integer_fields <- function() {
                                     "not-numeric", "", NA, "Inf", "NaN", "2147483648")))))
 
   checks <- list(
-    check_timezone_col(data.frame(v3 = "-31.5"), 7L),
+    check_timezone_col(data.frame(v3 = "-31.5"), 7L, -32L),
     check_measurement_col(data.frame(v7 = "100.5"), 7L),
     check_errflag_col(data.frame(v9 = "34.5"), 7L)
   )
@@ -34,8 +35,9 @@ check_integer_fields <- function() {
             all(vapply(checks, function(x) x$row == 7L && x$problem == "not an integer",
                        logical(1))))
   stopifnot(nrow(check_measurement_col(data.frame(v7 = c("-100", "0", "100")), 1:3)) == 0L,
-            nrow(check_timezone_col(data.frame(v3 = c("-48", "23", "56")), 1:3)) == 0L,
-            nrow(check_timezone_col(data.frame(v3 = c("-49", "57")), 1:2)) == 2L)
+            identical(check_timezone_col(data.frame(v3 = c("-48", "23", "56")), 1:3, 23L)$problem,
+                      rep("differs from site code 23", 2)),
+            nrow(check_timezone_col(data.frame(v3 = c("-49", "57")), 1:2, 23L)) == 2L)
   flags <- check_errflag_col(data.frame(v9 = c("0", "1", "34", "151", "999")), 1:5)
   stopifnot(nrow(flags) == 1L, flags$row == 5L, flags$value == "999",
             grepl("note only", flags$problem, fixed = TRUE))
@@ -52,13 +54,15 @@ check_manifest_roster <- function() {
   )
   writeLines(rows, path)
   write_csv(tibble(series_id = "demo", site_id = "synthetic", tree_id = "tree_A",
-                   organ = "trunk", file = basename(path)),
+                   organ = "trunk", file = basename(path), errflag_keep = "0;34"),
             file.path(work, "series_manifest.csv"))
   writeLines("unlisted malformed measurements", file.path(work, "series_stale_full_series.csv"))
 
   env <- new.env(parent = globalenv())
   env$full_series_dir <- work
   env$out_dir <- work
+  env$errflag_keep <- c(0, 34)
+  env$logger_tz_code <- -32L
   eval(read_qc_chunk("discover-files"), envir = env)
   stopifnot(identical(env$files, path))
   env$report_path <- function(filename) file.path(work, filename)
@@ -68,7 +72,7 @@ check_manifest_roster <- function() {
   stopifnot(env$report$ok, env$report$n_issues == 0L,
             identical(names(env$report), c("file", "n_rows", "n_cols_mode", "ok", "n_issues", "issues")),
             nrow(env$issues_summary) == 0L, identical(before, tools::md5sum(path)),
-            !file.exists(file.path(work, "structural_issues_summary.csv")))
+            nrow(read_csv(file.path(work, "structural_issues_summary.csv"), show_col_types = FALSE)) == 0L)
 
   rows[2] <- sub(";101;", ";101.5;", rows[2], fixed = TRUE)
   writeLines(rows, path)
@@ -82,7 +86,7 @@ check_manifest_roster <- function() {
             summary$n_issues == 1L, summary$n_rows_affected == 1L)
 
   writeLines("no delimiters", path)
-  malformed <- check_csv_file(path)
+  malformed <- check_csv_file(path, env$logger_tz_code)
   stopifnot(!malformed$ok, malformed$n_cols_mode == 1L,
             malformed$issues$problem == "expected 9 fields, found 1")
 }
