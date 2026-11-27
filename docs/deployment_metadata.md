@@ -56,7 +56,7 @@ Capitalization, spaces, hyphens and underscores are ignored when recognizing the
 
 ### Choose streams for a run
 
-`01a_`–`01c_` reconcile and preclean the available site streams. At the end of `01c_`, set `process_series` to the series IDs needed for the current run, for example `c("tree_01t", "tree_07t")`, or leave it `NULL` to export every retained series. `02_` applies this selection when writing package inputs; the deployment CSV and shared checkpoint retain the other streams. Use `series_to_exclude` in `01c_` for reviewed QC exclusions. [Package-input selection](precleaned_data.md#package-formatting)
+`01a_`–`01c_` reconcile and preclean the available site streams. At the end of `01c_`, set `process_series` to the series IDs needed for the current run, for example `c("tree_01t", "tree_07t")`, or leave it `NULL` to export every retained series. `01c_` saves readings for the selected series. `02_` applies the shared date range. The deployment CSV and `01b_` files retain the site-wide record. [Package-input selection](precleaned_data.md#package-formatting)
 
 After adding deployments, rerun `00b_` through `01c_` to prepare their available readings, then `02_` and the chosen processing route. After changing `process_series`, save the selection in the final `01c_` chunk and rerun `02_` onward.
 

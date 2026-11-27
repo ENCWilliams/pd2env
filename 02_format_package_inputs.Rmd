@@ -37,7 +37,7 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
 
 ## Format the selected inputs
 
-This stage reads the series and processing period saved with the `01c_` checkpoint. Selection happens before widening and gridding; `NULL` retains all series or dates. Raw QA and the shared checkpoint stay complete. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+This stage reads the series saved by `01c_` and applies the selected date range before widening or gridding. A `NULL` period uses all recorded dates. dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
 For a multi-year comparison, export one continuous period across the winter so each route receives the preceding growing season. The shorter stem-cycle view is chosen later in `04_`.
 

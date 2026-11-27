@@ -12,7 +12,7 @@ flowchart TD
     accTitle: Appendix A. From TOMST downloads to package comparisons
     raw["Raw TOMST downloads<br/>and site deployment records"] --> setup["00a_ Configure the site<br/>00b_ Validate settings and deployments"]
     setup --> verify["01a_ Verify and select downloads"]
-    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review the site, save the checkpoint and choose series and dates"]
+    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review all series and choose the series and dates to use"]
     prep --> fmt["02_ Apply the selected series and dates<br/>Export inputs for each package"]
     fmt --> tree["03a_ treenetproc<br/>Reviewed growth"]
     fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
@@ -36,7 +36,7 @@ flowchart TD
     settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower precipitation across the record"]
-    qc --> checkpoint["Save the dendrometer checkpoint<br/>Choose series and dates for export"]
+    qc --> checkpoint["Choose series and one shared period<br/>Save readings for the selected series"]
     checkpoint --> choose["02_ Choose package formats and apply the series and dates<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Observed times, mm"]
@@ -109,14 +109,12 @@ flowchart TD
     raw --> signal["Review sensor ranges, TOMST span limits, annual coverage and gap counts<br/>Inspect one full-record raw trace per tree and organ"]
     precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
     context -.-> signal
-    signal --> shortlist["Choose review series and revisit their individual traces<br/>Compare overlays, gap timing and flatlines"]
-    shortlist --> exclude{"Exclude the series<br/>on QC grounds?"}
-    exclude -->|Yes| record["List the series in excluded_series.csv<br/>Record the reason beside the notebook selection"]
-    exclude -->|No| has{"Displacement or T1 present?"}
+    signal --> study["Choose which series to move forward with<br/>Choose one time frame for all selected series"]
+    study --> has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
-    keep --> saved["Save reviewed readings and per-series status<br/>Then choose study series and dates"]
-    class exclude,has decision
+    keep --> saved["Save selected series and their status<br/>02_ applies the shared date range"]
+    class has decision
     class saved output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26

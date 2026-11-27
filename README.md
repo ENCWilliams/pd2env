@@ -39,7 +39,7 @@ RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools4
 |---|---|
 | [01a Resolve downloads](01a_resolve_same_date_duplicates.Rmd) | Review sensor identity and select downloads |
 | [01b Merge histories](01b_merge_full_series.Rmd) | Reconcile readings and assign deployments |
-| [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Review signal, flags, gaps and exclusions; save the shared checkpoint |
+| [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Review site-wide signals, flags and gaps, then choose the series and dates for processing |
 | [02 Format package inputs](02_format_package_inputs.Rmd) | Export independent inputs for the selected packages |
 
 Stages create their output folders automatically. See [generated folders and contents](docs/output_folders.md).

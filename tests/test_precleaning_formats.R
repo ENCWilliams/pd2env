@@ -87,7 +87,7 @@ check_formats <- function() {
   env$expected_raw_sampling_interval_minutes <- interval
   env$l1_dir <- file.path(work, "03a_L1_output")
   env$series_manifest <- mutate(identity, file = basename(file))
-  env$is_excluded <- FALSE
+  env$processing_selection_file <- file.path(env$precleaned_dir, "processing_selection.rds")
   env$full_series_dir <- work
   env$deployments <- identity
   eval(read_chunk("01c_qaqc_precleaning.Rmd", "save-reviewed-readings"), envir = env)

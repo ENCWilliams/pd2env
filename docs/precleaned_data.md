@@ -1,6 +1,6 @@
 # Shared precleaned data
 
-`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. After reviewing the results, enter any [whole-series QC exclusions](../01c_qaqc_precleaning.Rmd#reviewed-series-exclusions) and run the remaining chunks. If an older private `00a_` lists exclusions, carry those IDs into the review before refreshing the checkpoint. An unknown ID stops the step before any files are copied.
+`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. After reviewing the site-wide traces and gaps, [choose the series and one shared time frame](../01c_qaqc_precleaning.Rmd#finish-qc-and-choose-the-study-data). `01c_` saves the selected series. `02_` applies the dates when formatting package inputs.
 
 ## Checkpoint
 
@@ -9,7 +9,7 @@
 | File | Contents |
 |---|---|
 | `precleaned_data.rds`, `precleaned_data.csv` | Long observations with typed R timestamps or explicit fixed-offset CSV timestamps |
-| `processing_selection.rds` | Tree/organ series and inclusive processing dates chosen after QC. A `NULL` value selects all retained series or all dates. The complete observation checkpoint is independent of this selection. |
+| `processing_selection.rds` | Tree/organ series and inclusive processing dates chosen after QC. A `NULL` series choice includes every series listed by `01b_`. A `NULL` period includes all dates. |
 | `precleaning_settings.csv` | Format version, site, timezone, retained error flags and the record of zero handling |
 | `precleaning_status.csv` | Row counts and status by series, including empty or failed series |
 | `series_manifest.csv`, `deployment_manifest.csv` | Series identity and deployment metadata |
@@ -25,7 +25,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-Choose `process_series` and `process_period` together at the end of `01c_`, then select `package_outputs` at the top of `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. This reduces saved inputs and later processing loads while keeping the raw stages and checkpoint complete. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
+Choose `process_series` and `process_period` together at the end of `01c_`, then select `package_outputs` at the top of `02_`. All three formats and the full record are selected by default. `02_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. The original `01b_` files retain all series. `01c_` saves the full observed histories of the chosen series. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
@@ -39,7 +39,7 @@ All clock labels use `project_tz` and include seconds. treenetproc keeps each se
 
 The dendRoAnalyst runner selects each series' observed measurements from the wide table before its native preparation step. Timestamps contributed only by another series cannot trigger its cadence check. Native preparation recreates missing raw-cadence slots; it does not fill them unless filling is enabled.
 
-Exports preserve measurement gaps within the selected period. Empty, failed, and unselected series remain in manifests and coverage reports. `input_settings.csv` records the package selection plus `process_series`, `process_start`, and `process_end`; missing selection values mean all series or dates. Use `export_coverage.csv` to identify current nonempty treenetproc CSVs, since earlier files may still exist. Its `selected_for_export` field identifies the chosen series; counts and spans describe observations within the selected period. The copied precleaning status still describes the complete checkpoint.
+Exports preserve measurement gaps within the selected period. The series manifest, status and coverage describe the series chosen in `01c_`. The deployment manifest still describes the site. `input_settings.csv` records the package selection plus `process_series`, `process_start`, and `process_end`; missing selection values mean all series or dates. Use `export_coverage.csv` to identify current nonempty treenetproc CSVs, since earlier files may still exist. Its `selected_for_export` field identifies the chosen series; counts and spans describe observations within the selected period. The copied precleaning status still describes the complete checkpoint.
 
 ### Reading the exports
 
@@ -82,12 +82,11 @@ Project-defined R names use lowercase. Checkpoint format version 3 records that 
 | Deployment dates or reviewed starts, with the same sensor roster | `01b_` onward |
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
 | Retained error flags (`errflag_keep`) | `01b_` onward |
-| Excluded series (`series_to_exclude`) | `01c_`, then `02_` and the chosen processing route |
 | `package_outputs` | `02_` |
-| `process_series` or `process_period` | Run the [study selection](../01c_qaqc_precleaning.Rmd#choose-the-package-processing-period) at the end of `01c_`, then rerun `02_` and the chosen processing routes. |
+| `process_series` or `process_period` | Rerun `01c_` with the [new series and time frame](../01c_qaqc_precleaning.Rmd#finish-qc-and-choose-the-study-data), then `02_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
-| Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for timestamp review and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
-| `reso` | Refresh the `01c_` gap diagnostics if used. Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
+| Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
+| `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
 | L2 cleaning settings in `03a_` | Run `treenetproc-settings`, then resume at cleaning and review. Recheck corrections against the new L2. Rerun `04_` to compare the newly reviewed results. |
 | Season threshold (`grow_seas_tol`) in `03a_` | Run `treenetproc-settings`, then the export and season timing section to refresh the metadata and season estimates. |
 | Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04_` for the comparison. For `05_`, also refresh the `03a_` combined export. |
@@ -96,4 +95,4 @@ Project-defined R names use lowercase. Checkpoint format version 3 records that 
 | FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05_` for a new reviewed merge. |
 | `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
 
-`focus_doy_window` adds a diagnostic view. The gap estimate assigns each gap to the window containing its ending timestamp.
+`focus_doy_window` selects the optional seasonal view in `03a_`.

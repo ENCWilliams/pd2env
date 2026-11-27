@@ -32,12 +32,12 @@ output:
 }
 </style>
 
-Use the traces and coverage tables to decide which trunk and branch records are usable. Save the reviewed readings, then choose the series and dates for the package comparison.
+Review the traces and coverage tables, then choose which trunk and branch series to send to `02_` and the date range to use.
 
 # Set up the QC review in RStudio
 
-- **First review.** Run through the site-wide gap table, then [choose series for closer review](#choose-review-series). Revise the list and rerun the diagnostics as needed. [Finish QC](#finish-qc-and-choose-the-study-data) to save your decisions.
-- **Full run.** Both **Knit** and **Run All** save the reviewed readings using the exclusions entered below. **Knit** creates an HTML report in a fresh R session. **Run All** displays results in your current session.
+- **First review.** Run through the site-wide gap table, then [answer the two questions](#finish-qc-and-choose-the-study-data) and run the final save chunk.
+- **Full run.** **Run All** displays the review in RStudio. **Knit** produces an HTML report. Both save the series and dates entered at the end. On the first run, the defaults include all series and dates.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -50,6 +50,7 @@ library(here)         # project-root-relative paths (anchors on .Rproj file)
 
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
+previous_selection <- list(series = process_series, period = process_period)
 
 source(here("helpers_raw_data.R"))
 source(here("helpers_precleaning.R"))
@@ -65,7 +66,7 @@ theme_set(theme_paper())
 
 ```{r settings-used-here}
 tibble::lst(site_id, project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
-            reso, focus_doy_window, errflag_keep, precleaned_dir, fluxnet_input_file,
+            errflag_keep, precleaned_dir, fluxnet_input_file,
             report_prefix, add_date_suffix)
 ```
 
@@ -180,7 +181,7 @@ The detailed CSV lists each unexpected value, reason and count by stream. A blan
 
 # Review measurements and gaps for all series {#structural-and-signal-review}
 
-Use these results to judge which series and dates support the intended package route(s). With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps before excluding a series.
+Use these results to judge which series and dates support the intended package route(s). With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps when choosing which series to use.
 
 ## Missing fields in recorded rows {#missing-values}
 
@@ -446,331 +447,44 @@ timestamp_gaps$summary %>%
   knitr::kable(digits = 2, col.names = c("Series", "Gaps", "Missing slots", "Missing (%)", "Longest gap (slots)"))
 ```
 
-# Compare the shortlisted series
+# Choose the data for `02_` {#finish-qc-and-choose-the-study-data}
 
-## Choose series for closer review {#choose-review-series}
+## Which series do you want to move forward with?
 
-By default the plots include every series. If you would like to more closely inspect likely series but drop clearly unusable series from the exploratory plots and tables, paste the list below in place of `series_ids` and delete any streams you want to omit from the plots. The logic is to make those streams you are interested in more easily reviewable by removing plots and data about streams you plan to discard anyway.
+To reuse your saved series, run the code as written. To choose a different set, copy the list below over `previous_selection$series` and leave only the IDs you want. Use `NULL` for every series.
 
-After editing the list, run `choose-review-series` and `prepare-review-diagnostics`, then rerun any diagnostics through [Flatlines and displacement variation](#raw-signal-descriptive-summary). The chunk prints their report folder. You can add IDs back before making the final QC decisions below.
-
-```{r list-review-series, echo=FALSE, comment=NA}
+```{r show-available-series, echo=FALSE, comment=NA}
 dput(series_ids)
 ```
 
-```{r choose-review-series}
-# Choose which series to plot together while you review their data.
-review_series <- c("701t", "702t", "703t", "705t",
-"708t", "709t", "710t")
+```{r choose-processing-series}
+process_series <- previous_selection$series
+if (is.null(process_series)) series_ids else process_series
 ```
 
+## What time frame do you want to use? {#choose-the-package-processing-period}
 
+To reuse your saved dates, run the code as written. To change them, replace `previous_selection$period` with a start and end such as `c("2030-01-01 00:00:00", "2031-12-31 23:59:59")`. Both endpoints are included and apply to every chosen series in the project clock (`r project_tz_entered`). Use explicit dates for the three-package comparison, or `NULL` to export all dates.
 
-```{r prepare-review-diagnostics}
-unknown_ids <- setdiff(review_series, series_ids)
-if (!length(review_series) || length(unknown_ids)) {
-  stop("Choose at least one series from the displayed list. Unknown IDs: ", paste(unknown_ids, collapse = ", "))
-}
-review_series <- sort(unique(review_series))
-review_signal <- filter(raw_all, tree_id %in% review_series)
-
-review_dir <- out_dir
-if (!setequal(review_series, series_ids)) {
-  review_dir <- file.path(out_dir, "shortlists", paste(review_series, collapse = "+"))
-  dir.create(review_dir, recursive = TRUE, showWarnings = FALSE)
-}
-cat("Reviewing:", paste(review_series, collapse = ", "), "\nReports:", review_dir, "\n")
+```{r choose-processing-selection}
+process_period <- previous_selection$period
+if (is.null(process_period)) "All recorded dates" else process_period
 ```
 
-## Revisit individual raw traces
-
-When you select a subset, this chunk displays those series’ full-record displacement, sensor temperature and tower precipitation plots again. The first-pass PDF contains every series.
-
-```{r revisit-raw-traces, fig.width=11, fig.height=8.5}
-if (!setequal(review_series, series_ids)) walk(raw_signal_plots[review_series], print)
-```
-
-## Compare raw displacement within each year {#review-series-on-a-shared-scale-by-year}
-
-Each local calendar year has its own y-axis. Compare the timing and magnitude of changes within a year. Each sensor retains its original baseline, so a higher line alone cannot establish tree size or growth.
-
-```{r raw-signal-qc-by-year, fig.width=14, fig.height=6}
-for (plot_year in sort(unique(year(review_signal$ts)))) {
-  year_data <- review_signal %>% filter(year(ts) == plot_year)
-
-  p_year <- ggplot(year_data, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.3) +
-    geom_point(data = filter(year_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
-    scale_color_tree(year_data$tree_id) +
-    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b") +
-    legend_compact() +
-    labs(title = paste("Raw recorded values -", plot_year),
-         subtitle = "Review series on one y-axis with original sensor baselines",
-         caption = "All nonmissing raw readings; black crosses mark nonzero error flags",
-         x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)")
-
-  year_filename <- paste0("00_raw_signal_qc_shared_scale_", plot_year, ".png")
-  ggsave(report_path(year_filename, review_dir), plot = p_year,
-         width = 14, height = 6, dpi = 300)
-  print(p_year)
-}
-```
-
-## Displacement change from each series’ first reading {#change-from-each-series-starting-reading}
-
-Each series starts at zero at its first reading of the year or, for the full-record plot, its first reading overall. The signed change in µm includes sensor jumps and flagged readings. Each line ends with a label displaying its tree/organ ID.
-
-```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
-change_periods <- c(as.character(sort(unique(year(review_signal$ts)))), if (nrow(review_signal)) "full_record")
-
-for (change_period in change_periods) {
-  change_data <- review_signal
-  if (change_period != "full_record") {
-    change_data <- change_data %>% filter(year(ts) == as.integer(change_period))
-  }
-
-  # Start each series at zero within this period, preserving its signed movements.
-  change_data <- change_data %>%
-    arrange(tree_id, ts) %>%
-    group_by(tree_id) %>%
-    mutate(value = value - first(value)) %>%
-    ungroup()
-
-  # Keep nearby labels legible and connect them to the observed endpoints.
-  label_gap <- 0.04 * max(diff(range(change_data$value)), 1)
-  end_labels <- change_data %>%
-    slice_tail(n = 1, by = tree_id) %>%
-    arrange(value) %>%
-    mutate(label_y = accumulate(value, function(previous, current) max(current, previous + label_gap)),
-           label_ts = ts + 0.02 * diff(range(as.numeric(change_data$ts))))
-
-  change_label <- if (change_period == "full_record") "full record" else change_period
-  p_change <- ggplot(change_data, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.3) +
-    geom_point(data = filter(change_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
-    scale_color_tree(change_data$tree_id) +
-    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b %Y") +
-    legend_compact() +
-    geom_hline(yintercept = 0, color = "grey65", linewidth = 0.3) +
-    geom_segment(data = end_labels, aes(xend = label_ts, yend = label_y),
-                 colour = "grey40", linewidth = 0.25) +
-    geom_point(data = end_labels, size = 1.4) +
-    geom_label(data = end_labels, aes(x = label_ts, y = label_y, label = tree_id),
-               hjust = 0, colour = "grey15", fill = "white", linewidth = 0,
-               size = 3.2, label.padding = grid::unit(0.12, "lines")) +
-    guides(colour = "none") +
-    labs(title = paste("Change from each series' first reading -", change_label),
-         subtitle = "Each series starts at 0 at its first available reading in this period",
-         caption = "Signed changes in raw readings; black crosses mark nonzero error flags; retained steps remain",
-         x = paste0("Date (", project_tz, ")"),
-         y = expression("Change from starting reading" ~ "(" * mu * "m)"))
-
-  change_filename <- paste0("00_raw_signal_qc_change_from_start_", change_period, ".png")
-  ggsave(report_path(change_filename, review_dir), plot = p_change,
-         width = 14, height = 6, dpi = 300)
-  print(p_change)
-}
-```
-
-## Plot the missing sampling times {#missing-timestamps-in-the-review-series}
-
-```{r plot-review-timestamp-gaps, fig.width=14, fig.height=5}
-p_native_gaps <- ggplot(filter(timestamp_gaps$spans, tree_id %in% review_series), aes(y = tree_id)) +
-  geom_segment(aes(x = first_ts, xend = last_ts, yend = tree_id),
-               color = "grey70", linewidth = 0.7) +
-  geom_point(data = filter(timestamp_gaps$missing, tree_id %in% review_series), aes(x = ts),
-             shape = 4, size = 2, color = "#B4541E") +
-  geom_point(data = filter(timestamp_gaps$off_grid, tree_id %in% review_series), aes(x = ts),
-             shape = 3, size = 1.5, color = "black") +
-  scale_x_datetime(timezone = project_tz, date_labels = "%b\n%Y") +
-  labs(title = "Missing timestamps at the instrument cadence",
-       subtitle = paste(expected_raw_sampling_interval_minutes, "minute grid within each recorded span"),
-       caption = "Grey lines show recorded spans; orange crosses mark absent timestamps; black plus signs mark off-grid times",
-       x = paste0("Date (", project_tz, ")"), y = "Series")
-
-ggsave(report_path("missing_native_timestamps.png", review_dir), plot = p_native_gaps,
-       width = 14, height = 5, dpi = 300)
-print(p_native_gaps)
-```
-
-## When displacement gaps occur and how long they last {#gaps-between-observations}
-
-The gap length plot shows how much time passed between readings with a dendrometer value. The timeline shows which days those gaps span. Use the `01b_` map to review coverage before the first or after the last reading.
-
-<!-- TODO: Compare the missing-time-slot view from the earlier QC workflow with the instrument-cadence plot above. -->
-
-```{r gap-structure-diagnostics}
-# Measure gaps between distinct displacement timestamps for each review series.
-gaps <- review_signal %>%
-  distinct(tree_id, ts) %>%
-  arrange(tree_id, ts) %>%
-  group_by(tree_id) %>%
-  mutate(prev_ts = lag(ts)) %>%
-  ungroup() %>%
-  filter(!is.na(prev_ts)) %>%
-  mutate(
-    gap_min       = as.numeric(difftime(ts, prev_ts, units = "mins")),
-    # Estimate missing processing-grid slots between readings.
-    missing_slots = floor(gap_min / reso) - 1
-  ) %>%
-  filter(missing_slots > 0)
-
-if (nrow(gaps) == 0) {
-  cat("No gaps with missing", reso, "minute slots between observed readings.\n")
-} else {
-
-  # Gap lengths
-  p_gaplen <- ggplot(gaps, aes(gap_min / 60, tree_id, color = tree_id)) +
-    geom_vline(xintercept = 2.1 * reso / 60, linetype = "dashed",
-               colour = "grey50", linewidth = 0.4) +
-    geom_point(alpha = 0.5, size = 2) +
-    scale_x_log10() +
-    scale_color_tree(gaps$tree_id, guide = "none") +
-    labs(title = "Gap lengths by sensor",
-         subtitle = "One point per gap; dashed line is proc_L1's 2.1 x reso fill limit",
-         x = "Gap length (hours, log scale)", y = NULL)
-
-  ggsave(report_path("07_gap_lengths.png", review_dir), plot = p_gaplen, width = 10, height = 5)
-  cat("Wrote 07_gap_lengths.png to", review_dir, "\n")
-  print(p_gaplen)
-
-  # Expand each gap to all calendar days it spans.
-  missing_days <- gaps %>%
-    transmute(tree_id, start = as_date(prev_ts), end = as_date(ts)) %>%
-    rowwise() %>%
-    mutate(day = list(seq(start, end, by = "day"))) %>%
-    ungroup() %>%
-    unnest(day) %>%
-    distinct(tree_id, day) %>%
-    mutate(year = year(day), doy = yday(day))
-
-  p_missing <- ggplot(missing_days, aes(doy, tree_id)) +
-    geom_tile(fill = "#1A1A1A", height = 0.7) +
-    facet_wrap(~ year, ncol = 1) +
-    scale_x_continuous(limits = c(1, 366), expand = c(0, 0)) +
-    labs(title = "Gaps between observed readings",
-         subtitle = "Processing-grid diagnostic; see 01b_ for complete raw missingness",
-         x = "Day of year", y = NULL)
-
-  ggsave(report_path("08_missingness_timeline.png", review_dir), plot = p_missing,
-         width = 12, height = 7)
-  cat("Wrote 08_missingness_timeline.png to", review_dir, "\n")
-  print(p_missing)
-
-  if (!is.null(focus_doy_window)) {
-    p_missing_focus <- p_missing +
-      coord_cartesian(xlim = focus_doy_window, expand = FALSE) +
-      labs(subtitle = paste("Days with at least one missing interval; focus on days",
-                            paste(focus_doy_window, collapse = "-")))
-    ggsave(report_path("08_missingness_timeline_focus.png", review_dir), plot = p_missing_focus,
-           width = 12, height = 7)
-    cat("Wrote 08_missingness_timeline_focus.png to", review_dir, "\n")
-    print(p_missing_focus)
-  }
-}
-
-gap_summary <- gaps %>%
-  group_by(tree_id) %>%
-  summarise(
-    n_gaps          = n(),
-    total_missing_slots = sum(missing_slots),
-    median_gap_h    = round(median(gap_min) / 60, 2),
-    longest_gap_h   = round(max(gap_min) / 60, 2),
-    focus_window_missing_slots_estimate = if (is.null(focus_doy_window)) {
-      NA_real_
-    } else {
-      sum(missing_slots[yday(ts) >= focus_doy_window[1] &
-                        yday(ts) <= focus_doy_window[2]])
-    },
-    .groups = "drop"
-  ) %>%
-  rename(missing_slots = total_missing_slots)
-
-write_csv(gap_summary, report_path("gap_summary.csv", review_dir))
-if (nrow(gap_summary)) {
-  knitr::kable(gap_summary, col.names = c("Series", "Gaps", "Missing slots", "Median gap (h)", "Longest gap (h)", "Focus window missing slots"))
-}
-```
-
-## Flatlines and displacement variation {#raw-signal-descriptive-summary}
-
-Compare all available displacement readings (`raw_signal_qc_all.csv`) with flag-0 readings (`raw_signal_qc_clean.csv`). Both tables use the project’s [precleaning helpers](helpers_precleaning.R).
-
-**SD of changes** measures variation between successive readings in µm. **Longest flat run** counts consecutive identical readings. A gap can separate two of those readings, so check the trace before interpreting the duration. Daily amplitude is the local day’s maximum minus minimum displacement, including partial days.
-
-```{r raw-signal-qc-table}
-raw_qc_all <- summarize_raw_qc(review_signal, project_tz)
-raw_qc_clean <- summarize_raw_qc(filter(review_signal, errflag == 0), project_tz)
-write_csv(raw_qc_all, report_path("raw_signal_qc_all.csv", review_dir))
-write_csv(raw_qc_clean, report_path("raw_signal_qc_clean.csv", review_dir))
-
-qc_headers <- c("Series", "Readings", "First", "Last", "Net change", "Range", "SD of changes",
-                "Longest flat run", "Median daily amplitude")
-knitr::kable(raw_qc_all, col.names = qc_headers, digits = 4, caption = "All displacement readings")
-knitr::kable(raw_qc_clean, col.names = qc_headers, digits = 4, caption = "Displacement readings with error flag 0")
-```
-
-# Save the reviewed readings and choose the study data {#finish-qc-and-choose-the-study-data}
-
-Use `series_to_exclude` for whole records ruled out during QC. Use `process_series` to choose from the remaining records for this study.
-
-For example, if you rule out three of 13 series during QC, you save ten reviewed series. Choose two for this comparison and the other eight stay available. For a different pair, [change the study selection](#choose-the-package-processing-period) and rerun `02_`. If you change the QC exclusions, apply them and save the readings again.
-
-## Choose whole-series QC exclusions {#reviewed-series-exclusions}
-
-Leave `character()` to keep every series. To exclude whole records, paste the list below over `character()` and leave **only the IDs to exclude**. Add the reason as a comment.
-
-The list includes every series from `01b_`, even if you left some out of the plots. If a sensor was usable until it flatlined, you can keep the series here and choose an earlier study period below.
-
-```{r list-series-for-exclusion, echo=FALSE, comment=NA}
-dput(series_ids)
-```
-
-```{r choose-series-exclusions}
-# List IDs here only when QC rules out their entire record. An empty list keeps every series.
-series_to_exclude <- character()
-series_to_exclude
-```
-
-Run `apply-series-exclusions` as written. It records the exclusions in `excluded_series.csv` and copies the retained series files into `01c_verified_data_files/`. Knit uses the exclusions saved in the notebook.
-
-```{r apply-series-exclusions}
-unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)
-if (length(unknown_exclusions)) {
-  stop("Unknown series_to_exclude IDs: ",
-       paste(shQuote(unknown_exclusions), collapse = ", "),
-       ". Use exact series_id values from series_manifest.csv.", call. = FALSE)
-}
-
-verified_dir <- here("01c_verified_data_files")
-dir.create(verified_dir, showWarnings = FALSE, recursive = TRUE)
-
-file_series <- unname(series_for_file[basename(files)])
-is_excluded <- file_series %in% series_to_exclude
-
-file.copy(files[!is_excluded], file.path(verified_dir, basename(files[!is_excluded])),
-          overwrite = TRUE)
-
-write_csv(filter(series_manifest, !is_excluded), file.path(verified_dir, "series_manifest.csv"))
-excluded_report <- report_path("excluded_series.csv")
-write_csv(filter(series_manifest, is_excluded), excluded_report)
-
-print(paste(sum(!is_excluded), "file(s) copied to", verified_dir))
-cat(sum(is_excluded), "excluded series recorded in", excluded_report, "\n")
-
-```
-
-## Save the series that passed QC {#save-the-series-that-passed-qc}
-
-Run this chunk to save the retained series’ full histories in `01c_precleaned/`. Stage `02_` reads the RDS. The CSV contains the same observations. [Precleaned data files and row rules](docs/precleaned_data.md#checkpoint)
+Run the chunk below to save your answers. `01c_` saves the chosen series and `02_` exports their readings within your date range. To change either answer later, rerun `01c_` and then `02_`.
 
 ```{r save-reviewed-readings}
-# Include the full recorded span of every series kept after QC.
-verified_manifest <- filter(series_manifest, !is_excluded)
-preclean_results <- map(seq_len(nrow(verified_manifest)), function(i) {
+selection <- package_input_selection(process_series, process_period, project_tz)
+unknown_ids <- setdiff(selection$series_ids, series_manifest$series_id)
+if (length(unknown_ids)) stop("Unknown series ID(s): ", paste(unknown_ids, collapse = ", "))
+selected_manifest <- series_manifest
+if (!is.null(selection$series_ids)) {
+  selected_manifest <- filter(series_manifest, series_id %in% selection$series_ids)
+}
+preclean_results <- map(seq_len(nrow(selected_manifest)), function(i) {
   preclean_series_file(
-    file = file.path(full_series_dir, verified_manifest$file[i]),
-    identity = slice(verified_manifest, i), tz = project_tz
+    file = file.path(full_series_dir, selected_manifest$file[i]),
+    identity = slice(selected_manifest, i), tz = project_tz
   )
 })
 precleaned <- bind_rows(empty_precleaned_data(project_tz),
@@ -779,61 +493,21 @@ precleaned <- bind_rows(empty_precleaned_data(project_tz),
 preclean_status <- bind_rows(empty_precleaning_status(),
                             map(preclean_results, "status"))
 
+if (nrow(precleaned) == 0L) stop("No observations remain for the selected series. Check the series and rerun 01c_.")
 dir.create(precleaned_dir, showWarnings = FALSE, recursive = TRUE)
 saveRDS(precleaned, file.path(precleaned_dir, "precleaned_data.rds"))
 precleaned %>%
   mutate(ts = format_project_iso8601(ts, project_tz)) %>%
   write_csv(file.path(precleaned_dir, "precleaned_data.csv"))
 write_csv(preclean_status, file.path(precleaned_dir, "precleaning_status.csv"))
-write_csv(verified_manifest, file.path(precleaned_dir, "series_manifest.csv"))
+write_csv(selected_manifest, file.path(precleaned_dir, "series_manifest.csv"))
 write_csv(deployments, file.path(precleaned_dir, "deployment_manifest.csv"))
 write_csv(
   precleaning_settings(site_id, project_tz, errflag_keep),
   file.path(precleaned_dir, "precleaning_settings.csv")
 )
+saveRDS(list(process_series = selection$series_ids, process_period = process_period), processing_selection_file)
+cat("Saved", nrow(precleaned), "readings from", n_distinct(precleaned$series_id), "series for 02_.\n")
 knitr::kable(preclean_status, col.names = c("Series", "File", "Raw rows", "Flags excluded", "No measurement",
                                            "Retained rows", "Status", "Message"))
-cat("Precleaned data saved in", precleaned_dir, "\n")
-if (nrow(precleaned) == 0L) {
-  stop("No observations remain after precleaning. See precleaning_status.csv.")
-}
 ```
-
-## Choose study series and one shared date range for `02_` {#choose-the-package-processing-period}
-
-Run `show-available-series` to list the tree/organ IDs with saved observations. In a fresh RStudio session, run `setup` first. The suffix identifies the organ (`t` trunk, `b` branch, `bl` lower branch, `bu` upper branch).
-
-```{r show-available-series, echo=FALSE, comment=NA}
-available_series <- read_csv(file.path(precleaned_dir, "precleaning_status.csv"),
-                             col_types = cols_only(series_id = col_character(), rows_precleaned = col_integer())) %>%
-  filter(rows_precleaned > 0) %>%
-  arrange(series_id) %>%
-  pull(series_id)
-dput(available_series)
-```
-
-**Edit the first two lines of the next chunk.** Remove the leading `#` from each setting you want to change.
-
-- **`process_series`** — Paste the displayed `c(...)` list after `<-` and delete the IDs you want to leave out of this study. To reuse your plotting shortlist in the same session, enter `process_series <- intersect(review_series, available_series)`. Use `NULL` for all available series.
-- **`process_period`** — Enter one start and one end timestamp in the project clock. Both endpoints are included, and every selected series uses the same window. Use explicit dates for the standalone phase routes and `04_`. For an all-dates export, use `NULL`.
-
-Run `choose-processing-selection` to save the choices and check the displayed IDs and dates before opening `02_`. A line left commented keeps the value already loaded in R, which can be a previously saved choice.
-
-```{r choose-processing-selection}
-# process_series <- c("tree_01t", "tree_02bu")
-# process_period <- c("2030-01-01 00:00:00", "2031-12-31 23:59:59")
-# Save the IDs and shared dates for 02_. The other reviewed series stay available for later runs.
-selection <- package_input_selection(process_series, process_period, project_tz)
-saveRDS(list(process_series = selection$series_ids, process_period = process_period),
-        processing_selection_file)
-selection$settings
-```
-
-<details>
-<summary>How QC decisions affect the saved data</summary>
-
-![How whole-series exclusions and missing measurements determine which readings are saved.](docs/01c_precleaning_decisions.png)
-
-[Editable decision diagram](docs/workflow.md#which-readings-does-01c-save)
-
-</details>
