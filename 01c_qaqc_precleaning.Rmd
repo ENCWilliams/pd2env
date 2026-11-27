@@ -90,70 +90,48 @@ series_for_file <- set_names(series_manifest$series_id, series_manifest$file)
 cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 ```
 
-## Read the series files for review {#structural-checks}
+## Read the series files for review
 
 Each merged CSV contains nine semicolon-delimited fields. In order, they are the index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. Sensor T1 supplies the treenetproc frost reference, and displacement supplies all three package inputs. T2 and T3 are unused channels on TOMST point dendrometers and should display a value of -200.
 
-The [raw-data helpers](helpers_raw_data.R) count the fields before checking individual values. Only rows with nine fields enter the column checks. After running the next chunk, use `print_issues(report, file_name)` to inspect the rows, values and reasons for one file. In `report`, `ok` and `n_issues` refer to file structure and displacement format.
+The [raw-data helpers](helpers_raw_data.R) record unexpected logger metadata for each stream. After running this chunk, use `print_issues(report, file_name)` to see the affected rows, values and reasons for one file.
 
-### Summarize the field checks
-
-The file scan records the row, field, value and reason for each finding. The structural summary groups these by file and field so the affected readings are easy to locate.
-
-```{r data-format-check-report}
-report <- batch_check_csv(files, logger_tz_code)
-
-findings <- report %>%
-  select(file, issues) %>%
-  unnest(issues)
-
-issues_summary <- findings %>%
-  filter(review == "structural") %>%
-  group_by(file, field) %>%
-  summarise(
-    n_issues        = n(),
-    example_problem = first(problem),
-    n_rows_affected = n_distinct(row),
-    longest_run     = longest_consecutive_run(row),
-    row_ranges      = compact_row_ranges(row),
-    .groups = "drop"
-  )
-
-write_csv(issues_summary, report_path("structural_issues_summary.csv"))
+```{r read-series-metadata}
+report <- map(files, check_series_metadata, expected_code = logger_tz_code) %>% list_rbind()
 ```
 
 # Informational data review
 
-Each row is one tree/organ stream. The logger's time-zone label should match the site's quarter-hour code (`r logger_tz_code` for `r project_tz_entered`). The unused temperature channels should read `r tomst_constant_fields[["t2"]]` for T2 and `r tomst_constant_fields[["t3"]]` for T3. The expected sensor code is `r tomst_constant_fields[["ch8"]]`. Recognized error flags are `r paste(tomst_recognized_errflags, collapse = ", ")`, so a retained, recognized nonzero flag passes this check.
+Each row is one tree + organ data stream. The logger's time-zone label should match the site's quarter-hour code (`r logger_tz_code` for `r project_tz_entered`). The unused temperature channels should read `r tomst_constant_fields[["t2"]]` for T2 and `r tomst_constant_fields[["t3"]]` for T3. The expected sensor code is `r tomst_constant_fields[["ch8"]]`. Recognized error flags are `r paste(tomst_recognized_errflags, collapse = ", ")`, so a retained, recognized nonzero flag passes this check.
 
-Each percentage gives the share of checked readings with a missing, unreadable or unexpected value in that field. **0%** means every checked reading matched, and a dash means the check was unavailable. The denominator includes every row with exactly nine columns, even when a field is blank. The package routes use the same retained readings after this review.
+Each percentage gives the share of the stream’s readings with a missing, unreadable or unexpected value in that field. A blank field counts as unexpected. **0%** means every reading matched the expected value or codes. The package routes use the same retained readings after this review.
 
 ```{r review-logger-metadata}
 metadata_fields <- c(col3 = "time_zone", col5 = "t2", col6 = "t3",
                      col8 = "sensor_code", col9 = "error_flag")
-metadata_details <- findings %>%
-  filter(review == "informational") %>%
+metadata_details <- report %>%
+  select(file, issues) %>%
+  unnest(issues) %>%
   transmute(series_id = unname(series_for_file[file]), field = unname(metadata_fields[field]),
             value = na_if(value, ""), reason = problem) %>%
   count(series_id, field, value, reason, name = "readings")
 write_csv(metadata_details, report_path("metadata_unexpected_values.csv"), na = "")
 
 stream_sizes <- report %>%
-  transmute(series_id = unname(series_for_file[file]),
-            rows_checked = n_rows - map_int(issues, ~ sum(.x$field == "ncol")))
+  transmute(series_id = unname(series_for_file[file]), rows_checked)
 
 metadata_summary <- expand_grid(series_id = stream_sizes$series_id, field = unname(metadata_fields)) %>%
   left_join(stream_sizes, by = "series_id") %>%
   left_join(count(metadata_details, series_id, field, wt = readings, name = "unexpected"),
             by = c("series_id", "field")) %>%
-  mutate(pct = 100 * coalesce(unexpected, 0L) / na_if(rows_checked, 0L)) %>%
+  mutate(pct = 100 * coalesce(unexpected, 0L) / rows_checked) %>%
   pivot_wider(id_cols = c(series_id, rows_checked), names_from = field,
               names_prefix = "pct_", values_from = pct)
 write_csv(metadata_summary, report_path("metadata_review_summary.csv"))
 
 metadata_summary %>%
   mutate(across(starts_with("pct_"), ~ case_when(
-    is.na(.x) ~ "—", .x == 0 ~ "0%", .x < 0.01 ~ "<0.01%", .default = sprintf("%.2f%%", .x)
+    .x == 0 ~ "0%", .x < 0.01 ~ "<0.01%", .default = sprintf("%.2f%%", .x)
   ))) %>%
   knitr::kable(col.names = c("Stream", "Rows checked", "Time zone", "T2", "T3", "Sensor code", "Error flag"),
                caption = "Percentage of checked readings with an unexpected value")
@@ -176,18 +154,6 @@ For a nonzero percentage, the detailed CSV gives the recorded value, the reason 
 # Structural and signal review
 
 Use these results to judge which series and dates support the intended package route. With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps before excluding a series.
-
-## File structure and displacement format
-
-This table lists unreadable or empty files, rows with an unexpected field count, and rows where displacement could not be read as an integer.
-
-```{r review-file-structure}
-if (nrow(issues_summary)) {
-  print(issues_summary, n = Inf, width = Inf)
-} else {
-  cat("No issues found in file structure or displacement format.\n")
-}
-```
 
 ## Missing values
 
@@ -223,7 +189,7 @@ raw_readings <- map_dfr(files, function(f) {
   if (is.null(sid) || is.na(sid)) return(NULL)
 
   tryCatch({
-    read_raw_file(f, collapse = FALSE) %>%
+    read_series_file(f, collapse = FALSE) %>%
       transmute(
         tree_id = sid,
         ts      = with_tz(ts, project_tz),   # UTC -> configured project clock
@@ -244,7 +210,7 @@ raw_clean <- raw_all %>% filter(errflag == 0)
 
 ### Raw temperature and displacement ranges by sensor
 
-Each row shows one point dendrometer's lowest and highest T1 temperature and raw displacement across its full record retained by `01b_`, before study dates or whole-series exclusions are chosen. The tree/organ IDs identify where the sensor was deployed. Each range uses the available readings for that measurement, including zeros. Missing limits mean the sensor has no finite reading for that measurement.
+Each row shows one point dendrometer's lowest and highest T1 temperature and raw displacement across its full record retained by `01b_`, before study dates or whole-series exclusions are chosen. The tree/organ IDs identify where the sensor was deployed. Each range uses the available readings for that measurement, including zeros.
 
 ```{r raw-sensor-ranges}
 sensor_readings <- raw_readings %>%
@@ -267,7 +233,7 @@ knitr::kable(sensor_ranges, digits = 4,
 
 ### Tower precipitation for the raw traces
 
-Read half-hourly FLUXNET weather for the full observed point dendrometer span, with one extra day at each end. The Python reader shares the interval and clock checks used in `05_`. The resulting `weather_qc` table contains the original interval boundaries, precipitation, air temperature and available quality codes. Dates beyond the tower record remain unknown.
+Read half-hourly FLUXNET weather, if provided, for the full observed point dendrometer span, with one extra day at each end. The Python reader shares the interval and clock checks used in `05_`. The resulting `weather_qc` table contains the original interval boundaries, precipitation, air temperature and available quality codes. Dates beyond the tower record remain unknown - since data is published periodically, there may be a longer point dendrometer record than FLUXNET record for the current year.
 
 ```{r read-qc-weather}
 weather_qc <- tibble()
@@ -288,7 +254,7 @@ if (is.null(fluxnet_input_file)) {
 }
 ```
 
-In the precipitation strip, dark blue marks half-hours with measured rain and white marks measured zero. Light gray covers gaps, gap-filled values, intervals with unknown quality and time outside the loaded weather record. The optional daily plot below shows how much rain fell.
+In the precipitation strip along the bottom of the plot, dark blue marks half-hours with measured rain and white marks measured zero. Light gray covers gaps, gap-filled values, intervals with unknown quality codes in the FLUXNET data and time outside the loaded weather record. The optional daily plot below shows how much rain fell.
 
 ```{r prepare-precipitation-bands}
 precip_bands <- tibble()
@@ -338,7 +304,7 @@ annual_coverage <- deployments %>%
 knitr::kable(annual_coverage, col.names = c("Tree + organ", "Sensor SN", years))
 ```
 
-A sensor that reports the same displacement every day has 100% coverage even if it was stuck all year. Check each candidate tree and year against the raw signal plots below. Leave any interval where the sensor appears stuck out of the comparison.
+A sensor that reports the same displacement every day has 100% coverage even if it recorded a flat line all year - 100% coverage does not guarantee a signal trace that is physiologically likely/possible. Check each candidate tree and year against the raw signal plots below. Leave any interval where the sensor appears stuck out of the comparison.
 
 ### Raw displacement and sensor temperature traces {#raw-displacement-traces}
 

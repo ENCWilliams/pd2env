@@ -189,8 +189,7 @@ preclean_series_file <- function(file, identity, tz, errflag_keep = NULL) {
   )
 
   tryCatch({
-    raw <- read_raw_file(file)
-    if (is.null(raw) || nrow(raw) == 0L) stop("No well-formed observations.")
+    raw <- read_series_file(file)
     status$rows_raw <- nrow(raw)
     # Direct callers can filter an older series file. The 01b_ handoff is already filtered.
     if (!is.null(errflag_keep)) raw <- dplyr::filter(raw, errflag %in% errflag_keep)

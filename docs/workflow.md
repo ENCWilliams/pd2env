@@ -104,7 +104,7 @@ The final optional section of `01b_` compares duplicates and gaps in each downlo
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
     raw["01c_ Review retained logger metadata<br/>One row per stream with the percentage unexpected in each field"]
-    raw --> signal["Check file structure and each sensor's T1 and displacement ranges<br/>Compare annual coverage, gaps and flatlines with the displacement traces"]
+    raw --> signal["Review each sensor's T1 and displacement ranges<br/>Compare annual coverage, gaps and flatlines with the displacement traces"]
     rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the rain strip between the displacement and sensor T1 traces on the same date axis"]
     signal --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude

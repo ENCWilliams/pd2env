@@ -174,7 +174,7 @@ parse_flex_numeric <- function(x) {
   suppressWarnings(as.numeric(x))
 }
 
-# Structural QC must reject fractions before conversion can truncate them.
+# Check for a whole number before converting logger codes or indices to integers.
 parse_strict_integer <- function(x) {
   value <- suppressWarnings(as.numeric(x))
   valid <- is.finite(value) & value == trunc(value) &
@@ -185,8 +185,8 @@ parse_strict_integer <- function(x) {
 
 
 # Field checks for the reconciled TOMST series reviewed in 01c_.
-make_issues <- function(rows, field, values, problem, review = "structural") {
-  tibble(row = rows, field = field, value = as.character(values), problem = problem, review = review)
+make_issues <- function(rows, field, values, problem) {
+  tibble(row = rows, field = field, value = as.character(values), problem = problem)
 }
 
 check_timezone_col <- function(df, orig_row, expected_code) {
@@ -197,109 +197,44 @@ check_timezone_col <- function(df, orig_row, expected_code) {
     v3 != expected_code ~ paste("differs from site code", expected_code)
   )
   bad <- which(!is.na(reason))
-  make_issues(orig_row[bad], "col3", df$v3[bad], reason[bad], review = "informational")
+  make_issues(orig_row[bad], "col3", df$v3[bad], reason[bad])
 }
 
 check_constant_col <- function(df, orig_row, col, field_label, expected) {
   v <- suppressWarnings(as.numeric(df[[col]]))
   bad <- which(is.na(v) | v != expected)
   make_issues(orig_row[bad], field_label, df[[col]][bad],
-              paste0("expected ", expected), review = "informational")
-}
-
-check_measurement_col <- function(df, orig_row) {
-  v7 <- parse_strict_integer(df$v7)
-  bad_na <- which(is.na(v7))
-  make_issues(orig_row[bad_na], "col7", df$v7[bad_na], "not an integer")
+              paste0("expected ", expected))
 }
 
 check_errflag_col <- function(df, orig_row) {
   v9 <- parse_strict_integer(df$v9)
   bad_na <- which(is.na(v9))
   issues_na <- make_issues(orig_row[bad_na], "col9", df$v9[bad_na],
-                            "not an integer", review = "informational")
+                            "not an integer")
 
   unexpected <- which(!is.na(v9) & !(v9 %in% tomst_recognized_errflags))
   issues_unexpected <- make_issues(orig_row[unexpected], "col9", df$v9[unexpected],
                                     paste0("value not in known set {",
                                            paste(tomst_recognized_errflags, collapse = ","),
-                                           "} - note only, verify if new/valid"), review = "informational")
+                                           "} - note only, verify if new/valid"))
 
   bind_rows(issues_na, issues_unexpected)
 }
 
-# Count fields before parsing so a misplaced delimiter cannot shift the measurements.
-check_csv_file <- function(path, expected_code) {
-  raw <- readLines(path, warn = FALSE)
-  raw <- raw[nzchar(raw)]  # drop blank lines
-
-  if (length(raw) == 0) {
-    return(list(n_rows = 0, n_cols_mode = NA, ok = FALSE,
-                issues = make_issues(NA_integer_, "file", "", "file is empty")))
-  }
-
-  ncols <- stringr::str_count(raw, ";") + 1L
-  ncol_mode <- as.integer(names(sort(table(ncols), decreasing = TRUE))[1])
-
-  bad_ncol_rows <- which(ncols != tomst_ncol)
-  ncol_issues <- make_issues(bad_ncol_rows, "ncol", ncols[bad_ncol_rows],
-                              paste0("expected ", tomst_ncol, " fields, found ",
-                                     ncols[bad_ncol_rows]))
-
-  # Column checks use the well-formed rows.
-  good_rows <- which(ncols == tomst_ncol)
-  if (length(good_rows) == 0) {
-    return(list(n_rows = length(raw), n_cols_mode = ncol_mode, ok = FALSE,
-                issues = ncol_issues))
-  }
-
-  df <- read.table(text = raw[good_rows], sep = ";", header = FALSE,
-                    colClasses = "character", quote = "", comment.char = "",
-                    strip.white = FALSE)
-  names(df) <- paste0("v", seq_len(tomst_ncol))
-  orig_row <- good_rows  # map back to original line numbers
-
+# Read the fields written by 01b_ and collect unexpected logger metadata.
+check_series_metadata <- function(path, expected_code) {
+  df <- read.table(path, sep = ";", header = FALSE, colClasses = "character",
+                   col.names = paste0("v", seq_len(tomst_ncol)), quote = "", comment.char = "")
+  rows <- seq_len(nrow(df))
   issues <- bind_rows(
-    ncol_issues,
-    check_timezone_col(df, orig_row, expected_code),
-    check_constant_col(df, orig_row, "v5", "col5", tomst_constant_fields[["t2"]]),
-    check_constant_col(df, orig_row, "v6", "col6", tomst_constant_fields[["t3"]]),
-    check_measurement_col(df, orig_row),
-    check_constant_col(df, orig_row, "v8", "col8", tomst_constant_fields[["ch8"]]),
-    check_errflag_col(df, orig_row)
+    check_timezone_col(df, rows, expected_code),
+    check_constant_col(df, rows, "v5", "col5", tomst_constant_fields[["t2"]]),
+    check_constant_col(df, rows, "v6", "col6", tomst_constant_fields[["t3"]]),
+    check_constant_col(df, rows, "v8", "col8", tomst_constant_fields[["ch8"]]),
+    check_errflag_col(df, rows)
   )
-
-  list(n_rows = length(raw), n_cols_mode = ncol_mode,
-       ok = !any(issues$review == "structural"), issues = issues)
-}
-
-# Collect file-level structural status together with all row-level findings.
-batch_check_csv <- function(files, expected_code) {
-  if (length(files) == 0) {
-    warning("No series files supplied for structural QC.")
-    return(invisible(NULL))
-  }
-
-  results <- map(files, function(f) {
-    tryCatch(check_csv_file(f, expected_code), error = function(e) {
-      list(n_rows = NA, n_cols_mode = NA, ok = FALSE,
-           issues = make_issues(NA_integer_, "file", "", conditionMessage(e)))
-    })
-  })
-
-  rows <- map2(files, results, function(f, res) {
-    tibble(
-      file        = basename(f),
-      n_rows      = res$n_rows,
-      n_cols_mode = res$n_cols_mode,
-      ok          = res$ok,
-      n_issues    = sum(res$issues$review == "structural")
-    )
-  })
-
-  summary_df <- list_rbind(rows)
-  summary_df$issues <- map(results, "issues")
-  summary_df
+  tibble(file = basename(path), rows_checked = nrow(df), issues = list(issues))
 }
 
 # Inspect the original row, value and reason for each finding in one file.
@@ -311,42 +246,6 @@ print_issues <- function(report, file_name) {
   } else {
     cat(file_name, ": ", nrow(report$issues[[i]]), " finding(s)\n", sep = "")
     print(report$issues[[i]])
-  }
-}
-
-# Describe affected row numbers in the compact structural report.
-longest_consecutive_run <- function(rows) {
-  rows <- sort(unique(rows[!is.na(rows)]))
-  if (length(rows) == 0) return(NA_character_)
-  if (length(rows) == 1) return(as.character(rows))
-
-  run_id <- cumsum(c(1, diff(rows) != 1))
-  run_lengths <- tapply(rows, run_id, length)
-  best_run <- names(run_lengths)[which.max(run_lengths)]
-  run_rows <- rows[run_id == as.integer(best_run)]
-
-  if (length(run_rows) == 1) {
-    as.character(run_rows)
-  } else {
-    paste(min(run_rows), max(run_rows), sep = "-")
-  }
-}
-
-compact_row_ranges <- function(rows, max_runs = 10) {
-  rows <- sort(unique(rows[!is.na(rows)]))
-  if (length(rows) == 0) return(NA_character_)
-
-  run_id <- cumsum(c(1, diff(rows) != 1))
-  runs <- split(rows, run_id)
-  run_strs <- map_chr(runs, function(r) {
-    if (length(r) == 1) as.character(r) else paste(min(r), max(r), sep = "-")
-  })
-
-  if (length(run_strs) > max_runs) {
-    paste0(paste(run_strs[seq_len(max_runs)], collapse = ", "),
-           ", ... (+", length(run_strs) - max_runs, " more)")
-  } else {
-    paste(run_strs, collapse = ", ")
   }
 }
 
@@ -440,6 +339,19 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL, keep_sou
                    col_types = cols(X1 = index_type, X2 = col_character()), show_col_types = FALSE, lazy = FALSE)
   if (ncol(df) == tomst_ncol + 1L) df <- df[, -ncol(df)]   # drop trailing empty column
   names(df) <- raw_cols
+  parse_tomst_readings(df, path, collapse, source_line, log_exclusions, keep_source, keep_nonzero_seconds)
+}
+
+# The reconciled series use the nine columns written by 01b_.
+read_series_file <- function(path, collapse = TRUE) {
+  df <- read_delim(path, delim = ";", col_names = raw_cols, col_types = cols(ts = col_character()),
+                   show_col_types = FALSE, lazy = FALSE)
+  parse_tomst_readings(df, path, collapse)
+}
+
+# Apply the same numeric and timestamp parsing to downloads and reconciled series.
+parse_tomst_readings <- function(df, path, collapse, source_line = NULL, log_exclusions = NULL,
+                                 keep_source = FALSE, keep_nonzero_seconds = FALSE) {
   raw_timestamp <- df$ts
 
   # Treat date-only records as midnight.
