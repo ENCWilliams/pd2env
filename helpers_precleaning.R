@@ -148,6 +148,7 @@ summarize_tomst_limit <- function(sensor_readings) {
               .groups = "drop")
 }
 
+# Find missing instrument timestamps between each series' first and last recorded times.
 # Describe displacement variation on the project clock for one retained set of readings.
 summarize_raw_qc <- function(df, tz) {
   # Use the site's calendar day for daily amplitudes.

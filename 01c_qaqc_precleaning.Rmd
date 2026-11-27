@@ -430,65 +430,16 @@ walk(raw_signal_plots, print)
 
 [Open the full-record plots as a PDF](`r file.path(basename(out_dir), basename(raw_signal_pdf))`)
 
-## Missing timestamps at the instrument cadence
+## Missing sampling times within each recorded series {#missing-timestamps-at-the-instrument-cadence}
 
-Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. The saved CSV also counts off-grid timestamps from earlier exports. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
+**Missing (%)** is the percentage of expected sampling slots absent between a series’ first and last timestamps. A timestamp counts as present even with a flag or missing displacement. **Longest gap** counts consecutive absent slots, including runs across New Year. Use the `01b_` completeness report for dates outside the recorded span.
 
-Missing (%) is the percentage of expected time slots absent between each series’ first and last timestamp. The longest gap counts consecutive absent slots. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `read-raw-signal` first to refresh `raw_readings`.
+The CSV includes the interval in minutes and any off-grid timestamps. To refresh the table in RStudio, run `read-raw-signal` and then `native-timestamp-gaps`.
 
 ```{r native-timestamp-gaps}
-raw_interval_minutes <- expected_raw_sampling_interval_minutes
-native_timestamps <- raw_readings %>% distinct(tree_id, ts)
-native_coverage <- native_timestamps %>%
-  group_by(tree_id) %>%
-  summarise(first_ts = min(ts), last_ts = max(ts), .groups = "drop")
-
-# Anchor the grid to local midnight, then restrict it to each recorded span.
-native_grid <- native_coverage %>%
-  mutate(ts = map2(first_ts, last_ts,
-                  ~ seq(floor_date(.x, "day"), .y,
-                        by = paste(raw_interval_minutes, "mins")))) %>%
-  unnest(ts) %>%
-  filter(ts >= first_ts) %>%
-  select(tree_id, ts)
-
-# Count consecutive absent slots across the full record, including year boundaries.
-missing_native <- native_grid %>%
-  anti_join(native_timestamps, by = c("tree_id", "ts")) %>%
-  group_by(tree_id) %>%
-  arrange(ts, .by_group = TRUE) %>%
-  mutate(gap_id = cumsum(coalesce(
-    as.numeric(difftime(ts, lag(ts), units = "mins")) != raw_interval_minutes,
-    TRUE
-  ))) %>%
-  ungroup()
-
-native_gap_runs <- missing_native %>% count(tree_id, gap_id, name = "run_length_rows")
-native_off_grid <- native_timestamps %>%
-  anti_join(native_grid, by = c("tree_id", "ts"))
-
-# Retain every recorded series, including those with no missing timestamps.
-native_gap_summary <- native_coverage %>%
-  select(tree_id) %>%
-  left_join(
-    native_gap_runs %>%
-      group_by(tree_id) %>%
-      summarise(n_gaps = n(), missing_rows = sum(run_length_rows),
-                mean_gap_rows = mean(run_length_rows),
-                longest_gap_rows = max(run_length_rows, 0L), .groups = "drop"),
-    by = "tree_id"
-  ) %>%
-  left_join(count(native_off_grid, tree_id, name = "off_grid_timestamps"),
-            by = "tree_id") %>%
-  mutate(interval_minutes = raw_interval_minutes,
-         across(c(n_gaps, missing_rows, mean_gap_rows, longest_gap_rows,
-                  off_grid_timestamps), ~ replace_na(.x, 0))) %>%
-  left_join(count(native_grid, tree_id, name = "expected_slots"), by = "tree_id") %>%
-  mutate(pct_missing = 100 * missing_rows / expected_slots) %>%
-  arrange(tree_id)
-
-write_csv(native_gap_summary, report_path("native_gap_summary.csv"))
-native_gap_summary %>%
+timestamp_gaps <- summarize_timestamp_gaps(raw_readings, expected_raw_sampling_interval_minutes)
+write_csv(timestamp_gaps$summary, report_path("native_gap_summary.csv"))
+timestamp_gaps$summary %>%
   select(tree_id, n_gaps, missing_rows, pct_missing, longest_gap_rows) %>%
   knitr::kable(digits = 2, col.names = c("Series", "Gaps", "Missing slots", "Missing (%)", "Longest gap (slots)"))
 ```
@@ -662,19 +613,19 @@ for (change_period in change_periods) {
 }
 ```
 
-### Missing timestamps in the review series
+## Plot the missing sampling times {#missing-timestamps-in-the-review-series}
 
 ```{r plot-review-timestamp-gaps, fig.width=14, fig.height=5}
-p_native_gaps <- ggplot(filter(native_coverage, tree_id %in% review_series), aes(y = tree_id)) +
+p_native_gaps <- ggplot(filter(timestamp_gaps$spans, tree_id %in% review_series), aes(y = tree_id)) +
   geom_segment(aes(x = first_ts, xend = last_ts, yend = tree_id),
                color = "grey70", linewidth = 0.7) +
-  geom_point(data = filter(missing_native, tree_id %in% review_series), aes(x = ts),
+  geom_point(data = filter(timestamp_gaps$missing, tree_id %in% review_series), aes(x = ts),
              shape = 4, size = 2, color = "#B4541E") +
-  geom_point(data = filter(native_off_grid, tree_id %in% review_series), aes(x = ts),
+  geom_point(data = filter(timestamp_gaps$off_grid, tree_id %in% review_series), aes(x = ts),
              shape = 3, size = 1.5, color = "black") +
   scale_x_datetime(timezone = project_tz, date_labels = "%b\n%Y") +
   labs(title = "Missing timestamps at the instrument cadence",
-       subtitle = paste(raw_interval_minutes, "minute grid within each recorded span"),
+       subtitle = paste(expected_raw_sampling_interval_minutes, "minute grid within each recorded span"),
        caption = "Grey lines show recorded spans; orange crosses mark absent timestamps; black plus signs mark off-grid times",
        x = paste0("Date (", project_tz, ")"), y = "Series")
 
