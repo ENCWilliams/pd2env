@@ -45,9 +45,9 @@ flowchart TD
     ainput --> aproc["03b_ Choose dendRoAnalyst gap filling<br/>Run phase.zg and phase.sc<br/>Optional weather by phase"]
     dinput --> dproc["03c_ Choose dendrometeR gap filling<br/>Run phase_def and cycle_stats<br/>Optional rain by observation"]
     tproc -.-> env["05_ Optional merge<br/>Reviewed points and FLUXNET intervals"]
-    tproc --> zg["04_ Zero growth<br/>Annual growth and running maximum"]
+    tproc --> zg["04_ Zero growth<br/>Plot growth and compare period growth and tree water deficit"]
     aproc --> zg
-    aproc --> sc["04_ Stem cycles<br/>Full-period increments and close-up"]
+    aproc --> sc["04_ Stem cycles<br/>Plot increments and compare counts and median magnitudes"]
     dproc --> sc
     class env,zg,sc output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
@@ -155,7 +155,7 @@ flowchart TD
     keep --> apply
     apply -->|Revise| draft
     apply --> batch["Save batch outcomes and successful reviewed files"]
-    batch --> compare["04_ Comparison<br/>Read reviewed annual growth"]
+    batch --> compare["04_ Comparison<br/>Read reviewed annual growth, running maximum and tree water deficit"]
     batch --> export["03a_ Full-resolution export<br/>The combined CSV and metadata can feed 05_"]
     class needs decision
     class compare,export output

@@ -50,6 +50,18 @@ Choose gap filling separately at the top of `03b_` and `03c_`. Both default to `
 
 In dendrometeR 1.1.1 under R 4.5.2, `phase_def()` can also raise a logical-coercion error when multiple candidate maxima reach an internal scalar condition. This occurred on regular, gap-free inputs and is recorded as `native_error`. Support for the affected inputs remains unresolved; retain the native error rather than changing detection parameters solely to avoid it or patching package code.
 
+## Numerical comparisons
+
+Stage `04_` reports three descriptive comparisons per tree/organ series. The growth and water-deficit tables use exact timestamp matches with finite processed displacement in both routes. Saved values can reflect each package’s cleaning and gap filling. Numerical differences describe agreement between the two methods.
+
+| Table | Quantities and direction |
+|---|---|
+| `zero_growth/growth_change.csv` | Increase in each native running maximum from the first to the last shared finite maximum, in µm. Includes the two timestamps, number of pairs and treenetproc minus dendRoAnalyst. At least two timestamps are required. |
+| `zero_growth/twd_difference.csv` | Mean signed and mean absolute differences between the native TWD values, in µm, with the number of finite timestamp pairs. Positive signed values indicate a larger deficit from treenetproc. |
+| `stem_cycle/increment_summary.csv` | Each package’s count of phase-3 events ending in the common observation window and the median of their finite magnitudes in µm. Includes the shared bounds and the differences in count and median, both dendRoAnalyst minus dendrometeR. |
+
+Each row records the two saved processing outcomes. A blank difference indicates insufficient paired data. In the stem-cycle table, zero means a successful method detected no events ending in the shared window. A failed method leaves the paired event statistics blank; its saved outcome identifies the failure.
+
 ## Saved files
 
 `04_growth_comparison/zero_growth/` and `04_growth_comparison/stem_cycle/` each contain:

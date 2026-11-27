@@ -113,8 +113,8 @@ Report names such as `l1_summary.csv`, `l2_status.csv`, `corrections_status.csv`
 | `03b_dendRoAnalyst.Rmd` | `03_dendRoAnalyst_output/stem_cycle/` | The same four files for the native stem-cycle run, including its own warnings, failures and phase-3 increments. |
 | `03c_dendrometeR.Rmd` | `03_dendrometeR_output/` | The same four filenames for native phases and cycle statistics, including reported increments and processing outcomes. |
 | `04_` | `04_growth_comparison/` | Parent folder for the two separate comparisons below. |
-| `04_` | `04_growth_comparison/zero_growth/` | `results.rds`, `processing_status.csv`, `growth.csv`, `comparison.csv` and `growth_comparison.png` for treenetproc versus dendRoAnalyst zero-growth outputs. |
-| `04_` | `04_growth_comparison/stem_cycle/` | The same five full-period files for dendrometeR versus dendRoAnalyst stem-cycle outputs, plus `stem_cycle_zoom.png` for a shorter interval. |
+| `04_` | `04_growth_comparison/zero_growth/` | `results.rds`, `processing_status.csv`, `growth.csv`, `comparison.csv` and `growth_comparison.png` for treenetproc versus dendRoAnalyst. `growth_change.csv` compares period growth and `twd_difference.csv` compares timestamp-paired tree water deficits. |
+| `04_` | `04_growth_comparison/stem_cycle/` | The native results, status, growth and comparison files and full-period figure for dendrometeR versus dendRoAnalyst. `increment_summary.csv` compares event counts and median magnitudes, and `stem_cycle_zoom.png` shows a shorter interval. |
 
 The optional [03b weather export](../03b_dendRoAnalyst.Rmd#phase-weather) writes `phase_weather.csv` in each available dendRoAnalyst method folder. It records phase boundaries, measured temperature means and counts, rain totals, coverage and wet boundaries. Rerun the optional section to refresh these files after changing the saved phases or tower data.
 
