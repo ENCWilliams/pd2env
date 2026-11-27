@@ -147,7 +147,7 @@ The dendrometeR export reports grid incompatibilities by series. For the final c
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":300,"nodeSpacing":55,"rankSpacing":20,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 03a reviews treenetproc outputs before comparison and export
-    align["03a_ Align displacement and T1 to L1 at the configured cadence<br/>Run native L2 cleaning and retain its flags"] --> screen["Compare L1, L2 and flags<br/>Inspect a year, month or native diagnostic as needed"]
+    align["03a_ Align displacement and T1 to L1 at the configured cadence<br/>Run L2 cleaning with native short-gap filling by default and retain its flags"] --> screen["Compare L1, L2 and flags<br/>Inspect a year, month or native diagnostic as needed"]
     screen --> needs{"Does the series need<br/>a registry correction?"}
     needs -->|Yes| draft["Enter delete or force with dates and reason<br/>Save and reload the private registry"]
     needs -->|No| keep["Accept automatic L2 for this series"]

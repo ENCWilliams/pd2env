@@ -47,7 +47,9 @@ source(here("helpers_dendro_review.R"))
 
 # treenetproc processing settings
 
-`tol_jump` and `tol_out` set the jump and outlier multipliers for L2 cleaning. `lowtemp` sets the frost temperature threshold in °C, and `frost_thr` scales the outlier threshold during frost. Leave `interpol` at `0` to keep gaps unfilled during L2 cleaning.
+`tol_jump` and `tol_out` set the jump and outlier multipliers for L2 cleaning. `lowtemp` sets the frost temperature threshold in °C, and `frost_thr` scales the outlier threshold during frost.
+
+Leave `interpol` at `NULL` for treenetproc’s native L2 default. After cleaning, the package linearly fills internal gaps shorter than `2.1 * reso` minutes. On a 15-minute grid the cutoff is 31.5 minutes, so one or two consecutive missing readings can be filled. Enter a positive cutoff in minutes to change the limit, or `0` to disable L2 filling. The L2 status table counts the readings flagged as filled.
 
 `grow_seas_tol` sets the fraction of annual growth used to estimate the growing season. The default of `0.20` uses the 20% and 80% thresholds for its start and end.
 
@@ -56,7 +58,7 @@ tol_jump <- 50
 tol_out <- 10
 lowtemp <- 5
 frost_thr <- 5
-interpol <- 0
+interpol <- NULL
 grow_seas_tol <- 0.20
 ```
 
@@ -749,7 +751,7 @@ if (length(extra) > 0) {
 
 ## Combine series
 
-The export retains the row-level `flags` and records settings and package version in a separate metadata file.
+The export retains the row-level `flags` and records settings and package version in a separate metadata file. Its `interpol` column records the L2 cutoff in minutes, including the numeric cutoff when the package default was used. If you change `interpol`, rebuild L2 and review corrections before exporting.
 
 ```{r combine}
 combined_data <- map_dfr(corr_files, read_stage_rds) %>%   # each asserts ts tzone
@@ -773,7 +775,7 @@ run_meta <- tibble(
   tol_jump        = tol_jump,
   lowtemp         = lowtemp,
   frost_thr       = frost_thr,
-  interpol        = interpol,
+  interpol        = interpol %||% (2.1 * reso),
   grow_seas_tol   = grow_seas_tol,
   errflag_keep    = paste(errflag_keep, collapse = ";"),
   n_series        = length(export_tree_ids),
