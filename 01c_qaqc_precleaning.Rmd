@@ -254,7 +254,7 @@ if (is.null(fluxnet_input_file)) {
 }
 ```
 
-In the precipitation strip along the bottom of the plot, dark blue marks half-hours with measured rain and white marks measured zero. Light gray covers gaps, gap-filled values, intervals with unknown quality codes in the FLUXNET data and time outside the loaded weather record. The optional daily plot below shows how much rain fell.
+In the precipitation strip along the bottom of the plot, dark blue marks half-hours with measured rain and white marks measured zero. Light gray means no measured precipitation value is available for that half-hour. The optional daily plot below shows how much rain fell.
 
 ```{r prepare-precipitation-bands}
 precip_bands <- tibble()
