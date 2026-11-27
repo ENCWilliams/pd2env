@@ -94,200 +94,7 @@ cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 
 Each merged CSV contains nine semicolon-delimited fields. In order, they are the index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. Sensor T1 supplies the treenetproc frost reference, and displacement supplies all three package inputs.
 
-```{r make-issues-fn}
-make_issues <- function(rows, field, values, problem, review = "structural") {
-  tibble(row = rows, field = field, value = as.character(values), problem = problem, review = review)
-}
-```
-
-```{r check-timezone-col-fn}
-check_timezone_col <- function(df, orig_row, expected_code) {
-  v3 <- parse_strict_integer(df$v3)
-  reason <- case_when(
-    is.na(v3) ~ "not an integer",
-    !between(v3, tomst_tz_label_range[1], tomst_tz_label_range[2]) ~ "outside the TOMST time-zone range",
-    v3 != expected_code ~ paste("differs from site code", expected_code)
-  )
-  bad <- which(!is.na(reason))
-  make_issues(orig_row[bad], "col3", df$v3[bad], reason[bad], review = "informational")
-}
-```
-
-```{r check-temp-col-fn}
-check_temp_col <- function(df, orig_row) {
-  v4 <- parse_flex_numeric(df$v4)
-  bad_na <- which(is.na(v4))
-  make_issues(orig_row[bad_na], "col4_temp_C", df$v4[bad_na],
-              "could not parse as a number")
-}
-```
-
-```{r check-constant-col-fn}
-check_constant_col <- function(df, orig_row, col, field_label, expected) {
-  v <- suppressWarnings(as.numeric(df[[col]]))
-  bad <- which(is.na(v) | v != expected)
-  make_issues(orig_row[bad], field_label, df[[col]][bad],
-              paste0("expected ", expected), review = "informational")
-}
-```
-
-```{r check-measurement-col-fn}
-check_measurement_col <- function(df, orig_row) {
-  v7 <- parse_strict_integer(df$v7)
-  bad_na <- which(is.na(v7))
-  make_issues(orig_row[bad_na], "col7", df$v7[bad_na], "not an integer")
-}
-```
-
-```{r check-errflag-col-fn}
-check_errflag_col <- function(df, orig_row) {
-  v9 <- parse_strict_integer(df$v9)
-  bad_na <- which(is.na(v9))
-  issues_na <- make_issues(orig_row[bad_na], "col9", df$v9[bad_na],
-                            "not an integer", review = "informational")
-
-  unexpected <- which(!is.na(v9) & !(v9 %in% tomst_recognized_errflags))
-  issues_unexpected <- make_issues(orig_row[unexpected], "col9", df$v9[unexpected],
-                                    paste0("value not in known set {",
-                                           paste(tomst_recognized_errflags, collapse = ","),
-                                           "} - note only, verify if new/valid"), review = "informational")
-
-  bind_rows(issues_na, issues_unexpected)
-}
-```
-
-For each file, count the fields first so a misplaced delimiter cannot shift every column. Rows with nine fields then go through the individual checks.
-
-```{r check-csv-file-fn}
-check_csv_file <- function(path, expected_code) {
-  raw <- readLines(path, warn = FALSE)
-  raw <- raw[nzchar(raw)]  # drop blank lines
-
-  if (length(raw) == 0) {
-    return(list(n_rows = 0, n_cols_mode = NA, ok = FALSE,
-                issues = make_issues(NA_integer_, "file", "", "file is empty")))
-  }
-
-  ncols <- stringr::str_count(raw, ";") + 1L
-  ncol_mode <- as.integer(names(sort(table(ncols), decreasing = TRUE))[1])
-
-  bad_ncol_rows <- which(ncols != tomst_ncol)
-  ncol_issues <- make_issues(bad_ncol_rows, "ncol", ncols[bad_ncol_rows],
-                              paste0("expected ", tomst_ncol, " fields, found ",
-                                     ncols[bad_ncol_rows]))
-
-  # Column checks use the well-formed rows.
-  good_rows <- which(ncols == tomst_ncol)
-  if (length(good_rows) == 0) {
-    return(list(n_rows = length(raw), n_cols_mode = ncol_mode, ok = FALSE,
-                issues = ncol_issues))
-  }
-
-  df <- read.table(text = raw[good_rows], sep = ";", header = FALSE,
-                    colClasses = "character", quote = "", comment.char = "",
-                    strip.white = FALSE)
-  names(df) <- paste0("v", seq_len(tomst_ncol))
-  orig_row <- good_rows  # map back to original line numbers
-
-  issues <- bind_rows(
-    ncol_issues,
-    check_timezone_col(df, orig_row, expected_code),
-    check_temp_col(df, orig_row),
-    check_constant_col(df, orig_row, "v5", "col5", tomst_constant_fields[["t2"]]),
-    check_constant_col(df, orig_row, "v6", "col6", tomst_constant_fields[["t3"]]),
-    check_measurement_col(df, orig_row),
-    check_constant_col(df, orig_row, "v8", "col8", tomst_constant_fields[["ch8"]]),
-    check_errflag_col(df, orig_row)
-  )
-
-  list(n_rows = length(raw), n_cols_mode = ncol_mode,
-       ok = !any(issues$review == "structural"), issues = issues)
-}
-```
-
-```{r batch-check-csv-fn}
-batch_check_csv <- function(files, expected_code) {
-  if (length(files) == 0) {
-    warning("No series files supplied for structural QC.")
-    return(invisible(NULL))
-  }
-
-  results <- map(files, function(f) {
-    tryCatch(check_csv_file(f, expected_code), error = function(e) {
-      list(n_rows = NA, n_cols_mode = NA, ok = FALSE,
-           issues = make_issues(NA_integer_, "file", "", conditionMessage(e)))
-    })
-  })
-
-  rows <- map2(files, results, function(f, res) {
-    tibble(
-      file        = basename(f),
-      n_rows      = res$n_rows,
-      n_cols_mode = res$n_cols_mode,
-      ok          = res$ok,
-      n_issues    = sum(res$issues$review == "structural")
-    )
-  })
-
-  summary_df <- list_rbind(rows)
-  summary_df$issues <- map(results, "issues")
-  summary_df
-}
-```
-
-For a closer look at one file, `print_issues(report, file_name)` shows its individual findings and their review category. In `report`, `ok` and `n_issues` refer to structural file and measurement checks. The next two functions shorten long lists of affected rows.
-
-```{r print-issues-fn}
-print_issues <- function(report, file_name) {
-  i <- match(file_name, report$file)
-  if (is.na(i)) stop("file not found in report: ", file_name)
-  if (nrow(report$issues[[i]]) == 0) {
-    cat(file_name, ": no issues found\n")
-  } else {
-    cat(file_name, ": ", nrow(report$issues[[i]]), " finding(s)\n", sep = "")
-    print(report$issues[[i]])
-  }
-}
-```
-
-```{r longest-consecutive-run-fn}
-longest_consecutive_run <- function(rows) {
-  rows <- sort(unique(rows[!is.na(rows)]))
-  if (length(rows) == 0) return(NA_character_)
-  if (length(rows) == 1) return(as.character(rows))
-
-  run_id <- cumsum(c(1, diff(rows) != 1))
-  run_lengths <- tapply(rows, run_id, length)
-  best_run <- names(run_lengths)[which.max(run_lengths)]
-  run_rows <- rows[run_id == as.integer(best_run)]
-
-  if (length(run_rows) == 1) {
-    as.character(run_rows)
-  } else {
-    paste(min(run_rows), max(run_rows), sep = "-")
-  }
-}
-```
-
-```{r compact-row-ranges-fn}
-compact_row_ranges <- function(rows, max_runs = 10) {
-  rows <- sort(unique(rows[!is.na(rows)]))
-  if (length(rows) == 0) return(NA_character_)
-
-  run_id <- cumsum(c(1, diff(rows) != 1))
-  runs <- split(rows, run_id)
-  run_strs <- map_chr(runs, function(r) {
-    if (length(r) == 1) as.character(r) else paste(min(r), max(r), sep = "-")
-  })
-
-  if (length(run_strs) > max_runs) {
-    paste0(paste(run_strs[seq_len(max_runs)], collapse = ", "),
-           ", ... (+", length(run_strs) - max_runs, " more)")
-  } else {
-    paste(run_strs, collapse = ", ")
-  }
-}
-```
+The [raw-data helpers](helpers_raw_data.R) count the fields before checking individual values. Only rows with nine fields enter the column checks. After running the next chunk, use `print_issues(report, file_name)` to inspect the rows, values and reasons for one file. In `report`, `ok` and `n_issues` refer to the structural file and measurement checks.
 
 ### Summarize the field checks
 
@@ -387,25 +194,6 @@ if (nrow(issues_summary)) {
 The notebook shows missing timestamps, T1 and displacement in recorded rows. The saved missing-field report includes all columns. Check any skipped-file messages before interpreting an empty result. The sampling-grid check below measures gaps between records.
 
 ```{r na-check-report}
-check_na_by_file <- function(f) {
-  tryCatch({
-    raw_lines <- gsub(",", ".", readLines(f, warn = FALSE))  # normalize decimal separator, same as other raw-read chunks
-    df <- read.table(text = raw_lines, header = FALSE, sep = ";", dec = ".") %>%
-      as_tibble(.name_repair = tolower)
-
-    na_counts <- df %>%
-      summarise(across(everything(), ~ sum(is.na(.)))) %>%
-      pivot_longer(everything(), names_to = "column", values_to = "n_na") %>%
-      filter(n_na > 0) %>%  # only keep columns that actually have NAs
-      mutate(file = basename(f))
-
-    na_counts  # tibble with 0 rows if no NAs anywhere
-  }, error = function(e) {
-    message("  Skipped (parse failure): ", basename(f), " - ", e$message)
-    NULL
-  })
-}
-
 na_report <- map_dfr(files, check_na_by_file)
 if (nrow(na_report) == 0) {
   cat("No NAs found in any file. No report generated.\n")
@@ -462,12 +250,6 @@ Each row shows one point dendrometer's lowest and highest T1 temperature and raw
 sensor_readings <- raw_readings %>%
   select(series_id = tree_id, ts, t1_c = temperature, displacement_um = value) %>%
   identify_reading_sensors(deployments, series_manifest, project_tz)
-
-measurement_range <- function(x) {
-  observed <- x[is.finite(x)]
-  if (!length(observed)) return(tibble(min = NA_real_, max = NA_real_))
-  tibble(min = min(observed), max = max(observed))
-}
 
 sensor_ranges <- deployments %>%
   summarise(series_ids = paste(sort(unique(series_id)), collapse = ", "), .by = sensor_sn) %>%
@@ -654,7 +436,24 @@ if (nrow(weather_qc)) {
   signals <- filter(signals, ts >= day_start, ts < day_end)
   weather <- filter(weather, interval_start >= day_start, interval_start < day_end)
   if (nrow(signals) && nrow(weather)) {
-    print(plot_qc_weather(signals, weather, project_tz))
+    daily <- prepare_qc_weather_plot_data(signals, weather)
+    colours <- c("Measured" = "#245677", "Gap-filled" = "#BC6827", "QC unavailable" = "#747474")
+    p_weather <- ggplot() +
+      geom_point(data = daily$points, aes(ts, reading, colour = tree_id), size = 1.2, na.rm = TRUE) +
+      scale_colour_manual(name = "Tree / organ", values = tree_palette(daily$points$tree_id)) +
+      ggnewscale::new_scale_color() +
+      geom_segment(data = daily$air, aes(x = interval_start, xend = interval_end,
+                                        y = air_temp, yend = air_temp, colour = quality), linewidth = 0.8) +
+      geom_rect(data = daily$rain, aes(xmin = interval_start, xmax = interval_end,
+                                      ymin = 0, ymax = precip, fill = quality, colour = quality), linewidth = 0.35) +
+      scale_colour_manual(name = "Tower data", values = colours) +
+      scale_fill_manual(values = colours, guide = "none") +
+      facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
+      scale_x_datetime(timezone = project_tz, date_breaks = "2 hours", date_labels = "%H:%M") +
+      labs(title = paste("Dendrometer readings and tower weather on", day),
+           x = paste("Local time", project_tz), y = NULL) +
+      legend_compact()
+    print(p_weather)
   } else {
     cat("No overlapping review date with readings for the selected series and available tower weather.\n")
   }
@@ -670,11 +469,16 @@ Overlay all series on one y-axis for each local calendar year to compare magnitu
 for (plot_year in sort(unique(year(raw_all$ts)))) {
   year_data <- raw_all %>% filter(year(ts) == plot_year)
 
-  p_year <- plot_raw_overlay(year_data, tz = project_tz) +
+  p_year <- ggplot(year_data, aes(ts, value, color = tree_id)) +
+    geom_line(linewidth = 0.3) +
+    geom_point(data = filter(year_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
+    scale_color_tree(year_data$tree_id) +
+    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b") +
+    legend_compact() +
     labs(title = paste("Raw recorded values -", plot_year),
          subtitle = "All series on one y-axis; original sensor baselines retained",
          caption = "All nonmissing raw readings; black crosses mark nonzero error flags",
-         y = "Raw value (µm)")
+         x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)")
 
   year_filename <- paste0("00_raw_signal_qc_shared_scale_", plot_year, ".png")
   ggsave(report_path(year_filename), plot = p_year,
@@ -714,7 +518,12 @@ for (change_period in change_periods) {
            label_ts = ts + 0.02 * diff(range(as.numeric(change_data$ts))))
 
   change_label <- if (change_period == "full_record") "full record" else change_period
-  p_change <- plot_raw_overlay(change_data, tz = project_tz, date_labels = "%b %Y") +
+  p_change <- ggplot(change_data, aes(ts, value, color = tree_id)) +
+    geom_line(linewidth = 0.3) +
+    geom_point(data = filter(change_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
+    scale_color_tree(change_data$tree_id) +
+    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b %Y") +
+    legend_compact() +
     geom_hline(yintercept = 0, color = "grey65", linewidth = 0.3) +
     geom_segment(data = end_labels, aes(xend = label_ts, yend = label_y),
                  colour = "grey40", linewidth = 0.25) +
@@ -726,6 +535,7 @@ for (change_period in change_periods) {
     labs(title = paste("Change from each series' first reading -", change_label),
          subtitle = "Each series starts at 0 at its first available reading in this period",
          caption = "Signed changes in raw readings; black crosses mark nonzero error flags; retained steps remain",
+         x = paste0("Date (", project_tz, ")"),
          y = expression("Change from starting reading" ~ "(" * mu * "m)"))
 
   change_filename <- paste0("00_raw_signal_qc_change_from_start_", change_period, ".png")
@@ -917,42 +727,15 @@ if (nrow(gaps) == 0) {
 
 ## Flatlines and displacement variation {#raw-signal-descriptive-summary}
 
-These tables describe available readings by series, once using all nonmissing readings and once using only zero-flag readings. Review them with the raw traces and missingness reports before setting exclusions.
+These tables use `summarize_raw_qc()` from the [precleaning helpers](helpers_precleaning.R) to describe each series, first with all available displacement readings and then with flag-0 readings. Review them with the raw traces and missingness reports before setting exclusions.
 
 Displacement summaries and `diff_sd` use micrometres. `diff_sd` describes variability between successive available readings. `longest_flat_run` is a count of consecutive identical displacement values among the available readings. Equal readings on either side of a gap can belong to the same run. Check the timestamps and raw trace before interpreting that count as a continuous flatline. Daily amplitudes use each project-local day's available maximum minus minimum, including partial days.
 
 Both complete tables are printed and saved as `raw_signal_qc_all.csv` and `raw_signal_qc_clean.csv`, using the shared report prefix and date suffix. They replace the earlier suspect-only reports.
 
 ```{r raw-signal-qc-table}
-# Summarize the full and zero-flag traces for manual review.
-summarize_raw_qc <- function(df) {
-  # Use the site's calendar day for daily amplitudes.
-  daily_amp_tbl <- df %>%
-    mutate(day = as.Date(ts, tz = project_tz)) %>%
-    group_by(tree_id, day) %>%
-    summarise(amp = max(value) - min(value), .groups = "drop") %>%
-    group_by(tree_id) %>%
-    summarise(median_daily_amp = median(amp, na.rm = TRUE), .groups = "drop")
-
-  df %>%
-    arrange(tree_id, ts) %>%
-    group_by(tree_id) %>%
-    summarise(
-      n                = n(),
-      first_val        = first(value),
-      last_val         = last(value),
-      net_change       = last(value) - first(value),
-      range            = max(value) - min(value),
-      diff_sd          = sd(diff(value), na.rm = TRUE),
-      longest_flat_run = max(rle(value)$lengths),
-      .groups          = "drop"
-    ) %>%
-    left_join(daily_amp_tbl, by = "tree_id") %>%
-    arrange(tree_id)
-}
-
-raw_qc_all   <- summarize_raw_qc(raw_all)
-raw_qc_clean <- summarize_raw_qc(raw_clean)
+raw_qc_all   <- summarize_raw_qc(raw_all, project_tz)
+raw_qc_clean <- summarize_raw_qc(raw_clean, project_tz)
 
 cat("Raw-signal descriptive summary - all nonmissing readings:\n")
 pander(raw_qc_all)

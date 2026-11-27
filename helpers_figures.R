@@ -108,21 +108,8 @@ legend_compact <- function() {
   )
 }
 
-# Draw raw-signal overlays consistently, including flags, colours and the project clock.
-plot_raw_overlay <- function(data, tz, date_labels = "%b") {
-  ggplot(data, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.3) +
-    geom_point(data = filter(data, errflag != 0),
-               shape = 4, color = "black", size = 1.2) +
-    scale_color_tree(data$tree_id) +
-    scale_x_datetime(timezone = tz, date_breaks = "1 month",
-                     date_labels = date_labels) +
-    labs(x = paste0("Date (", tz, ")")) +
-    legend_compact()
-}
-
-# Plot observed points and tower intervals on the same local clock.
-plot_qc_weather <- function(signals, weather, tz) {
+# Label sensor readings and tower intervals for the daily weather panels in 01c_.
+prepare_qc_weather_plot_data <- function(signals, weather) {
   panels <- c("Displacement (µm)", "Temperature (°C)", "Precipitation (mm / half-hour)")
   points <- signals %>%
     tidyr::pivot_longer(c(value, temperature), names_to = "field", values_to = "reading") %>%
@@ -134,23 +121,7 @@ plot_qc_weather <- function(signals, weather, tz) {
     mutate(panel = factor(panels[2], levels = panels), quality = quality(air_temp_qc))
   rain <- filter(weather, !is.na(precip)) %>%
     mutate(panel = factor(panels[3], levels = panels), quality = quality(precip_qc))
-  colours <- c("Measured" = "#245677", "Gap-filled" = "#BC6827", "QC unavailable" = "#747474")
-
-  ggplot() +
-    geom_point(data = points, aes(ts, reading, colour = tree_id), size = 1.2, na.rm = TRUE) +
-    scale_colour_manual(name = "Tree / organ", values = tree_palette(points$tree_id)) +
-    ggnewscale::new_scale_color() +
-    geom_segment(data = air, aes(x = interval_start, xend = interval_end,
-                                 y = air_temp, yend = air_temp, colour = quality), linewidth = 0.8) +
-    geom_rect(data = rain, aes(xmin = interval_start, xmax = interval_end, ymin = 0,
-                               ymax = precip, fill = quality, colour = quality), linewidth = 0.35) +
-    scale_colour_manual(name = "Tower data", values = colours) +
-    scale_fill_manual(values = colours, guide = "none") +
-    facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
-    scale_x_datetime(timezone = tz, date_breaks = "2 hours", date_labels = "%H:%M") +
-    labs(title = paste("Dendrometer readings and tower weather on", as.Date(min(signals$ts), tz = tz)),
-         x = paste("Local time", tz), y = NULL) +
-    legend_compact()
+  list(points = points, air = air, rain = rain)
 }
 
 # Use a white plot background so saved figures stay legible in dark-mode viewers.

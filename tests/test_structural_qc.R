@@ -12,14 +12,6 @@ read_qc_chunk <- function(label) {
   parse(text = lines[start:end])
 }
 
-for (label in c(
-  "make-issues-fn",
-  "check-timezone-col-fn", "check-temp-col-fn",
-  "check-constant-col-fn", "check-measurement-col-fn", "check-errflag-col-fn",
-  "check-csv-file-fn", "batch-check-csv-fn", "longest-consecutive-run-fn",
-  "compact-row-ranges-fn"
-)) eval(read_qc_chunk(label))
-
 check_integer_fields <- function() {
   valid <- c("0", "-100", "100.0", "1e2", "2147483647")
   stopifnot(identical(parse_strict_integer(valid), c(0L, -100L, 100L, 100L, 2147483647L)),

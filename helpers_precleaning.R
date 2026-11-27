@@ -121,6 +121,40 @@ identify_reading_sensors <- function(readings, deployments, manifest, tz) {
     dplyr::rename(sensor_sn = serial)
 }
 
+# Summarize the finite sensor readings for one measurement channel.
+measurement_range <- function(x) {
+  observed <- x[is.finite(x)]
+  if (!length(observed)) return(tibble(min = NA_real_, max = NA_real_))
+  tibble(min = min(observed), max = max(observed))
+}
+
+# Describe displacement variation on the project clock for one retained set of readings.
+summarize_raw_qc <- function(df, tz) {
+  # Use the site's calendar day for daily amplitudes.
+  daily_amp_tbl <- df %>%
+    mutate(day = as.Date(ts, tz = tz)) %>%
+    group_by(tree_id, day) %>%
+    summarise(amp = max(value) - min(value), .groups = "drop") %>%
+    group_by(tree_id) %>%
+    summarise(median_daily_amp = median(amp, na.rm = TRUE), .groups = "drop")
+
+  df %>%
+    arrange(tree_id, ts) %>%
+    group_by(tree_id) %>%
+    summarise(
+      n                = n(),
+      first_val        = first(value),
+      last_val         = last(value),
+      net_change       = last(value) - first(value),
+      range            = max(value) - min(value),
+      diff_sd          = sd(diff(value), na.rm = TRUE),
+      longest_flat_run = max(rle(value)$lengths),
+      .groups          = "drop"
+    ) %>%
+    left_join(daily_amp_tbl, by = "tree_id") %>%
+    arrange(tree_id)
+}
+
 empty_precleaning_status <- function() {
   tibble::tibble(
     series_id = character(), file = character(), rows_raw = integer(),
