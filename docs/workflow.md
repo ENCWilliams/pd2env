@@ -104,8 +104,8 @@ The final optional section of `01b_` compares duplicates and gaps in each downlo
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
     raw["01c_ Review retained logger metadata<br/>One row per stream with the percentage unexpected in each field"]
-    raw --> signal["Review file structure and measurement fields<br/>Compare annual coverage, gaps and flatlines with the displacement traces"]
-    rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show rain in a narrow strip below each trace on its date axis"]
+    raw --> signal["Check file structure and each sensor's T1 and displacement ranges<br/>Compare annual coverage, gaps and flatlines with the displacement traces"]
+    rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the rain strip between the displacement and sensor T1 traces on the same date axis"]
     signal --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
     exclude -->|Yes| record["List the series in excluded_series.csv<br/>Record the reason beside the notebook selection"]
@@ -119,7 +119,7 @@ flowchart TD
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-The default checkpoint retains flag 0. The raw displacement and rain overview shows one tree/organ per PDF page, with a precipitation strip below its trace. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
+The default checkpoint retains flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower rain strip between the traces. Its optional single-day detail reuses the loaded weather. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Checkpoint contract](precleaned_data.md)
 
 ## Format three independent package inputs
 

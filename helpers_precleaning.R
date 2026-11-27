@@ -93,8 +93,8 @@ empty_precleaned_data <- function(tz) {
   )
 }
 
-# Identify the point dendrometer that supplied displacement data on each local date.
-retained_displacement_dates <- function(readings, deployments, manifest, tz) {
+# Attach the supplying point dendrometer to each reading using its series and local deployment date.
+identify_reading_sensors <- function(readings, deployments, manifest, tz) {
   readings <- dplyr::mutate(readings, date = as.Date(ts, tz = tz))
   dates <- dplyr::distinct(readings, series_id, date)
   windows <- deployments %>%
@@ -103,7 +103,9 @@ retained_displacement_dates <- function(readings, deployments, manifest, tz) {
     dplyr::inner_join(windows, by = dplyr::join_by(series_id, date >= effective_start, date < end),
                       unmatched = c("error", "drop")) %>%
     dplyr::distinct(series_id, date, sensor_sn)
-  if (!anyDuplicated(sensor_dates[c("series_id", "date")])) return(sensor_dates)
+  if (!anyDuplicated(sensor_dates[c("series_id", "date")])) {
+    return(dplyr::left_join(readings, sensor_dates, by = c("series_id", "date"), relationship = "many-to-one"))
+  }
 
   # When deployment dates overlap on one tree and organ, use the recorded serial at each timestamp.
   report <- manifest[["provenance_file"]]
@@ -116,7 +118,7 @@ retained_displacement_dates <- function(readings, deployments, manifest, tz) {
   readings %>%
     dplyr::inner_join(origin, by = c("series_id", "ts"), relationship = "one-to-one",
                       unmatched = c("error", "drop")) %>%
-    dplyr::distinct(series_id, date, sensor_sn = serial)
+    dplyr::rename(sensor_sn = serial)
 }
 
 empty_precleaning_status <- function() {

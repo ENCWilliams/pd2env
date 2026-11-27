@@ -425,7 +425,7 @@ if (nrow(na_report) == 0) {
 
 ## Raw signal
 
-Review each raw displacement trace for shifts, flat runs and drift. A narrow strip below the trace shows tower precipitation on the same date axis. Each tree/organ has its own displacement scale, and every page spans the full site record. Points and drop-lines mark nonzero error flags.
+Review each raw displacement trace for shifts, flat runs and drift. The narrow strip below displacement shows tower precipitation, and the lower panel shows T1 temperature from the same point dendrometer. All three share the date axis across the full site record. Each tree/organ has its own displacement scale. Points and drop-lines on the displacement trace mark nonzero error flags.
 
 ```{r read-raw-signal}
 
@@ -453,6 +453,37 @@ raw_readings <- map_dfr(files, function(f) {
 raw_all <- raw_readings %>% filter(!is.na(value))
 raw_clean <- raw_all %>% filter(errflag == 0)
 ```
+
+### Raw temperature and displacement ranges by sensor
+
+Each row shows one point dendrometer's lowest and highest T1 temperature and raw displacement across its full record retained by `01b_`, before study dates or whole-series exclusions are chosen. The tree/organ IDs identify where the sensor was deployed. Each range uses the available readings for that measurement, including zeros. Missing limits mean the sensor has no finite reading for that measurement.
+
+```{r raw-sensor-ranges}
+sensor_readings <- raw_readings %>%
+  select(series_id = tree_id, ts, t1_c = temperature, displacement_um = value) %>%
+  identify_reading_sensors(deployments, series_manifest, project_tz)
+
+measurement_range <- function(x) {
+  observed <- x[is.finite(x)]
+  if (!length(observed)) return(tibble(min = NA_real_, max = NA_real_))
+  tibble(min = min(observed), max = max(observed))
+}
+
+sensor_ranges <- deployments %>%
+  summarise(series_ids = paste(sort(unique(series_id)), collapse = ", "), .by = sensor_sn) %>%
+  left_join(sensor_readings %>%
+              summarise(across(c(t1_c, displacement_um), measurement_range, .unpack = TRUE),
+                        .by = sensor_sn),
+            by = "sensor_sn") %>%
+  arrange(series_ids, sensor_sn)
+
+write_csv(sensor_ranges, report_path("raw_sensor_ranges.csv"), na = "")
+knitr::kable(sensor_ranges, digits = 4,
+             col.names = c("Sensor SN", "Tree/organ", "T1 min (°C)", "T1 max (°C)",
+                           "Displacement min (µm)", "Displacement max (µm)"))
+```
+
+### Tower precipitation for the raw traces
 
 Read half-hourly FLUXNET weather for the full observed point dendrometer span, with one extra day at each end. The Python reader shares the interval and clock checks used in `05_`. The resulting `weather_qc` table contains the original interval boundaries, precipitation, air temperature and available quality codes. Dates beyond the tower record remain unknown.
 
@@ -505,9 +536,9 @@ downloads <- read_csv(here("01a_same_date_resolved", "resolved_file_manifest.csv
 last_download <- max(downloads$download_date[downloads$serial %in% deployments$sensor_sn])
 years <- seq(year(project_start_date), year(last_download))
 
-sensor_dates <- raw_all %>%
-  select(series_id = tree_id, ts) %>%
-  retained_displacement_dates(deployments, series_manifest, project_tz)
+sensor_dates <- sensor_readings %>%
+  filter(!is.na(displacement_um)) %>%
+  distinct(series_id, date, sensor_sn)
 days_per_sensor <- sensor_dates %>%
   count(series_id, sensor_sn, year = year(date), name = "days")
 
@@ -527,12 +558,13 @@ knitr::kable(annual_coverage, col.names = c("Tree + organ", "Sensor SN", years))
 
 A sensor that reports the same displacement every day has 100% coverage even if it was stuck all year. Check each candidate tree and year against the raw signal plots below. Leave any interval where the sensor appears stuck out of the comparison.
 
-### Raw displacement traces
+### Raw displacement and sensor temperature traces {#raw-displacement-traces}
 
-The notebook displays each tree/organ separately and saves the same plots in one PDF, one page per series.
+The notebook displays and saves one page per tree/organ. The T1 trace uses the sensor's recorded temperatures in °C and breaks at missing sampling intervals. For a direct comparison with measured tower air temperature, use the optional [time series and paired scatterplot in `03a_`](03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature).
 
 ```{r raw-signal-qc-plots, fig.width=11, fig.height=8.5}
-panels <- c("Displacement", "Rain")
+panels <- c("Displacement", "Rain", "T1")
+panel_labels <- c(Displacement = "Raw displacement (\u00b5m)", Rain = "", T1 = "Sensor T1 (\u00b0C)")
 rain_bands <- bind_rows(
   tibble(start = record_span[1], end = record_span[2], state = "No data available"),
   precip_bands
@@ -542,18 +574,18 @@ rain_colours <- c(Wet = "#084594", Zero = "white", "No data available" = "#DADAD
 rain_plot <- ggplot() +
   geom_rect(data = rain_bands, aes(xmin = start, xmax = end, ymin = I(0), ymax = I(1),
                                    fill = state), show.legend = TRUE) +
-  facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
+  facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE, switch = "y",
+             labeller = labeller(panel = panel_labels)) +
   scale_fill_manual("Tower precipitation", values = rain_colours, limits = names(rain_colours),
                     labels = c("Measured precipitation", "Measured zero", "No data available"),
                     guide = guide_legend(order = 1, override.aes = list(colour = "grey65"))) +
   scale_x_datetime(timezone = project_tz, limits = record_span, expand = expansion(mult = 0)) +
   labs(x = paste0("Date (", project_tz_entered, ")"),
-       y = expression("Raw displacement" ~ "(" * mu * "m)"),
-       caption = "Gray marks intervals without a verified precipitation measurement.") +
+       y = NULL, caption = "Gray in the rain strip marks intervals without a verified precipitation measurement.") +
   theme_paper(base_size = 13) +
   legend_compact() +
-  theme(panel.heights = grid::unit(c(1, 0.055), "null"),
-        strip.text.y = element_blank(),
+  theme(panel.heights = grid::unit(c(1, 0.065, 0.52), "null"),
+        strip.placement = "outside", strip.background = element_blank(),
         panel.border = element_rect(fill = NA, colour = "grey70", linewidth = 0.3))
 
 series_ids <- sort(series_manifest$series_id)
@@ -565,9 +597,20 @@ raw_signal_plots <- map(series_ids, function(sid) {
     filter(tree_id == sid) %>%
     mutate(panel = factor("Displacement", levels = panels))
   flagged <- filter(readings, errflag != 0)
+  sensor_t1 <- raw_readings %>%
+    filter(tree_id == sid, is.finite(temperature)) %>%
+    arrange(ts) %>%
+    mutate(panel = factor("T1", levels = panels),
+           gap_minutes = as.numeric(difftime(ts, lag(ts), units = "mins")),
+           run = cumsum(coalesce(gap_minutes > expected_raw_sampling_interval_minutes, FALSE))) %>%
+    add_count(run, name = "run_length")
   p <- rain_plot +
     geom_line(data = readings, aes(ts, value), colour = trace_colours[[sid]], linewidth = 0.35) +
-    labs(title = paste(sid, "- Raw displacement and tower precipitation"))
+    geom_line(data = filter(sensor_t1, run_length > 1), aes(ts, temperature, group = run),
+              colour = "#A24B23", linewidth = 0.25) +
+    geom_point(data = filter(sensor_t1, run_length == 1), aes(ts, temperature),
+               colour = "#A24B23", size = 0.7) +
+    labs(title = paste(sid, "- Raw displacement, sensor temperature and tower precipitation"))
 
   if (!nrow(readings)) return(p + labs(subtitle = "No displacement readings available"))
   if (!nrow(flagged)) return(p)
@@ -964,7 +1007,7 @@ cat(sum(is_excluded), "excluded series recorded in", excluded_report, "\n")
 
 ```
 
-## Write the checkpoint
+## Save the reviewed point dendrometer data streams to process next
 
 The series already contain only the flags selected in `00a_`. Keep rows with displacement or T1 present, including recorded zeros. Save their observed timestamps in `project_tz`. This step writes observations, settings, per-series status and manifests to `01c_precleaned/` for `02_`. [Checkpoint contract](docs/precleaned_data.md)
 
@@ -1003,9 +1046,24 @@ if (nrow(precleaned) == 0L) {
 
 ## Choose the package processing series and dates {#choose-the-package-processing-period}
 
-Choose `process_series` from the exact `series_id` values with retained readings in the checkpoint table above. IDs distinguish trunk (`t`), branch (`b`), lower branch (`bl`) and upper branch (`bu`). Set `process_period` to two inclusive timestamps in the project clock. For a multi-year comparison, use the [coverage table and raw signal plots](#annual-displacement-coverage) to look for two growing seasons and the intervening winter with usable readings.
+IDs distinguish trunk (`t`), branch (`b`), lower branch (`bl`) and upper branch (`bu`). Set `process_period` to two inclusive timestamps in the project clock. For a multi-year comparison, use the [coverage table and raw signal plots](#annual-displacement-coverage) to look for two growing seasons and the intervening winter with usable readings.
 
-To change the saved choices, enter your assignments in the RStudio Console or edit the example lines below and remove the leading `#`. Set `process_series <- NULL` to export all retained series, or `process_period <- NULL` to export all dates. The standalone phase routes and `04_` need explicit dates. Run this chunk to save and display the pair. To revisit the selection later, run setup and this chunk, then rerun `02_` and your package routes.
+In a fresh RStudio session, run setup first. Then run `show-available-series` to display a copyable list of IDs with retained readings in the saved checkpoint.
+
+```{r show-available-series, echo=FALSE, comment=NA}
+available_series <- read_csv(file.path(precleaned_dir, "precleaning_status.csv"),
+                             col_types = cols_only(series_id = col_character(), rows_precleaned = col_integer())) %>%
+  filter(rows_precleaned > 0) %>%
+  arrange(series_id) %>%
+  pull(series_id)
+cat("process_series <- c(", paste(encodeString(available_series, quote = '"'), collapse = ", "), ")\n", sep = "")
+```
+
+**Uncomment the first two assignment lines** in `choose-processing-selection` by removing their leading `#`. Replace the example IDs with the ones you want from the list above, and replace the example dates with your start and end timestamps. Edit only those two lines. You can also enter the assignments in the RStudio Console.
+
+To use **all retained series**, explicitly set `process_series <- NULL`. To use **all dates**, set `process_period <- NULL`. Leaving an assignment commented uses the value already loaded in R, which may be your previously saved choice. The standalone phase routes and `04_` need explicit dates.
+
+Run `choose-processing-selection` to save your choices. Its last line displays the selected series and dates so you can check them before running `02_` and your package routes.
 
 ```{r choose-processing-selection}
 # process_series <- c("tree_01t", "tree_02bu")
