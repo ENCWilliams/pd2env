@@ -128,6 +128,26 @@ measurement_range <- function(x) {
   tibble(min = min(observed), max = max(observed))
 }
 
+# Track observed visits to the upper end of the TOMST span separately for each sensor and tree/organ.
+summarize_tomst_limit <- function(sensor_readings) {
+  sensor_readings %>%
+    filter(is.finite(displacement_um)) %>%
+    arrange(ts) %>%
+    group_by(sensor_sn, series_id) %>%
+    mutate(at_limit = displacement_um >= 8890,
+           visit = cumsum(at_limit & !lag(at_limit, default = FALSE)),
+           next_reading = lead(ts),
+           record_end = last(ts),
+           final_displacement_um = last(displacement_um)) %>%
+    filter(at_limit) %>%
+    group_by(visit, .add = TRUE) %>%
+    summarise(first_at_limit = first(ts), last_at_limit = last(ts),
+              readings_at_or_above = n(), peak_um = max(displacement_um),
+              next_below = last(next_reading), record_end = last(record_end),
+              final_displacement_um = last(final_displacement_um),
+              .groups = "drop")
+}
+
 # Describe displacement variation on the project clock for one retained set of readings.
 summarize_raw_qc <- function(df, tz) {
   # Use the site's calendar day for daily amplitudes.

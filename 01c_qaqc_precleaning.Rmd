@@ -231,6 +231,7 @@ knitr::kable(sensor_ranges, digits = 4,
                            "Displacement min (µm)", "Displacement max (µm)"))
 ```
 
+### Displacement at the TOMST measuring limit
 ### Tower precipitation for the raw traces
 
 Read half-hourly FLUXNET weather, if provided, for the full observed point dendrometer span, with one extra day at each end. The Python reader shares the interval and clock checks used in `05_`. The resulting `weather_qc` table contains the original interval boundaries, precipitation, air temperature and available quality codes. Dates beyond the tower record remain unknown - since data is published periodically, there may be a longer point dendrometer record than FLUXNET record for the current year.
