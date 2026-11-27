@@ -5,21 +5,23 @@ date: "`r Sys.Date()`"
 output: html_document
 ---
 
+This stage is where you customize settings that are specific to your project, site, and data streams (e.g., individual sensors). The "Required" section includes values that must be updated, while the "Optional" settings have defaults but merit your review to make sure they are set to your preferences.
+
 **How to run this stage in RStudio**
 
 **Edit and save the private `00a_edit_settings.Rmd` in the project root for the site you are processing.** Opening `pd2env.Rproj` creates that file from the public starter in `templates/` if the private copy is missing. Git ignores the private copy so that site details, paths and processing choices stay local.
 
-Click **Save** when you finish editing. You can skip both **Knit** and **Run All** here. Open `00b_load_and_check_settings.Rmd` to check the saved values before processing. Each later stage also loads and checks them when run from the top.
+Click **Save** when you finish editing this file, but you can skip both **Knit** and **Run All** here. Open and run `00b_load_and_check_settings.Rmd` to check the saved values before processing. Each later stage also loads and checks them when run from the top.
 
 If you change a setting or input after processing data, use the rerun guide to find the stage to restart. [Which stages to rerun](docs/precleaned_data.md#reruns)
 
 # Required site settings and input files - must edit
 
-Each run processes one physical site. Replace the `NULL` placeholders for the inputs your stages require. Before running `01b_`, review which error flags to keep. You can accept the recommended `c(0)` as written.
+Each run of the code in this workflow can process data from one physical site. Replace the `NULL` placeholders for the inputs your stages require. Especially important for data with quality issues flagged in the last column of the raw data, before running `01b_`, review which error flags to keep. You can accept the recommended `c(0)` as written if you wish to discard any non-zero error-flagged rows.
 
 ## Set site identifier
 
-`site_id` is a label you choose for the physical site represented by this run, for example `site_a`. *Your input here is required for deployment metadata and `05_`; there is no default value.*
+`site_id` is a label you choose for the physical site represented by this run, for example "Trial Plot - East". *Your input here is required for deployment metadata and `05_`; there is no default value.*
 
 Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in pre-cleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03a_`) and merge metadata (`05_`). Use the same site_id each time you process a given site. For example, before 05_ merges a saved dendrometer export with weather data, it checks that the export’s site label matches the `site_id` in this file. If the labels differ, the merge stops.
 
