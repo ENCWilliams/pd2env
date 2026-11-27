@@ -108,7 +108,6 @@ legend_compact <- function() {
   )
 }
 
-# Label sensor readings and tower intervals for the daily weather panels in 01c_.
 prepare_qc_weather_plot_data <- function(signals, weather) {
   panels <- c("Displacement (µm)", "Temperature (°C)", "Precipitation (mm / half-hour)")
   points <- signals %>%

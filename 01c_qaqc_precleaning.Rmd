@@ -36,8 +36,8 @@ Use this notebook to decide which trunk and branch records cover and have reliab
 
 **How to run this stage in RStudio**
 
-- **For a first review**, run the chunks in order through the site-wide gap table. Review coverage and each series’ raw traces, then [choose series for closer review](#choose-review-series). You can revise that list and rerun the later diagnostic chunks in the same session. After review, choose any whole-series exclusions, save the checkpoint and [choose the study series and dates](#choose-the-package-processing-period) for `02_`.
-- **For a full run**, choose **Knit** to write the checkpoint and an HTML QC report in a fresh R session. Choose **Run All** to write the checkpoint and inspect the results in your current session. Both apply the whole-series exclusions written in this notebook. For the optional single-day weather plot, run its chunk after preparing the review series.
+- **First review.** Run through the site-wide gap table, then [choose series for closer review](#choose-review-series). Revise the list and rerun the diagnostics as needed. [Finish QC](#finish-qc-and-choose-the-study-data) to save your decisions.
+- **Full run.** Both **Knit** and **Run All** save the reviewed readings using the exclusions entered below. **Knit** creates an HTML report in a fresh R session. **Run All** displays results in your current session.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -305,7 +305,7 @@ if (is.null(fluxnet_input_file)) {
 }
 ```
 
-In the precipitation strip, dark blue marks half-hours with measured precipitation above zero and white marks measured zero. Light gray means no measured precipitation value is available for that half-hour. The optional daily plot below shows the amount in millimetres.
+In the precipitation strip, dark blue marks half-hours with measured precipitation above zero and white marks measured zero. Light gray means no measured precipitation value is available for that half-hour.
 
 ```{r prepare-precipitation-bands}
 precipitation_bands <- tibble()
@@ -531,7 +531,6 @@ When you select a subset, this chunk displays those series’ full-record displa
 if (!setequal(review_series, series_ids)) walk(raw_signal_plots[review_series], print)
 ```
 
-### Optional single-day weather detail {#compare-a-day-with-tower-weather}
 
 Run this chunk in RStudio to inspect the first local date with both point dendrometer and tower data for the review series. To inspect another day or a subset of those series, edit the first two lines below and rerun just this chunk. Enter a date as `"YYYY-MM-DD"` and use tree/organ IDs from the `01b_` manifest. The plot reuses the weather already loaded for the overview.
 
