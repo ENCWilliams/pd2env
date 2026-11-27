@@ -115,13 +115,13 @@ series_ids <- sort(series_manifest$series_id)
 cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 ```
 
-# Review logger metadata for all series {#informational-data-review}
+# Review raw file metadata for all series {#informational-data-review}
 
-## Read the logger fields {#read-the-series-files-for-review}
+## Read the raw data fields {#read-the-series-files-for-review}
 
-The nine CSV fields are index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. All three packages use displacement. treenetproc also uses sensor T1 as its frost reference.
+The nine CSV fields are index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. All three packages use displacement. treenetproc also uses sensor T1 as its frost reference. For the purposes of this workflow, metadata includes the time-zone label, T2, T3 and error flag.
 
-The [raw-data helpers](helpers_raw_data.R) record unexpected logger metadata for each stream. After running this chunk, use `print_issues(report, file_name)` to see the affected rows, values and reasons for one file.
+The [raw-data helpers](helpers_raw_data.R) record unexpected point dendrometer metadata for each stream. After running this chunk, use `print_issues(report, file_name)` to see the affected rows, values and reasons for one file.
 
 ```{r read-series-metadata}
 report <- map(files, check_series_metadata, expected_code = logger_tz_code) %>% list_rbind()
@@ -129,11 +129,11 @@ report <- map(files, check_series_metadata, expected_code = logger_tz_code) %>% 
 
 ## Unexpected metadata values and retained error flags
 
-Each row is one tree + organ data stream. The logger's time-zone label should match the site's quarter-hour code (`r logger_tz_code` for `r project_tz_entered`). The unused temperature channels should read `r tomst_constant_fields[["t2"]]` for T2 and `r tomst_constant_fields[["t3"]]` for T3. The expected sensor code is `r tomst_constant_fields[["ch8"]]`. Recognized error flags are `r paste(tomst_recognized_errflags, collapse = ", ")`, so a retained, recognized nonzero flag passes this check.
+Each row is one tree + organ data stream. The time-zone label recorded by the point dendrometer should match the site's quarter-hour code (`r logger_tz_code` for `r project_tz_entered`). The unused temperature channels should read `r tomst_constant_fields[["t2"]]` for T2 and `r tomst_constant_fields[["t3"]]` for T3. The expected sensor code is `r tomst_constant_fields[["ch8"]]`. Recognized error flags are `r paste(tomst_recognized_errflags, collapse = ", ")`, so a retained, recognized nonzero flag passes this check.
 
 Each percentage is the share of readings with a missing, unreadable or unexpected value. **0%** means every reading matched. This table is informational.
 
-```{r review-logger-metadata}
+```{r review-point-dendrometer-metadata}
 metadata_fields <- c(col3 = "time_zone", col5 = "t2", col6 = "t3",
                      col8 = "sensor_code", col9 = "error_flag")
 metadata_details <- report %>%
@@ -193,7 +193,7 @@ if (nrow(na_report) == 0) {
 } else {
   measurement_na <- filter(na_report, column %in% c("v2", "v4", "v7"))
   if (!nrow(measurement_na)) {
-    cat("Missing fields occur only in logger metadata.\n")
+    cat("Missing fields occur only in point dendrometer metadata.\n")
   }
   p <- report_path("na_report.csv")
   fwrite(na_report, p)

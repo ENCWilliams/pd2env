@@ -74,9 +74,9 @@ if (requireNamespace("data.table", quietly = TRUE) &&
     stopifnot(!malformed$pass, malformed$note == "empty / <9 columns")
   }
   check_logger_label()
-  cat("Configured logger timezone-label checks passed.\n")
+  cat("Point dendrometer time-zone label checks passed.\n")
 } else {
-  cat("Logger QC check not run: package library is unavailable.\n")
+  cat("Point dendrometer QC check skipped because the package library is unavailable.\n")
 }
 
 if (requireNamespace("treenetproc", quietly = TRUE)) {

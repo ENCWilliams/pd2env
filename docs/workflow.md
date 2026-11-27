@@ -105,7 +105,7 @@ The final optional section of `01b_` compares duplicates and gaps in each downlo
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01c chooses which readings to save
-    raw["01c_ Review retained logger metadata<br/>One row per stream with the percentage unexpected in each field"]
+    raw["01c_ Review point dendrometer metadata<br/>One row per stream with the percentage unexpected in each field"]
     raw --> signal["Review sensor ranges, TOMST span limits, annual coverage and gap counts<br/>Inspect one full-record raw trace per tree and organ"]
     precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
     context -.-> signal

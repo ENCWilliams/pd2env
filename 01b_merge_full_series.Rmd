@@ -131,7 +131,7 @@ download_containment %>%
 
 ## Check timestamps in original file order
 
-Read each retained file in physical line order, preserving the logger’s original index, timestamp text and flag. Count backward clock steps between consecutive readable times. A forward jump longer than one sampling interval is marked as an excursion if the next backward step returns below the time reached by the jump. Check index decreases independently. These events flag stretches to inspect before choosing between readings.
+Read each retained file in physical line order, preserving the point dendrometer’s original index, timestamp text and flag. Count backward clock steps between consecutive readable times. A forward jump longer than one sampling interval is marked as an excursion if the next backward step returns below the time reached by the jump. Check index decreases independently. These events flag stretches to inspect before choosing between readings.
 
 ```{r check-source-order}
 source(here("helpers_raw_data.R"), local = TRUE)
@@ -460,7 +460,7 @@ reconciliation_summary %>%
   knitr::kable(col.names = c("Sensor SN", "Starting timestamps", "Starting-file conflicts", "Missing timestamps filled", "Missing timestamps still tied"))
 ```
 
-To inspect a conflict after knitting, run setup, directories and the following optional chunk in RStudio. Choose a sensor and timestamp from the conflict CSV. The example opens its first case and shows the original neighboring records in each contributing file. Each row’s `idx` is the original logger index.
+To inspect a conflict after knitting, run setup, directories and the following optional chunk in RStudio. Choose a sensor and timestamp from the conflict CSV. The example opens its first case and shows the original neighboring records in each contributing file. Each row’s `idx` is the original index recorded by the point dendrometer.
 
 ```{r inspect-source-context, eval=FALSE}
 source(here("helpers_raw_data.R"), local = TRUE)

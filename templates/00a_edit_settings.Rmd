@@ -176,7 +176,7 @@ focus_doy_window <- NULL
 
 ### Adjust CSV columns, date format and DBH units
 
-Leave the existing deployment template headers unless your CSV already uses different names. In `deployment_column_map`, keep the names on the left and edit the quoted CSV headers on the right. For example, `sensor_sn = "logger"` tells `00b_` to read sensor serials from the `logger` column. Include all eight mapped columns, even if some values are blank.
+Leave the existing deployment template headers unless your CSV already uses different names. In `deployment_column_map`, keep the names on the left and edit the quoted CSV headers on the right. For example, `sensor_sn = "point_dendrometer_sn"` tells `00b_` to read serial numbers from the `point_dendrometer_sn` column. Include all eight mapped columns, even if some values are blank.
 
 Set `deployment_date_format` to match the dates in the CSV. The default `"%Y-%m-%d"` reads dates written as year-month-day. Set `dbh_unit` to the unit used for all diameter at breast height (DBH) measurements in that file. The default is centimeters (`"cm"`).
 

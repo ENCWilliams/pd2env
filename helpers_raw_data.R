@@ -174,7 +174,7 @@ parse_flex_numeric <- function(x) {
   suppressWarnings(as.numeric(x))
 }
 
-# Check for a whole number before converting logger codes or indices to integers.
+# Check for a whole number before converting point dendrometer codes or indices to integers.
 parse_strict_integer <- function(x) {
   value <- suppressWarnings(as.numeric(x))
   valid <- is.finite(value) & value == trunc(value) &
@@ -222,7 +222,7 @@ check_errflag_col <- function(df, orig_row) {
   bind_rows(issues_na, issues_unexpected)
 }
 
-# Read the fields written by 01b_ and collect unexpected logger metadata.
+# Read the fields written by 01b_ and collect unexpected point dendrometer metadata.
 check_series_metadata <- function(path, expected_code) {
   df <- read.table(path, sep = ";", header = FALSE, colClasses = "character",
                    col.names = paste0("v", seq_len(tomst_ncol)), quote = "", comment.char = "")
@@ -269,7 +269,7 @@ check_na_by_file <- function(f) {
   })
 }
 
-# Identify jumps using physical file order. Keep logger indices independent of the clock.
+# Identify jumps using physical file order. Check the point dendrometer index independently of its timestamps.
 download_order_events <- function(rows, interval_minutes) {
   clock <- filter(rows, !is.na(ts))
   step <- diff(as.numeric(clock$ts))
