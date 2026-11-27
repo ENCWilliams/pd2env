@@ -10,7 +10,7 @@ Use `00a_` for site inputs and shared settings, including the private correction
 
 `00a_edit_settings.Rmd` keeps site-specific paths and choices outside normal code commits, so workflow updates can preserve your configuration and the same code can serve other sites. Startup creates a missing private copy and preserves an existing file. Keep private inputs under ignored `data/` or outside the repository; default output folders and the correction registry are also ignored.
 
-If you used custom values in an older private `00a_`, carry them into the editable chunks in their new locations before running those stages. Choose package formats in `02_`. Set treenetproc cleaning and season thresholds near the top of `03a_` and choose diagnostics beside its plots. Choose the stem-cycle close-up in `04_` and merge spacing, columns and dates in `05_`. If your older `00a_` enabled `fill_package_gaps`, review the separate gap-filling settings at the top of `03b_` and `03c_`. Both start at `FALSE`. Each stage uses the values in its own chunks for those choices.
+If you used custom values in an older private `00a_`, carry them into the editable chunks in their new locations before running those stages. Choose package formats in `02_`. Set treenetproc cleaning and season thresholds near the top of `03a_` and choose diagnostics beside its plots. Choose the stem-cycle close-up in `04_` and merge spacing, columns and dates in `05_`. If your older `00a_` enabled `fill_package_gaps`, review the separate gap-filling settings at the top of `03b_` and `03c_`. `03b_` starts with filling off and `03c_` starts with filling on. Each stage uses the values in its own chunks for those choices.
 
 ## Package environment
 

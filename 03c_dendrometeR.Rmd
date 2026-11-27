@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Save `process_period` at the end of `01c_` before exporting `dendrometeR` inputs in `02_`. Its native gap filling is designed for short gaps within a growing season; review suitability before enabling it. [Installation](README.md#choose-what-to-run-next)
+Save `process_period` at the end of `01c_` before exporting dendrometeR inputs in `02_`. Review the displacement gaps there. dendrometeR’s filling method is intended for short gaps within a growing season. [Installation](README.md#choose-what-to-run-next)
 
 **How to run this stage in RStudio**
 
@@ -37,12 +37,12 @@ out_dir <- here("03_dendrometeR_output")
 
 ## Choose whether dendrometeR fills gaps
 
-Leave `fill_dendrometer_gaps` as `FALSE` to use observed displacement on the instrument grid. If a series has an internal gap, pd2env records a gap-review outcome and skips phase detection for that series. A gap-free series proceeds directly to `phase_def()`.
+By default, `03c_` calls `fill_gaps()` with the package defaults (`Hz = 0.01`, `season = FALSE`) when a series has missing displacement readings between observations. A gap-free series goes directly to `phase_def()`. Set `fill_dendrometer_gaps <- FALSE` to skip gapped series and record them for review.
 
-Set it to `TRUE` to call `fill_gaps()` on gapped series before detecting cycles. The package uses a time-series model and smoothing to estimate missing values. It was designed for gaps of a few hours within a single growing season. Across longer gaps or a winter, estimated peaks and troughs can change the timing and magnitude of phase-3 increments. In project runs, version 1.1.1 has also raised an error during filling. Check `processing_status.csv` to see whether the native call succeeded for your series. [dendrometeR gap filling](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
+The function has no cutoff for the length of an individual gap. Across a long outage, estimated peaks and troughs can change the timing and magnitude of phase-3 increments. Version 1.1.1 has raised an error during filling in project runs. Check `processing_status.csv` for each series. [dendrometeR gap filling](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
 
 ```{r dendrometer-gap-setting}
-fill_dendrometer_gaps <- FALSE
+fill_dendrometer_gaps <- TRUE
 ```
 
 ```{r settings-used-here}

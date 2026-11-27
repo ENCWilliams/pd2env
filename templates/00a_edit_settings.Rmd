@@ -231,6 +231,6 @@ Each notebook from `00b_` through `05_` also has a `code_folding` setting at the
 - **`02_format_package_inputs.Rmd`** — `package_outputs` selects which package input formats to write.
 - **`03a_treenetproc.Rmd`** — `tol_jump`, `tol_out`, `lowtemp`, `frost_thr` and `interpol` control L2 cleaning. `grow_seas_tol` sets the threshold for season timing. `plot_l1_diagnostics` controls alignment plots, `review_tree`, `review_year` and `review_months` select cleaning close-ups, and `plot_years` selects the years shown in summary figures.
 - **`03b_dendRoAnalyst.Rmd`** — `fill_dendroanalyst_gaps` enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
-- **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` enables gap filling before stem-cycle phase detection. The default is `FALSE`.
+- **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` defaults to `TRUE`. Gapped series go through `fill_gaps()` with native defaults before stem-cycle phase detection.
 - **`04_compare_growth.Rmd`** — `stem_cycle_zoom_period` selects the dates shown in the stem-cycle close-up.
 - **`05_merge_environmental_data.Rmd`** — `merge_reso` sets the spacing between dendrometer points in minutes, `fluxnet_columns` selects the tower columns to keep, and `merge_period` selects the dates to merge.

@@ -43,7 +43,7 @@ flowchart TD
     choose --> dinput["dendrometeR input<br/>Instrument grid, µm"]
     tinput --> tproc["03a_ Align and clean<br/>Save reviewed L2<br/>Optional T1–tower check"]
     ainput --> aproc["03b_ Choose dendRoAnalyst gap filling<br/>Run phase.zg and phase.sc<br/>Optional weather by phase"]
-    dinput --> dproc["03c_ Choose dendrometeR gap filling<br/>Run phase_def and cycle_stats<br/>Optional precipitation by observation"]
+    dinput --> dproc["03c_ Fill internal gaps by default with fill_gaps<br/>Run phase_def and cycle_stats<br/>Optional precipitation by observation"]
     tproc -.-> env["05_ Optional merge<br/>Reviewed points and FLUXNET intervals"]
     tproc --> zg["04_ Zero growth<br/>Plot growth and compare period growth and tree water deficit"]
     aproc --> zg
