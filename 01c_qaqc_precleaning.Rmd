@@ -94,7 +94,7 @@ cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 
 Each merged CSV contains nine semicolon-delimited fields. In order, they are the index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. Sensor T1 supplies the treenetproc frost reference, and displacement supplies all three package inputs.
 
-The [raw-data helpers](helpers_raw_data.R) count the fields before checking individual values. Only rows with nine fields enter the column checks. After running the next chunk, use `print_issues(report, file_name)` to inspect the rows, values and reasons for one file. In `report`, `ok` and `n_issues` refer to the structural file and measurement checks.
+The [raw-data helpers](helpers_raw_data.R) count the fields before checking individual values. Only rows with nine fields enter the column checks. After running the next chunk, use `print_issues(report, file_name)` to inspect the rows, values and reasons for one file. In `report`, `ok` and `n_issues` refer to file structure and displacement format.
 
 ### Summarize the field checks
 
@@ -177,15 +177,15 @@ For a nonzero percentage, the detailed CSV gives the recorded value, the reason 
 
 Use these results to judge which series and dates support the intended package route. With gap filling disabled, an internal gap can prevent phase processing in `03b_` or `03c_`. A flat stretch can obscure a contraction or expansion even when the package runs. Review the trace alongside the gaps before excluding a series.
 
-## File structure and measurement fields
+## File structure and displacement format
 
-This table locates unreadable or empty files, rows with an unexpected field count, and T1 or displacement values that fail the format check. T1 matters for treenetproc’s frost screening. Displacement supplies the growth and phase calculations.
+This table lists unreadable or empty files, rows with an unexpected field count, and rows where displacement could not be read as an integer.
 
 ```{r review-file-structure}
 if (nrow(issues_summary)) {
   print(issues_summary, n = Inf, width = Inf)
 } else {
-  cat("No file-structure or measurement-format issues found.\n")
+  cat("No issues found in file structure or displacement format.\n")
 }
 ```
 

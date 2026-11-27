@@ -200,13 +200,6 @@ check_timezone_col <- function(df, orig_row, expected_code) {
   make_issues(orig_row[bad], "col3", df$v3[bad], reason[bad], review = "informational")
 }
 
-check_temp_col <- function(df, orig_row) {
-  v4 <- parse_flex_numeric(df$v4)
-  bad_na <- which(is.na(v4))
-  make_issues(orig_row[bad_na], "col4_temp_C", df$v4[bad_na],
-              "could not parse as a number")
-}
-
 check_constant_col <- function(df, orig_row, col, field_label, expected) {
   v <- suppressWarnings(as.numeric(df[[col]]))
   bad <- which(is.na(v) | v != expected)
@@ -269,7 +262,6 @@ check_csv_file <- function(path, expected_code) {
   issues <- bind_rows(
     ncol_issues,
     check_timezone_col(df, orig_row, expected_code),
-    check_temp_col(df, orig_row),
     check_constant_col(df, orig_row, "v5", "col5", tomst_constant_fields[["t2"]]),
     check_constant_col(df, orig_row, "v6", "col6", tomst_constant_fields[["t3"]]),
     check_measurement_col(df, orig_row),
