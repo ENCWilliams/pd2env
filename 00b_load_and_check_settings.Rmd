@@ -36,7 +36,7 @@ Check that the site label, raw download folder, clock and recording interval des
 
 ```{r settings-used-here}
 tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes, reso,
-            fluxnet_interval_anchor, focus_doy_window, errflag_keep)
+            fluxnet_input_file, fluxnet_interval_anchor, focus_doy_window, errflag_keep)
 ```
 
 ## Standard output folders
@@ -73,6 +73,8 @@ Setup accepts a signed offset in hours (`"UTC-8"`) or hours and minutes (`"UTC+0
 
 Setup also checks the point dendrometer recording interval, positive whole-minute processing grid, FLUXNET interval choice, seasonal plot window and error flags. The separate merge grid is checked in `05_`. If a check stops here, correct the named value in `00a_` before running stages that use it.
 
+If you supply `fluxnet_input_file`, setup warns when the path points to a folder or a missing file. A stage that reads weather stops on that path. Use `NULL` to skip optional weather review.
+
 ```{r validate-project-settings}
 source(here("helpers_time_alignment.R"))
 source(here("helpers_raw_completeness.R"))
@@ -84,6 +86,11 @@ project_tz <- project_timezone_name(project_tz, project_utc_offset_minutes)
 logger_tz_code <- project_utc_offset_minutes / 15  # QC label in quarter-hours
 validate_expected_raw_sampling_interval(expected_raw_sampling_interval_minutes)
 validate_time_alignment(reso, fluxnet_interval_anchor)
+
+if (!is.null(fluxnet_input_file)) {
+  tryCatch(validate_fluxnet_input_file(fluxnet_input_file),
+           error = function(e) warning(conditionMessage(e), call. = FALSE))
+}
 
 if (!is.null(focus_doy_window) &&
     (!is.numeric(focus_doy_window) || length(focus_doy_window) != 2L ||

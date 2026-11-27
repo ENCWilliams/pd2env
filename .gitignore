@@ -32,7 +32,6 @@
 /01c_eda_plots_reports/
 /01c_verified_data_files/
 /01c_precleaned/
-/01c_failed_qc_data_files_not_processed/
 /02_package_inputs/
 /03a_L1_output/
 /03b_L2_output/
@@ -43,7 +42,8 @@
 /04_growth_comparison/
 /05_environmental_output/
 
-# Legacy generated folders remain private after the stage renumbering.
+# Legacy generated folders remain private.
+/01c_failed_qc_data_files_not_processed/
 /03_growth_comparison/
 /04_environmental_output/
 /00b_same_date_resolved/

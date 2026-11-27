@@ -98,10 +98,7 @@ R passes the saved settings to the project’s Python script. The script matches
 
 ```{r run-python-merge}
 # The Python entry point resolves paths from the project root.
-if (is.null(fluxnet_input_file) || length(fluxnet_input_file) != 1L ||
-    !file.exists(fluxnet_input_file)) {
-  stop("Set fluxnet_input_file in 00a_edit_settings.Rmd to an existing file.")
-}
+validate_fluxnet_input_file(fluxnet_input_file)
 if (!is.character(site_id) || length(site_id) != 1L || is.na(site_id) ||
     !nzchar(trimws(site_id))) {
   stop("Set site_id in 00a_edit_settings.Rmd before running 05_.")

@@ -73,18 +73,35 @@ format_project_iso8601 <- function(x, tz) {
       format(x, tz = tz, format = "%Y-%m-%dT%H:%M:%S%z"))
 }
 
+# Check the supplied path before a weather run tries to read it.
+validate_fluxnet_input_file <- function(path) {
+  hint <- "Set fluxnet_input_file in 00a_edit_settings.Rmd to the half-hourly FLUXNET CSV, including its filename."
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(trimws(path))) {
+    stop(hint, call. = FALSE)
+  }
+  if (dir.exists(path)) {
+    stop("fluxnet_input_file points to a folder: ", path, "\n", hint, call. = FALSE)
+  }
+  if (!file.exists(path)) {
+    stop("The file named by fluxnet_input_file does not exist: ", path, "\n", hint, call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 # Read the selected FLUXNET half-hours on the project clock for optional notebook views.
 read_tower_weather <- function(path, bounds, tz, offset_minutes) {
   columns <- if (is.null(path)) {
     message("Set fluxnet_input_file in 00a_ to include tower weather.")
     NULL
   } else {
+    validate_fluxnet_input_file(path)
     tryCatch({
       reader <- reticulate::import_from_path("combine_amf_dendro", path = here::here("python"))
       reader$read_qc_weather(as.character(path), as.integer(offset_minutes),
                              as.numeric(bounds[1]), as.numeric(bounds[2]))
     }, error = function(e) {
-      message("Optional FLUXNET review skipped: ", conditionMessage(e))
+      warning("Could not read tower weather from ", path, ". Optional FLUXNET review skipped.\n",
+              conditionMessage(e), call. = FALSE)
       NULL
     })
   }

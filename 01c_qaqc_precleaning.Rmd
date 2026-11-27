@@ -936,7 +936,7 @@ series_to_exclude <- character()
 series_to_exclude
 ```
 
-For a private review in RStudio, you can enter the assignment in the Console while viewing this section. Run the next chunk to apply your choice, then run **Write the checkpoint**. The excluded-series manifest records the IDs you applied. A fresh knit uses the assignment saved in this notebook.
+For a private review in RStudio, you can enter the assignment in the Console while viewing this section. Run the next chunk to save the excluded series in `excluded_series.csv` in the QC reports folder, then run **Write the checkpoint**. The original series files remain in `01b_full_series/`. A fresh knit uses the assignment saved in this notebook.
 
 ```{r apply-series-exclusions}
 unknown_exclusions <- setdiff(series_to_exclude, series_manifest$series_id)
@@ -947,9 +947,7 @@ if (length(unknown_exclusions)) {
 }
 
 verified_dir <- here("01c_verified_data_files")
-excluded_dir <- here("01c_failed_qc_data_files_not_processed")
 dir.create(verified_dir, showWarnings = FALSE, recursive = TRUE)
-dir.create(excluded_dir, showWarnings = FALSE, recursive = TRUE)
 
 file_series <- unname(series_for_file[basename(files)])
 is_excluded <- file_series %in% series_to_exclude
@@ -957,16 +955,12 @@ is_excluded <- file_series %in% series_to_exclude
 file.copy(files[!is_excluded], file.path(verified_dir, basename(files[!is_excluded])),
           overwrite = TRUE)
 
-if (any(is_excluded)) {
-  file.copy(files[is_excluded], file.path(excluded_dir, basename(files[is_excluded])),
-            overwrite = TRUE)
-}
-
 write_csv(filter(series_manifest, !is_excluded), file.path(verified_dir, "series_manifest.csv"))
-write_csv(filter(series_manifest, is_excluded), file.path(excluded_dir, "series_manifest.csv"))
+excluded_report <- report_path("excluded_series.csv")
+write_csv(filter(series_manifest, is_excluded), excluded_report)
 
 print(paste(sum(!is_excluded), "file(s) copied to", verified_dir))
-print(paste(sum(is_excluded), "file(s) copied to", excluded_dir))
+cat(sum(is_excluded), "excluded series recorded in", excluded_report, "\n")
 
 ```
 

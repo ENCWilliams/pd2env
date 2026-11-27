@@ -108,7 +108,7 @@ flowchart TD
     rain["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show rain in a narrow strip below each trace on its date axis"]
     signal --> exclude{"Exclude the series<br/>on QC grounds?"}
     context -.-> exclude
-    exclude -->|Yes| record["Record the excluded series and reason"]
+    exclude -->|Yes| record["List the series in excluded_series.csv<br/>Record the reason beside the notebook selection"]
     exclude -->|No| has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
