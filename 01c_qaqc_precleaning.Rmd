@@ -92,7 +92,7 @@ cat("Found", length(files), "full-series file(s) in", full_series_dir, "\n")
 
 ## Read the series files for review {#structural-checks}
 
-Each merged CSV contains nine semicolon-delimited fields. In order, they are the index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. Sensor T1 supplies the treenetproc frost reference, and displacement supplies all three package inputs.
+Each merged CSV contains nine semicolon-delimited fields. In order, they are the index, UTC timestamp, time-zone label, T1, T2, T3, displacement, sensor code and error flag. Stage `01b_` writes the index and timestamp. Sensor T1 supplies the treenetproc frost reference, and displacement supplies all three package inputs. T2 and T3 are unused channels on TOMST point dendrometers and should display a value of -200.
 
 The [raw-data helpers](helpers_raw_data.R) count the fields before checking individual values. Only rows with nine fields enter the column checks. After running the next chunk, use `print_issues(report, file_name)` to inspect the rows, values and reasons for one file. In `report`, `ok` and `n_issues` refer to file structure and displacement format.
 
