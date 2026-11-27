@@ -5,14 +5,39 @@ date: "`r Sys.Date()`"
 output:
   html_document:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
+    df_print: kable
 ---
+
+<style>
+.main-container table,
+.main-container table col {
+  width: auto !important;
+}
+.main-container table {
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.main-container table.table > thead > tr > th,
+.main-container table.table > tbody > tr > td {
+  padding: 0.25em 0.45em;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+@media (max-width: 600px) {
+  .main-container table {
+    display: block;
+    width: fit-content !important;
+    overflow-x: auto;
+  }
+}
+</style>
 
 Use this notebook to decide which trunk and branch records cover and have reliable data for the period you want to study. The plots and tables help you spot gaps, sudden jumps, and long stretches when a sensor recorded the same value. After reviewing the records, you can set aside any series you consider unusable. The notebook saves the reviewed readings and your choice of trees, trunks or branches, and dates so each R package starts from the same observations.
 
 **How to run this stage in RStudio**
 
-- **For a first review**, run the chunks in order. Scan the [metadata table](#informational-data-review), then use the [structural and signal review](#structural-and-signal-review) to inspect measurement problems, coverage, gaps and flatlines before choosing whole-series exclusions. Write the checkpoint and [choose the series and dates](#choose-the-package-processing-period) for `02_`.
-- **For a full run**, choose **Knit** to write the checkpoint and an HTML QC report in a fresh R session. Choose **Run All** to write the checkpoint and inspect the results in your current session. Both apply the whole-series exclusions written in this notebook. For the optional single-day weather plot, run its chunk after the full-record plots.
+- **For a first review**, run the chunks in order through the site-wide gap table. Review coverage and each series’ raw traces, then [choose series for closer review](#choose-review-series). You can revise that list and rerun the later diagnostic chunks in the same session. After review, choose any whole-series exclusions, save the checkpoint and [choose the study series and dates](#choose-the-package-processing-period) for `02_`.
+- **For a full run**, choose **Knit** to write the checkpoint and an HTML QC report in a fresh R session. Choose **Run All** to write the checkpoint and inspect the results in your current session. Both apply the whole-series exclusions written in this notebook. For the optional single-day weather plot, run its chunk after preparing the review series.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -21,7 +46,6 @@ library(tidyverse)
 library(lubridate)
 library(data.table)
 library(readr)
-library(pander)
 library(here)         # project-root-relative paths (anchors on .Rproj file)
 
 source(here("helpers_setup.R"))
@@ -165,14 +189,13 @@ if (nrow(na_report) == 0) {
   cat("No NAs found in any file. No report generated.\n")
 } else {
   measurement_na <- filter(na_report, column %in% c("v2", "v4", "v7"))
-  if (nrow(measurement_na)) {
-    print(measurement_na, n = Inf)
-  } else {
+  if (!nrow(measurement_na)) {
     cat("Missing fields occur only in logger metadata.\n")
   }
   p <- report_path("na_report.csv")
   fwrite(na_report, p)
   cat("Wrote", basename(p), "to", out_dir, "\n")
+  if (nrow(measurement_na)) knitr::kable(measurement_na, col.names = c("Column", "Missing readings", "File"))
 }
 
 ```
@@ -205,7 +228,6 @@ raw_readings <- map_dfr(files, function(f) {
 
 # Signal plots use available values; timestamp review retains every parsed row.
 raw_all <- raw_readings %>% filter(!is.na(value))
-raw_clean <- raw_all %>% filter(errflag == 0)
 ```
 
 ### Raw temperature and displacement ranges by sensor
@@ -232,6 +254,34 @@ knitr::kable(sensor_ranges, digits = 4,
 ```
 
 ### Displacement at the TOMST measuring limit
+
+TOMST specifies a measuring span of **8,890 µm**. This review flags raw displacement readings **at or above 8,890 µm** as possible sensor saturation. A flat trace at that level can hide further stem expansion. Use the dates when choosing a study period. The readings stay in the checkpoint. [TOMST point dendrometer specifications](https://tomst.com/products/point-dendrometer/)
+
+The table shows the latest visit to the threshold for each affected sensor and tree/organ. A visit starts at the first reading at or above the threshold. “Next below” gives the time of the first subsequent reading strictly below 8,890 µm. “None observed” means the record ends without one. Counts include only observed readings. The sensor’s position during a gap is unknown. Times use the project clock (`r project_tz_entered`).
+
+```{r tomst-displacement-limit}
+limit_visits <- summarize_tomst_limit(sensor_readings)
+limit_report <- report_path("displacement_limit_visits.csv")
+limit_visits %>%
+  mutate(across(where(lubridate::is.POSIXct), ~ format_project_iso8601(.x, project_tz))) %>%
+  write_csv(limit_report, na = "")
+
+if (nrow(limit_visits)) {
+  limit_visits %>%
+    slice_max(visit, n = 1, by = c(sensor_sn, series_id)) %>%
+    arrange(series_id, sensor_sn) %>%
+    mutate(across(where(lubridate::is.POSIXct), ~ format(.x, "%Y-%m-%d %H:%M", tz = project_tz)),
+           next_below = coalesce(next_below, "None observed")) %>%
+    select(series_id, sensor_sn, first_at_limit, readings_at_or_above, next_below, record_end, final_displacement_um) %>%
+    knitr::kable(col.names = c("Tree/organ", "Sensor SN", "Latest visit began", "Readings ≥ 8,890 µm",
+                               "Next below", "Last reading", "Final (µm)"))
+} else {
+  cat("No retained displacement readings reached the TOMST threshold.\n")
+}
+```
+
+[Download all visits, including the peak displacement and last time at or above the threshold in each visit](`r file.path(basename(out_dir), basename(limit_report))`).
+
 ### Tower precipitation for the raw traces
 
 Read half-hourly FLUXNET weather, if provided, for the full observed point dendrometer span, with one extra day at each end. The Python reader shares the interval and clock checks used in `05_`. The resulting `weather_qc` table contains the original interval boundaries, precipitation, air temperature and available quality codes. Dates beyond the tower record remain unknown - since data is published periodically, there may be a longer point dendrometer record than FLUXNET record for the current year.
@@ -341,7 +391,7 @@ series_ids <- sort(series_manifest$series_id)
 trace_colours <- tree_palette(series_ids)
 flag_codes <- unique(raw_all$errflag[!is.na(raw_all$errflag) & raw_all$errflag != 0])
 
-raw_signal_plots <- map(series_ids, function(sid) {
+raw_signal_plots <- map(set_names(series_ids), function(sid) {
   readings <- raw_all %>%
     filter(tree_id == sid) %>%
     mutate(panel = factor("Displacement", levels = panels))
@@ -381,145 +431,12 @@ walk(raw_signal_plots, print)
 [Open the full-record plots as a PDF](`r file.path(basename(out_dir), basename(raw_signal_pdf))`)
 
 ## Missing timestamps at the instrument cadence
-### Optional single-day weather detail {#compare-a-day-with-tower-weather}
 
-Run this chunk in RStudio to inspect the first local date with both point dendrometer and tower data for all available series. To inspect another day or a subset of series, edit the first two lines below and rerun just this chunk. Enter a date as `"YYYY-MM-DD"` and use tree/organ IDs from the `01b_` manifest. The plot reuses the weather already loaded for the overview.
+Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. The saved CSV also counts off-grid timestamps from earlier exports. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
 
-Points show raw readings. The temperature and precipitation panels show values and quality for each reported half-hour. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value.
+Missing (%) is the percentage of expected time slots absent between each series’ first and last timestamp. The longest gap counts consecutive absent slots. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `read-raw-signal` first to refresh `raw_readings`.
 
-```{r plot-qc-weather, eval=FALSE, fig.width=12, fig.height=8}
-weather_qc_day <- NULL
-weather_qc_series <- NULL
-
-if (nrow(weather_qc)) {
-  signals <- filter(raw_readings, between(ts, weather_bounds[1], weather_bounds[2]))
-  if (!is.null(weather_qc_series)) signals <- filter(signals, tree_id %in% weather_qc_series)
-  weather <- filter(weather_qc, !is.na(precip) | !is.na(air_temp))
-  day <- if (is.null(weather_qc_day)) {
-    days <- sort(unique(as.Date(signals$ts, tz = project_tz)))
-    days[days %in% as.Date(weather$interval_start, tz = project_tz)][1]
-  } else as.Date(weather_qc_day)
-  day_start <- as.POSIXct(as.character(day), format = "%Y-%m-%d", tz = project_tz)
-  day_end <- day_start + ddays(1)
-  signals <- filter(signals, ts >= day_start, ts < day_end)
-  weather <- filter(weather, interval_start >= day_start, interval_start < day_end)
-  if (nrow(signals) && nrow(weather)) {
-    daily <- prepare_qc_weather_plot_data(signals, weather)
-    colours <- c("Measured" = "#245677", "Gap-filled" = "#BC6827", "QC unavailable" = "#747474")
-    p_weather <- ggplot() +
-      geom_point(data = daily$points, aes(ts, reading, colour = tree_id), size = 1.2, na.rm = TRUE) +
-      scale_colour_manual(name = "Tree / organ", values = tree_palette(daily$points$tree_id)) +
-      ggnewscale::new_scale_color() +
-      geom_segment(data = daily$air, aes(x = interval_start, xend = interval_end,
-                                        y = air_temp, yend = air_temp, colour = quality), linewidth = 0.8) +
-      geom_rect(data = daily$precipitation, aes(xmin = interval_start, xmax = interval_end,
-                                      ymin = 0, ymax = precip, fill = quality, colour = quality), linewidth = 0.35) +
-      scale_colour_manual(name = "Tower data", values = colours) +
-      scale_fill_manual(values = colours, guide = "none") +
-      facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
-      scale_x_datetime(timezone = project_tz, date_breaks = "2 hours", date_labels = "%H:%M") +
-      labs(title = paste("Dendrometer readings and tower weather on", day),
-           x = paste("Local time", project_tz), y = NULL) +
-      legend_compact()
-    print(p_weather)
-  } else {
-    cat("No overlapping review date with readings for the selected series and available tower weather.\n")
-  }
-}
-```
-
-### All series on a shared scale, by year
-
-Overlay all series on one y-axis for each local calendar year to compare magnitudes and timing. Original sensor baselines are retained, so vertical position does not measure tree size or annual growth. Each year's y-axis range is chosen independently.
-
-```{r raw-signal-qc-by-year, fig.width=14, fig.height=6}
-# Use a shared scale to compare recorded signals directly within each year.
-for (plot_year in sort(unique(year(raw_all$ts)))) {
-  year_data <- raw_all %>% filter(year(ts) == plot_year)
-
-  p_year <- ggplot(year_data, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.3) +
-    geom_point(data = filter(year_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
-    scale_color_tree(year_data$tree_id) +
-    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b") +
-    legend_compact() +
-    labs(title = paste("Raw recorded values -", plot_year),
-         subtitle = "All series on one y-axis; original sensor baselines retained",
-         caption = "All nonmissing raw readings; black crosses mark nonzero error flags",
-         x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)")
-
-  year_filename <- paste0("00_raw_signal_qc_shared_scale_", plot_year, ".png")
-  ggsave(report_path(year_filename), plot = p_year,
-         width = 14, height = 6, dpi = 300)
-  print(p_year)
-}
-```
-
-### Change from each series' starting reading
-
-Subtract each series' first available reading to compare signed changes in micrometers on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
-
-Each line is labeled with its tree/organ ID at the last reading available in that period.
-
-```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
-change_periods <- c(as.character(sort(unique(year(raw_all$ts)))), "full_record")
-
-for (change_period in change_periods) {
-  change_data <- raw_all
-  if (change_period != "full_record") {
-    change_data <- change_data %>% filter(year(ts) == as.integer(change_period))
-  }
-
-  # Start each series at zero within this period, preserving its signed movements.
-  change_data <- change_data %>%
-    arrange(tree_id, ts) %>%
-    group_by(tree_id) %>%
-    mutate(value = value - first(value)) %>%
-    ungroup()
-
-  # Keep nearby labels legible and connect them to the observed endpoints.
-  label_gap <- 0.04 * max(diff(range(change_data$value)), 1)
-  end_labels <- change_data %>%
-    slice_tail(n = 1, by = tree_id) %>%
-    arrange(value) %>%
-    mutate(label_y = accumulate(value, function(previous, current) max(current, previous + label_gap)),
-           label_ts = ts + 0.02 * diff(range(as.numeric(change_data$ts))))
-
-  change_label <- if (change_period == "full_record") "full record" else change_period
-  p_change <- ggplot(change_data, aes(ts, value, color = tree_id)) +
-    geom_line(linewidth = 0.3) +
-    geom_point(data = filter(change_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
-    scale_color_tree(change_data$tree_id) +
-    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b %Y") +
-    legend_compact() +
-    geom_hline(yintercept = 0, color = "grey65", linewidth = 0.3) +
-    geom_segment(data = end_labels, aes(xend = label_ts, yend = label_y),
-                 colour = "grey40", linewidth = 0.25) +
-    geom_point(data = end_labels, size = 1.4) +
-    geom_label(data = end_labels, aes(x = label_ts, y = label_y, label = tree_id),
-               hjust = 0, colour = "grey15", fill = "white", linewidth = 0,
-               size = 3.2, label.padding = grid::unit(0.12, "lines")) +
-    guides(colour = "none") +
-    labs(title = paste("Change from each series' first reading -", change_label),
-         subtitle = "Each series starts at 0 at its first available reading in this period",
-         caption = "Signed changes in raw readings; black crosses mark nonzero error flags; retained steps remain",
-         x = paste0("Date (", project_tz, ")"),
-         y = expression("Change from starting reading" ~ "(" * mu * "m)"))
-
-  change_filename <- paste0("00_raw_signal_qc_change_from_start_", change_period, ".png")
-  ggsave(report_path(change_filename), plot = p_change,
-         width = 14, height = 6, dpi = 300)
-  print(p_change)
-}
-```
-
-## Missing timestamps at the instrument cadence
-
-Compare exact parsed timestamps with `expected_raw_sampling_interval_minutes` between each series' first and last timestamp. Flagged rows and rows with missing dendrometer values count as present. Current `01b_` exports exclude off-grid timestamps. This view still marks and counts any present in previously saved files. Series with no missing slots remain visible with zero gaps. Use the `01b_` completeness report for eligible deployment coverage before or after the recorded span.
-
-Run lengths count absent grid slots, rather than the entire time between neighbouring observations. The summary records the interval in minutes. This timestamp check precedes measurement filtering; cleaning can create additional missing values. For an interactive rerun, run `read-raw-signal` first to refresh `raw_readings`.
-
-```{r native-timestamp-gaps, fig.width=14, fig.height=5}
+```{r native-timestamp-gaps}
 raw_interval_minutes <- expected_raw_sampling_interval_minutes
 native_timestamps <- raw_readings %>% distinct(tree_id, ts)
 native_coverage <- native_timestamps %>%
@@ -566,17 +483,195 @@ native_gap_summary <- native_coverage %>%
   mutate(interval_minutes = raw_interval_minutes,
          across(c(n_gaps, missing_rows, mean_gap_rows, longest_gap_rows,
                   off_grid_timestamps), ~ replace_na(.x, 0))) %>%
+  left_join(count(native_grid, tree_id, name = "expected_slots"), by = "tree_id") %>%
+  mutate(pct_missing = 100 * missing_rows / expected_slots) %>%
   arrange(tree_id)
 
-pander(native_gap_summary)
 write_csv(native_gap_summary, report_path("native_gap_summary.csv"))
+native_gap_summary %>%
+  select(tree_id, n_gaps, missing_rows, pct_missing, longest_gap_rows) %>%
+  knitr::kable(digits = 2, col.names = c("Series", "Gaps", "Missing slots", "Missing (%)", "Longest gap (slots)"))
+```
 
-p_native_gaps <- ggplot(native_coverage, aes(y = tree_id)) +
+# Choose series for closer review {#choose-review-series}
+
+Use the coverage, individual traces and gap summary above to choose the series you want to examine together. The default includes every series. To narrow the review, copy the list of IDs below into the assignment and remove the IDs you want to set aside for now.
+
+```{r list-review-series, echo=FALSE, comment=NA}
+dput(series_ids)
+```
+
+```{r choose-review-series}
+review_series <- series_ids
+```
+
+Run `choose-review-series` and `prepare-review-diagnostics`, then rerun whichever diagnostics you need through **Flatlines and displacement variation**. You can add an ID back at any time. The notebook prints the report folder for this selection. Whole-series exclusions and the study series and dates for `02_` are separate decisions at the end.
+
+```{r prepare-review-diagnostics}
+unknown_ids <- setdiff(review_series, series_ids)
+if (!length(review_series) || length(unknown_ids)) {
+  stop("Choose at least one series from the displayed list. Unknown IDs: ", paste(unknown_ids, collapse = ", "))
+}
+review_series <- sort(unique(review_series))
+review_signal <- filter(raw_all, tree_id %in% review_series)
+
+review_dir <- out_dir
+if (!setequal(review_series, series_ids)) {
+  review_dir <- file.path(out_dir, "shortlists", paste(review_series, collapse = "+"))
+  dir.create(review_dir, recursive = TRUE, showWarnings = FALSE)
+}
+cat("Reviewing:", paste(review_series, collapse = ", "), "\nReports:", review_dir, "\n")
+```
+
+### Revisit individual raw traces
+
+When you select a subset, this chunk displays those series’ full-record displacement, sensor temperature and tower precipitation plots again. The first-pass PDF contains every series.
+
+```{r revisit-raw-traces, fig.width=11, fig.height=8.5}
+if (!setequal(review_series, series_ids)) walk(raw_signal_plots[review_series], print)
+```
+
+### Optional single-day weather detail {#compare-a-day-with-tower-weather}
+
+Run this chunk in RStudio to inspect the first local date with both point dendrometer and tower data for the review series. To inspect another day or a subset of those series, edit the first two lines below and rerun just this chunk. Enter a date as `"YYYY-MM-DD"` and use tree/organ IDs from the `01b_` manifest. The plot reuses the weather already loaded for the overview.
+
+Points show raw readings. The temperature and precipitation panels show values and quality for each reported half-hour. A precipitation mark on the zero line means zero was reported. Blank intervals have no usable value.
+
+```{r plot-qc-weather, eval=FALSE, fig.width=12, fig.height=8}
+weather_qc_day <- NULL
+weather_qc_series <- NULL
+
+if (nrow(weather_qc)) {
+  signals <- filter(raw_readings, tree_id %in% review_series, between(ts, weather_bounds[1], weather_bounds[2]))
+  if (!is.null(weather_qc_series)) signals <- filter(signals, tree_id %in% weather_qc_series)
+  weather <- filter(weather_qc, !is.na(precip) | !is.na(air_temp))
+  day <- if (is.null(weather_qc_day)) {
+    days <- sort(unique(as.Date(signals$ts, tz = project_tz)))
+    days[days %in% as.Date(weather$interval_start, tz = project_tz)][1]
+  } else as.Date(weather_qc_day)
+  day_start <- as.POSIXct(as.character(day), format = "%Y-%m-%d", tz = project_tz)
+  day_end <- day_start + ddays(1)
+  signals <- filter(signals, ts >= day_start, ts < day_end)
+  weather <- filter(weather, interval_start >= day_start, interval_start < day_end)
+  if (nrow(signals) && nrow(weather)) {
+    daily <- prepare_qc_weather_plot_data(signals, weather)
+    colours <- c("Measured" = "#245677", "Gap-filled" = "#BC6827", "QC unavailable" = "#747474")
+    p_weather <- ggplot() +
+      geom_point(data = daily$points, aes(ts, reading, colour = tree_id), size = 1.2, na.rm = TRUE) +
+      scale_colour_manual(name = "Tree / organ", values = tree_palette(daily$points$tree_id)) +
+      ggnewscale::new_scale_color() +
+      geom_segment(data = daily$air, aes(x = interval_start, xend = interval_end,
+                                        y = air_temp, yend = air_temp, colour = quality), linewidth = 0.8) +
+      geom_rect(data = daily$precipitation, aes(xmin = interval_start, xmax = interval_end,
+                                      ymin = 0, ymax = precip, fill = quality, colour = quality), linewidth = 0.35) +
+      scale_colour_manual(name = "Tower data", values = colours) +
+      scale_fill_manual(values = colours, guide = "none") +
+      facet_grid(rows = vars(panel), scales = "free_y", drop = FALSE) +
+      scale_x_datetime(timezone = project_tz, date_breaks = "2 hours", date_labels = "%H:%M") +
+      labs(title = paste("Dendrometer readings and tower weather on", day),
+           x = paste("Local time", project_tz), y = NULL) +
+      legend_compact()
+    print(p_weather)
+  } else {
+    cat("No overlapping review date with readings for the selected series and available tower weather.\n")
+  }
+}
+```
+
+### Review series on a shared scale, by year
+
+Overlay the review series on one y-axis for each local calendar year to compare magnitudes and timing. Original sensor baselines are retained, so vertical position does not measure tree size or annual growth. Each year's y-axis range is chosen independently.
+
+```{r raw-signal-qc-by-year, fig.width=14, fig.height=6}
+# Use a shared scale to compare recorded signals directly within each year.
+for (plot_year in sort(unique(year(review_signal$ts)))) {
+  year_data <- review_signal %>% filter(year(ts) == plot_year)
+
+  p_year <- ggplot(year_data, aes(ts, value, color = tree_id)) +
+    geom_line(linewidth = 0.3) +
+    geom_point(data = filter(year_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
+    scale_color_tree(year_data$tree_id) +
+    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b") +
+    legend_compact() +
+    labs(title = paste("Raw recorded values -", plot_year),
+         subtitle = "Review series on one y-axis with original sensor baselines",
+         caption = "All nonmissing raw readings; black crosses mark nonzero error flags",
+         x = paste0("Date (", project_tz, ")"), y = "Raw value (µm)")
+
+  year_filename <- paste0("00_raw_signal_qc_shared_scale_", plot_year, ".png")
+  ggsave(report_path(year_filename, review_dir), plot = p_year,
+         width = 14, height = 6, dpi = 300)
+  print(p_year)
+}
+```
+
+### Change from each series' starting reading
+
+Subtract each series' first available reading to compare signed changes in micrometers on shared axes. Yearly views reset separately within each year; the full-record view resets once and carries changes across year boundaries. Partial years start at their first available reading. These are raw-signal differences, with retained steps and flagged readings still present, rather than estimates of wood growth.
+
+Each line is labeled with its tree/organ ID at the last reading available in that period.
+
+```{r raw-signal-qc-change-from-start, fig.width=14, fig.height=6}
+change_periods <- c(as.character(sort(unique(year(review_signal$ts)))), if (nrow(review_signal)) "full_record")
+
+for (change_period in change_periods) {
+  change_data <- review_signal
+  if (change_period != "full_record") {
+    change_data <- change_data %>% filter(year(ts) == as.integer(change_period))
+  }
+
+  # Start each series at zero within this period, preserving its signed movements.
+  change_data <- change_data %>%
+    arrange(tree_id, ts) %>%
+    group_by(tree_id) %>%
+    mutate(value = value - first(value)) %>%
+    ungroup()
+
+  # Keep nearby labels legible and connect them to the observed endpoints.
+  label_gap <- 0.04 * max(diff(range(change_data$value)), 1)
+  end_labels <- change_data %>%
+    slice_tail(n = 1, by = tree_id) %>%
+    arrange(value) %>%
+    mutate(label_y = accumulate(value, function(previous, current) max(current, previous + label_gap)),
+           label_ts = ts + 0.02 * diff(range(as.numeric(change_data$ts))))
+
+  change_label <- if (change_period == "full_record") "full record" else change_period
+  p_change <- ggplot(change_data, aes(ts, value, color = tree_id)) +
+    geom_line(linewidth = 0.3) +
+    geom_point(data = filter(change_data, errflag != 0), shape = 4, color = "black", size = 1.2) +
+    scale_color_tree(change_data$tree_id) +
+    scale_x_datetime(timezone = project_tz, date_breaks = "1 month", date_labels = "%b %Y") +
+    legend_compact() +
+    geom_hline(yintercept = 0, color = "grey65", linewidth = 0.3) +
+    geom_segment(data = end_labels, aes(xend = label_ts, yend = label_y),
+                 colour = "grey40", linewidth = 0.25) +
+    geom_point(data = end_labels, size = 1.4) +
+    geom_label(data = end_labels, aes(x = label_ts, y = label_y, label = tree_id),
+               hjust = 0, colour = "grey15", fill = "white", linewidth = 0,
+               size = 3.2, label.padding = grid::unit(0.12, "lines")) +
+    guides(colour = "none") +
+    labs(title = paste("Change from each series' first reading -", change_label),
+         subtitle = "Each series starts at 0 at its first available reading in this period",
+         caption = "Signed changes in raw readings; black crosses mark nonzero error flags; retained steps remain",
+         x = paste0("Date (", project_tz, ")"),
+         y = expression("Change from starting reading" ~ "(" * mu * "m)"))
+
+  change_filename <- paste0("00_raw_signal_qc_change_from_start_", change_period, ".png")
+  ggsave(report_path(change_filename, review_dir), plot = p_change,
+         width = 14, height = 6, dpi = 300)
+  print(p_change)
+}
+```
+
+### Missing timestamps in the review series
+
+```{r plot-review-timestamp-gaps, fig.width=14, fig.height=5}
+p_native_gaps <- ggplot(filter(native_coverage, tree_id %in% review_series), aes(y = tree_id)) +
   geom_segment(aes(x = first_ts, xend = last_ts, yend = tree_id),
                color = "grey70", linewidth = 0.7) +
-  geom_point(data = missing_native, aes(x = ts),
+  geom_point(data = filter(missing_native, tree_id %in% review_series), aes(x = ts),
              shape = 4, size = 2, color = "#B4541E") +
-  geom_point(data = native_off_grid, aes(x = ts),
+  geom_point(data = filter(native_off_grid, tree_id %in% review_series), aes(x = ts),
              shape = 3, size = 1.5, color = "black") +
   scale_x_datetime(timezone = project_tz, date_labels = "%b\n%Y") +
   labs(title = "Missing timestamps at the instrument cadence",
@@ -584,7 +679,7 @@ p_native_gaps <- ggplot(native_coverage, aes(y = tree_id)) +
        caption = "Grey lines show recorded spans; orange crosses mark absent timestamps; black plus signs mark off-grid times",
        x = paste0("Date (", project_tz, ")"), y = "Series")
 
-ggsave(report_path("missing_native_timestamps.png"), plot = p_native_gaps,
+ggsave(report_path("missing_native_timestamps.png", review_dir), plot = p_native_gaps,
        width = 14, height = 5, dpi = 300)
 print(p_native_gaps)
 ```
@@ -596,13 +691,8 @@ The gap length plot shows how much time passed between readings with a dendromet
 <!-- TODO: Compare the missing-time-slot view from the earlier QC workflow with the instrument-cadence plot above. -->
 
 ```{r gap-structure-diagnostics}
-# Deduplicate times before measuring gaps.
-
-# One row per real observation, deduplicated: raw_all is read with
-# collapse = FALSE so repeated timestamps survive, and those would otherwise
-# register as zero-length gaps.
-gaps <- raw_all %>%
-  filter(!is.na(value)) %>%
+# Measure gaps between distinct displacement timestamps for each review series.
+gaps <- review_signal %>%
   distinct(tree_id, ts) %>%
   arrange(tree_id, ts) %>%
   group_by(tree_id) %>%
@@ -631,8 +721,8 @@ if (nrow(gaps) == 0) {
          subtitle = "One point per gap; dashed line is proc_L1's 2.1 x reso fill limit",
          x = "Gap length (hours, log scale)", y = NULL)
 
-  ggsave(report_path("07_gap_lengths.png"), plot = p_gaplen, width = 10, height = 5)
-  cat("Wrote 07_gap_lengths.png to", out_dir, "\n")
+  ggsave(report_path("07_gap_lengths.png", review_dir), plot = p_gaplen, width = 10, height = 5)
+  cat("Wrote 07_gap_lengths.png to", review_dir, "\n")
   print(p_gaplen)
 
   # Expand each gap to all calendar days it spans.
@@ -653,9 +743,9 @@ if (nrow(gaps) == 0) {
          subtitle = "Processing-grid diagnostic; see 01b_ for complete raw missingness",
          x = "Day of year", y = NULL)
 
-  ggsave(report_path("08_missingness_timeline.png"), plot = p_missing,
+  ggsave(report_path("08_missingness_timeline.png", review_dir), plot = p_missing,
          width = 12, height = 7)
-  cat("Wrote 08_missingness_timeline.png to", out_dir, "\n")
+  cat("Wrote 08_missingness_timeline.png to", review_dir, "\n")
   print(p_missing)
 
   if (!is.null(focus_doy_window)) {
@@ -663,33 +753,33 @@ if (nrow(gaps) == 0) {
       coord_cartesian(xlim = focus_doy_window, expand = FALSE) +
       labs(subtitle = paste("Days with at least one missing interval; focus on days",
                             paste(focus_doy_window, collapse = "-")))
-    ggsave(report_path("08_missingness_timeline_focus.png"), plot = p_missing_focus,
+    ggsave(report_path("08_missingness_timeline_focus.png", review_dir), plot = p_missing_focus,
            width = 12, height = 7)
-    cat("Wrote 08_missingness_timeline_focus.png to", out_dir, "\n")
+    cat("Wrote 08_missingness_timeline_focus.png to", review_dir, "\n")
     print(p_missing_focus)
   }
+}
 
-  gap_summary <- gaps %>%
-    group_by(tree_id) %>%
-    summarise(
-      n_gaps          = n(),
-      total_missing_slots = sum(missing_slots),
-      median_gap_h    = round(median(gap_min) / 60, 2),
-      longest_gap_h   = round(max(gap_min) / 60, 2),
-      focus_window_missing_slots_estimate = if (is.null(focus_doy_window)) {
-        NA_real_
-      } else {
-        sum(missing_slots[yday(ts) >= focus_doy_window[1] &
-                          yday(ts) <= focus_doy_window[2]])
-      },
-      .groups = "drop"
-    ) %>%
-    rename(missing_slots = total_missing_slots)
+gap_summary <- gaps %>%
+  group_by(tree_id) %>%
+  summarise(
+    n_gaps          = n(),
+    total_missing_slots = sum(missing_slots),
+    median_gap_h    = round(median(gap_min) / 60, 2),
+    longest_gap_h   = round(max(gap_min) / 60, 2),
+    focus_window_missing_slots_estimate = if (is.null(focus_doy_window)) {
+      NA_real_
+    } else {
+      sum(missing_slots[yday(ts) >= focus_doy_window[1] &
+                        yday(ts) <= focus_doy_window[2]])
+    },
+    .groups = "drop"
+  ) %>%
+  rename(missing_slots = total_missing_slots)
 
-  print(gap_summary, n = Inf)
-  p <- report_path("gap_summary.csv")
-  fwrite(gap_summary, p)
-  cat("Wrote", basename(p), "to", out_dir, "\n")
+write_csv(gap_summary, report_path("gap_summary.csv", review_dir))
+if (nrow(gap_summary)) {
+  knitr::kable(gap_summary, col.names = c("Series", "Gaps", "Missing slots", "Median gap (h)", "Longest gap (h)", "Focus window missing slots"))
 }
 ```
 
@@ -699,22 +789,18 @@ These tables use `summarize_raw_qc()` from the [precleaning helpers](helpers_pre
 
 Displacement summaries and `diff_sd` use micrometres. `diff_sd` describes variability between successive available readings. `longest_flat_run` is a count of consecutive identical displacement values among the available readings. Equal readings on either side of a gap can belong to the same run. Check the timestamps and raw trace before interpreting that count as a continuous flatline. Daily amplitudes use each project-local day's available maximum minus minimum, including partial days.
 
-Both complete tables are printed and saved as `raw_signal_qc_all.csv` and `raw_signal_qc_clean.csv`, using the shared report prefix and date suffix. They replace the earlier suspect-only reports.
+Both tables for the review series are displayed and saved as `raw_signal_qc_all.csv` and `raw_signal_qc_clean.csv`, using the shared report prefix and date suffix. They replace the earlier suspect-only reports.
 
 ```{r raw-signal-qc-table}
-raw_qc_all   <- summarize_raw_qc(raw_all, project_tz)
-raw_qc_clean <- summarize_raw_qc(raw_clean, project_tz)
+raw_qc_all <- summarize_raw_qc(review_signal, project_tz)
+raw_qc_clean <- summarize_raw_qc(filter(review_signal, errflag == 0), project_tz)
+write_csv(raw_qc_all, report_path("raw_signal_qc_all.csv", review_dir))
+write_csv(raw_qc_clean, report_path("raw_signal_qc_clean.csv", review_dir))
 
-cat("Raw-signal descriptive summary - all nonmissing readings:\n")
-pander(raw_qc_all)
-
-cat("\nRaw-signal descriptive summary - zero-flag readings:\n")
-pander(raw_qc_clean)
-
-# Keep a complete record of both review tables.
-write_csv(raw_qc_all, report_path("raw_signal_qc_all.csv"))
-write_csv(raw_qc_clean, report_path("raw_signal_qc_clean.csv"))
-cat("Wrote both descriptive raw-signal summaries to", out_dir, "\n")
+qc_headers <- c("Series", "Readings", "First", "Last", "Net change", "Range", "SD of changes",
+                "Longest flat run", "Median daily amplitude")
+knitr::kable(raw_qc_all, col.names = qc_headers, digits = 4, caption = "All displacement readings")
+knitr::kable(raw_qc_clean, col.names = qc_headers, digits = 4, caption = "Displacement readings with error flag 0")
 ```
 
 # Reviewed series exclusions
@@ -788,7 +874,8 @@ write_csv(
   precleaning_settings(site_id, project_tz, errflag_keep),
   file.path(precleaned_dir, "precleaning_settings.csv")
 )
-print(preclean_status, n = Inf)
+knitr::kable(preclean_status, col.names = c("Series", "File", "Raw rows", "Flags excluded", "No measurement",
+                                           "Retained rows", "Status", "Message"))
 cat("Precleaned checkpoint:", precleaned_dir, "\n")
 if (nrow(precleaned) == 0L) {
   stop("No observations remain in the checkpoint; review precleaning_status.csv.")
