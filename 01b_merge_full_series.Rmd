@@ -11,9 +11,9 @@ Combine `01a_` downloads by point dendrometer, assign observations to dated depl
 
 **How to run this stage in RStudio**
 
-Choose **Knit** to build the series in a fresh R session and save an HTML report. Choose **Run All** to build the series in your current R session if you want to inspect the tables of error flags, conflicting readings or deployment assignments. Either option writes the series files for `01c_`.
+Choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to inspect the tables in your current RStudio session. Both write the series files for `01c_` when reconciliation completes. If different eligible readings remain at the same timestamp, the stage pauses for review.
 
-To review the three filters before deciding how to handle ties, run the setup and manifest chunks, then run [nonzero seconds](#remove-rows-with-nonzero-seconds), [off-grid timestamps](#remove-off-grid-timestamps) and [error flags](#filter-rows-by-error-flag-and-count-duplicate-timestamps) one chunk at a time. Stop at the third table to review the duplicate timestamps that remain.
+To review duplicates, run the setup and manifest chunks, then [check for fully repeated downloads](#check-for-fully-repeated-downloads). Run the [sampling-grid check](#remove-off-grid-timestamps), flag filter and [date filters](#filter-by-sensor-deployment-and-download-date) on the retained files. After [collapsing exact matches](#collapse-exact-matches-within-each-download), run the pooling and [comparison chunks](#compare-surviving-readings-across-downloads). The comparison saves the source rows for every unresolved sensor timestamp.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -24,7 +24,7 @@ library(data.table)
 library(stringr)
 library(here)
 
-source(here("helpers_setup.R"))
+source(here("helpers_setup.R"), local = TRUE)
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"))
 
 source(here("helpers_precleaning.R"))
@@ -93,62 +93,69 @@ if (nrow(excluded) > 0) {
       paste(unique(excluded$serial), collapse = ", "), "\n")
 }
 
-# The download-date upper bound uses UTC. A file ending before local project midnight cannot contribute a reading.
 project_start_ts <- as.POSIXct(paste(project_start_date, "00:00:00"), tz = project_tz)
-file_info <- filter(file_info, download_date >= as_date(project_start_ts, tz = "UTC"))
-if (!nrow(file_info)) stop("No selected deployment downloads reach the project start date.")
-cat("Reading measurements from", nrow(file_info), "downloads for the project starting", format(project_start_date), "\n")
+selected_downloads <- file_info
 ```
 
-## Remove rows with nonzero seconds
+## Check for fully repeated downloads
 
-Start with each file's readable timestamps from the project start onward. The export records times to the minute, so this step removes readings such as `12:30:10` and keeps `12:30:00`. The timestamp exclusion log records the original timestamp and source line. Unreadable timestamps have no project date and are logged separately from these counts.
+For each sensor, check whether every reading from an earlier file occurs in one later file in the same order. If the earlier file has two identical copies, the later file must contain both. Extra rows can appear anywhere in the later file. Compare the recorded timestamp, time zone code, three temperatures, displacement, channel 8 and error flag. The file index can restart at each download, and dates and decimal values can be written in different formats.
 
-As each download starts, the progress line shows its number, the total number of files and the filename. The counts table appears after the last file finishes.
+Keep the latest download for each sensor and every earlier file without a complete match. `download_containment` lists each file and the first later file that contains it. Retained files whose download dates reach the project start enter the row filters and merge.
 
-```{r check-nonzero-seconds}
-source(here("helpers_raw_data.R"), local = TRUE)
-whole_minute_by_file <- list()
-parser_exclusions <- list()
-file_info <- mutate(file_info, rows_before_project = 0L, rows_nonzero_seconds = 0L, rows_whole_minute = 0L)
+```{r check-download-containment}
+source(here("helpers_file_provenance.R"), local = TRUE)
+containment_groups <- c("Earlier, fully repeated in a later download",
+                        "Earlier, with no complete match in a later download",
+                        "Latest download for each sensor")
+download_containment <- selected_downloads %>%
+  arrange(serial, download_date) %>%
+  group_by(serial) %>%
+  group_modify(function(downloads, sensor) {
+    cat("Checking full downloads for sensor", sensor$serial, "\n", file = stderr())
+    flush(stderr())
+    mutate(downloads, contained_in = find_containing_downloads(downloads),
+           group = case_when(!is.na(contained_in) ~ containment_groups[1],
+                             download_date == max(download_date) ~ containment_groups[3],
+                             .default = containment_groups[2]))
+  }) %>%
+  ungroup()
 
-for (i in seq_len(nrow(file_info))) {
-  download <- slice(file_info, i)
-  cat(sprintf("Checking nonzero seconds [%d/%d] %s\n", i, nrow(file_info), download$file), file = stderr())
-  flush(stderr())
-  # The reader accepts comma or dot decimals for temperatures and displacement and converts them to numbers.
-  rec <- read_raw_file(download$path, collapse = FALSE, keep_source = TRUE, log_exclusions = function(rows) {
-    parser_exclusions[[download$path]] <<- rows %>%
-      filter(is.na(ts) | ts >= project_start_ts) %>% mutate(serial = download$serial)
-  })
-  if (is.null(rec)) next
-  file_info$rows_before_project[i] <- sum(rec$ts < project_start_ts)
-  rec <- filter(rec, ts >= project_start_ts)
-  whole_minute_by_file[[download$path]] <- rec
-  file_info$rows_nonzero_seconds[i] <- sum(parser_exclusions[[download$path]]$reason == "nonzero_seconds")
-  file_info$rows_whole_minute[i] <- nrow(rec)
-}
-
-file_info %>%
-  transmute(file, before = rows_whole_minute + rows_nonzero_seconds, removed = rows_nonzero_seconds, after = rows_whole_minute) %>%
-  knitr::kable(col.names = c("File", "Rows before", "Nonzero seconds removed", "Rows after"),
-               format.args = list(big.mark = ","))
+file_info <- download_containment %>%
+  filter(is.na(contained_in), download_date >= as_date(project_start_ts, tz = "UTC")) %>%
+  arrange(download_date, serial)
+if (!nrow(file_info)) stop("No retained deployment downloads reach the project start date.")
+download_containment %>%
+  count(group = factor(group, levels = containment_groups), name = "files", .drop = FALSE) %>%
+  knitr::kable(col.names = c("Group", "Files"))
 ```
 
 ## Remove off-grid timestamps
 
-Use `expected_raw_sampling_interval_minutes` from `00a_` and the site's standard time. The grid starts at local midnight. With a 15-minute interval, keep readings at minutes `00`, `15`, `30` and `45` of each hour. Remove off-grid readings at their recorded times without rounding them. Each file starts with the rows that passed the seconds check.
+Use the sampling interval set by `expected_raw_sampling_interval_minutes` in `00a_`. The grid starts at site-local midnight. **This single check removes a row if its timestamp has nonzero seconds or its minute falls outside the configured grid.** With a 15-minute interval, `12:30:10` and `12:17:00` are both removed, and `12:30:00` is kept. A row with both issues counts once.
+
+The table shows readable timestamps from the project start onward. Progress shows the file number and filename as each download starts. The timestamp exclusion log records the original timestamp, source line and reason. Unreadable timestamps are logged separately from the table counts.
 
 ```{r filter-off-grid}
+source(here("helpers_raw_data.R"), local = TRUE)
 source(here("helpers_raw_completeness.R"), local = TRUE)
 on_grid_by_file <- list()
-timestamp_exclusions <- parser_exclusions
-file_info <- mutate(file_info, rows_on_grid = 0L)
+timestamp_exclusions <- list()
+file_info <- mutate(file_info, rows_before_project = 0L, rows_before_grid = 0L, rows_nonzero_seconds = 0L, rows_on_grid = 0L)
 
 for (i in seq_len(nrow(file_info))) {
   download <- slice(file_info, i)
-  rec <- whole_minute_by_file[[download$path]]
+  cat(sprintf("Checking sampling grid [%d/%d] %s\n", i, nrow(file_info), download$file), file = stderr())
+  flush(stderr())
+  rec <- read_raw_file(download$path, collapse = FALSE, keep_source = TRUE, keep_nonzero_seconds = TRUE,
+                       log_exclusions = function(rows) {
+                         timestamp_exclusions[[download$path]] <<- mutate(rows, serial = download$serial)
+                       })
   if (is.null(rec)) next
+  file_info$rows_before_project[i] <- sum(rec$ts < project_start_ts)
+  rec <- filter(rec, ts >= project_start_ts)
+  file_info$rows_before_grid[i] <- nrow(rec)
+
   slot <- raw_grid_slot(rec$ts, expected_raw_sampling_interval_minutes, project_utc_offset_minutes)
   on_grid <- slot == floor(slot)
   on_grid_by_file[[download$path]] <- select(rec[on_grid, ], all_of(raw_cols))
@@ -156,14 +163,15 @@ for (i in seq_len(nrow(file_info))) {
 
   if (any(!on_grid)) {
     excluded <- rec[!on_grid, ] %>%
-      mutate(source_file = download$file, source_path = download$path,
-             reason = "off_grid_timestamp", serial = download$serial)
-    timestamp_exclusions[[download$path]] <- bind_rows(parser_exclusions[[download$path]], excluded)
+      mutate(source_file = download$file, source_path = download$path, serial = download$serial,
+             reason = if_else(lubridate::second(ts) != 0, "nonzero_seconds", "off_grid_timestamp"))
+    file_info$rows_nonzero_seconds[i] <- sum(excluded$reason == "nonzero_seconds")
+    timestamp_exclusions[[download$path]] <- bind_rows(timestamp_exclusions[[download$path]], excluded)
   }
 }
 
 file_info %>%
-  transmute(file, before = rows_whole_minute, removed = rows_whole_minute - rows_on_grid, after = rows_on_grid) %>%
+  transmute(file, before = rows_before_grid, removed = rows_before_grid - rows_on_grid, after = rows_on_grid) %>%
   knitr::kable(col.names = c("File", "Rows before", "Off-grid rows removed", "Rows after"),
                caption = paste("Site-local grid interval (minutes):", expected_raw_sampling_interval_minutes),
                format.args = list(big.mark = ","))
@@ -195,77 +203,175 @@ file_info %>%
                format.args = list(big.mark = ","))
 ```
 
+## Filter by sensor deployment and download date
+
+Match the reviewed sensor SN for each file to its earliest usable deployment at this site. This starts at local midnight on `effective_start`, which includes the installation wait and any later `use_from` date. Then drop readings whose UTC date is later than the date of that particular download. A reading on either boundary date can pass. The project start has already been applied. If a sensor was redeployed, assignment to the individual deployments still happens after reconciliation. Choose the study period later, after [reviewing coverage in `01c_`](01c_qaqc_precleaning.Rmd#choose-the-package-processing-period).
+
+```{r filter-deployment-download-dates}
+sensor_starts <- summarise(deployments, first_usable = min(effective_start), .by = sensor_sn)
+dated_by_file <- list()
+file_info <- mutate(file_info, sensor_start = sensor_starts$first_usable[match(serial, sensor_starts$sensor_sn)],
+                    rows_before_sensor = 0L, rows_past_download = 0L, timestamps_past_download = 0L,
+                    rows_after_dates = 0L, duplicates_after_dates = 0L)
+
+for (i in seq_len(nrow(file_info))) {
+  path <- file_info$path[i]
+  rows <- eligible_by_file[[path]]
+  if (is.null(rows)) next
+  before_sensor <- as_date(rows$ts, tz = project_tz) < file_info$sensor_start[i]
+  past_download <- !before_sensor & as_date(rows$ts, tz = "UTC") > file_info$download_date[i]
+  kept <- rows[!before_sensor & !past_download, ]
+  dated_by_file[[path]] <- kept
+  file_info$rows_before_sensor[i] <- sum(before_sensor)
+  file_info$rows_past_download[i] <- sum(past_download)
+  file_info$timestamps_past_download[i] <- n_distinct(rows$ts[past_download])
+  file_info$rows_after_dates[i] <- nrow(kept)
+  file_info$duplicates_after_dates[i] <- n_distinct(kept$ts[duplicated(kept$ts)])
+}
+
+file_info %>%
+  select(file, serial, sensor_start, download_date, rows_after_flags, rows_before_sensor, rows_past_download,
+         rows_after_dates, duplicates_after_dates) %>%
+  knitr::kable(col.names = c("File", "Sensor SN", "First usable local date", "Download date (UTC)", "Rows before",
+                             "Before deployment", "After download", "Rows remaining", "Duplicate timestamps remaining"),
+               format.args = list(big.mark = ","))
+```
+
+## Collapse exact matches within each download
+
+At a repeated timestamp, first prefer flag 0 if it is present. This matters when `errflag_keep` includes other flags. Then collapse only rows that match on every field except the file index, including the time zone code. Keep the first whole row of each exact reading and record its copy count for review.
+
+For example, rows `A, B, B` become `A, B`, and both readings remain for review. The timestamp counts once under **Duplicate timestamps remaining**. Three copies of `A` become one row and add zero to that column.
+
+```{r collapse-exact-matches}
+source(here("helpers_raw_data.R"), local = TRUE)
+versions_by_file <- list()
+duplicate_counts <- transmute(file_info, file, repeated_before = duplicates_after_dates,
+                             rows_set_aside = 0L, copies_collapsed = 0L, repeated_after = 0L)
+
+for (i in which(file_info$duplicates_after_dates > 0L)) {
+  path <- file_info$path[i]
+  rows <- dated_by_file[[path]]
+  versions <- duplicate_reading_versions(rows, match_tz = TRUE)
+  versions_by_file[[path]] <- versions
+  repeated_rows <- sum(rows$ts %in% versions$ts)
+  duplicate_counts$rows_set_aside[i] <- repeated_rows - sum(versions$copies)
+  duplicate_counts$copies_collapsed[i] <- sum(versions$copies - 1L)
+  duplicate_counts$repeated_after[i] <- n_distinct(versions$ts[duplicated(versions$ts)])
+}
+
+duplicate_counts_path <- report_path("within_download_duplicate_counts.csv")
+duplicate_counts %>%
+  left_join(select(file_info, file, serial, sensor_start, download_date, rows_after_flags, rows_before_sensor,
+                   rows_past_download, rows_after_dates), by = "file") %>%
+  write_csv(duplicate_counts_path)
+cat("Per-file duplicate counts:", duplicate_counts_path, "\n")
+duplicate_counts %>%
+  knitr::kable(col.names = c("File", "Duplicate timestamps before", "Rows set aside for flag 0",
+                             "Exact copies collapsed", "Duplicate timestamps remaining"),
+               format.args = list(big.mark = ","))
+```
+
+## Pool retained downloads by sensor and UTC timestamp
+
+Carry every distinct eligible row from each retained file into the comparison. Keep its filename, download date, original index and within-file copy count so each candidate can be traced back to the download.
+
+```{r pool-retained-downloads}
+readings_by_file <- list()
+source_filter_log <- list()
+for (i in seq_len(nrow(file_info))) {
+  download <- slice(file_info, i)
+  kept <- dated_by_file[[download$path]]
+  if (is.null(kept)) next
+  kept <- mutate(kept, copies = 1L)
+  versions <- versions_by_file[[download$path]]
+  if (!is.null(versions)) {
+    keep <- !kept$ts %in% versions$ts
+    keep[versions$keep_row] <- TRUE
+    kept$copies[versions$keep_row] <- versions$copies
+    kept <- kept[keep, ]
+  }
+  readings_by_file[[i]] <- mutate(kept, serial = download$serial, file = download$file,
+                                  download_date = download$download_date, .before = 1)
+  source_filter_log[[i]] <- tibble(
+    serial = download$serial, source_file = download$file, download_date = download$download_date,
+    rows_before_project = download$rows_before_project, rows_nonzero_seconds = download$rows_nonzero_seconds,
+    rows_off_grid = download$rows_before_grid - download$rows_on_grid - download$rows_nonzero_seconds,
+    rows_flag_excluded = download$rows_on_grid - download$rows_after_flags,
+    rows_before_sensor = download$rows_before_sensor, rows_past_download = download$rows_past_download,
+    rows_parsed = n_distinct(eligible_by_file[[download$path]]$ts),
+    rows_after_download = download$timestamps_past_download, rows_retained = nrow(kept)
+  )
+}
+pooled_readings <- bind_rows(readings_by_file)
+if (!nrow(pooled_readings)) {
+  stop("No readings remain after the row filters. Review the filter counts before merging.", call. = FALSE)
+}
+```
+
+## Compare surviving readings across downloads
+
+Count each sensor and UTC timestamp once, even when several downloads contain the same conflict. Prefer flag 0 when available. When only the time zone label differs, keep a recorded row carrying the configured label if possible, otherwise keep the earliest supporting download’s label.
+
+The table separates agreement, differences in the time zone label alone, and differences in measurements or eligible flags. For the last group, `tied_readings` and its saved CSV list each candidate as it appeared in each supporting file, including its original index and copy count. In RStudio, filter by `serial` and `ts` to inspect one case.
+
+```{r compare-surviving-readings}
+reading_fields <- c("serial", "ts", raw_value_cols)
+source_counts <- pooled_readings %>%
+  distinct(file, across(all_of(reading_fields))) %>%
+  count(across(all_of(reading_fields)), name = "n_sources")
+
+# Retain a recorded label for each measurement and flag combination, in download order within each preference.
+reading_versions <- pooled_readings %>%
+  distinct(across(all_of(reading_fields)), tz) %>%
+  add_count(across(all_of(reading_fields)), name = "n_labels") %>%
+  arrange(desc(tz %in% logger_tz_code)) %>%
+  distinct(across(all_of(reading_fields)), .keep_all = TRUE) %>%
+  left_join(source_counts, by = reading_fields) %>%
+  add_count(serial, ts, name = "n_options")
+
+zero_times <- reading_versions %>% filter(errflag %in% 0L) %>% distinct(serial, ts)
+eligible_versions <- bind_rows(
+  filter(reading_versions, errflag %in% 0L),
+  filter(reading_versions, !errflag %in% 0L) %>% anti_join(zero_times, by = c("serial", "ts"))
+) %>%
+  add_count(serial, ts, name = "n_eligible")
+
+comparison_groups <- c("One exact reading", "Only the time zone label differs", "Different measurements or eligible flags")
+timestamp_comparison <- eligible_versions %>%
+  distinct(serial, ts, .keep_all = TRUE) %>%
+  transmute(serial, ts, group = case_when(n_eligible > 1L ~ comparison_groups[3],
+                                          n_labels > 1L ~ comparison_groups[2],
+                                          .default = comparison_groups[1]))
+comparison_counts <- timestamp_comparison %>%
+  count(group = factor(group, levels = comparison_groups), name = "timestamps", .drop = FALSE)
+
+tied_readings <- pooled_readings %>%
+  semi_join(filter(eligible_versions, n_eligible > 1L), by = reading_fields) %>%
+  arrange(serial, ts, download_date)
+ties_path <- report_path("pooled_reading_conflicts.csv")
+write_csv(tied_readings, ties_path)
+cat("Pooled conflict candidates:", ties_path, "\n")
+knitr::kable(comparison_counts, col.names = c("Group", "Sensor timestamps"), format.args = list(big.mark = ","))
+```
+
 ## Reconcile histories and assign deployments
 
-After flag filtering, resolve repeated readings for each point dendrometer at each UTC timestamp. In both steps, prefer flag-0 readings if any are present over non-flag-0 readings.
-
-1. **Within one download**, keep one whole row for each repeated timestamp. Two rows count as copies of the same reading when all three temperatures, displacement, channel 8 and the error flag agree. Keep the reading with the most copies. If counts tie, choose the reading that appears first in the file. Among copies of that reading, keep the first row with the site time zone label if available, otherwise the first copy.
-
-    For example, if two flag-0 rows have different temperatures at the same time, each reading occurs once. Keep the first row with its own temperatures, displacement and remaining fields.
-
-2. **Across downloads**, each eligible download gets one vote for its selected reading. Use the same measurement fields and error flag to count exact matches. Keep the version with the most votes. If versions tie, take the earliest download that supports a tied version and mark the choice for review.
-
-Among downloads supporting the chosen version, prefer the site time zone label if available. Otherwise, keep the earliest supporting download’s label. The timestamp stays in UTC. [Detailed reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
+If a sensor timestamp still has different eligible readings after pooling, this stage pauses for review before assigning deployments or writing series. Otherwise each sensor timestamp carries one whole reading into deployment assignment. [Detailed reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
 
 ![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/01b_reconcile_downloads.png)
 
-The [updated workflow diagram](docs/workflow.md#reconcile-readings-and-assign-deployments) shows the whole-row selection rule. The figure above predates this change.
+The [updated workflow diagram](docs/workflow.md#reconcile-readings-and-assign-deployments) shows the pooled comparison. The figure above predates this change.
 
 ```{r merge}
-reconciled_histories <- list()
-source_filter_log <- list()
-
-for (sn in unique(file_info$serial)) {
-  downloads <- file_info %>% filter(serial == sn) %>% arrange(download_date)
-  readings <- list()
-
-  # Process the oldest download first to settle ties later. Drop rows dated after their source download and log the counts.
-  for (i in seq_len(nrow(downloads))) {
-    download <- slice(downloads, i)
-    eligible <- eligible_by_file[[download$path]]
-    if (is.null(eligible)) next
-    rec <- collapse_duplicate_timestamps(eligible, preferred_tz = logger_tz_code)
-    after_download <- as_date(rec$ts, tz = "UTC") > download$download_date
-    kept <- filter(rec, !after_download)
-    source_filter_log[[download$path]] <- tibble(
-      serial = sn, source_file = download$file, download_date = download$download_date,
-      rows_before_project = download$rows_before_project, rows_nonzero_seconds = download$rows_nonzero_seconds,
-      rows_off_grid = download$rows_whole_minute - download$rows_on_grid,
-      rows_flag_excluded = download$rows_on_grid - download$rows_after_flags,
-      rows_parsed = nrow(rec),
-      rows_after_download = sum(after_download), rows_retained = nrow(kept)
-    )
-    readings[[i]] <- kept %>% select(ts, tz, all_of(raw_value_cols)) %>% mutate(source_order = i)
-  }
-
-  # Each group contains exact matches on the measurement fields and flag, in download order.
-  dt <- as.data.table(bind_rows(readings))
-  if (!nrow(dt)) next
-
-  value_options <- dt[, .(
-    n_sources = .N,
-    min_source_order = min(source_order),
-    tz = tz[match(logger_tz_code, tz, nomatch = 1L)]
-  ), by = c("ts", raw_value_cols)]
-  # Count all versions for the log before narrowing the vote to flag 0 where available.
-  value_options[, n_options := .N, by = ts]
-  zero_flag_times <- value_options[errflag %in% 0L, ts]
-  candidates <- value_options[errflag %in% 0L | !(ts %in% zero_flag_times)]
-  setorder(candidates, ts, -n_sources, min_source_order)
-  candidates[, runner_up_n := if (.N > 1L) n_sources[2L] else 0L, by = ts]
-
-  merged <- unique(candidates, by = "ts")
-  merged[, resolution := fcase(
-    n_options == 1,           "unambiguous",
-    runner_up_n == 0L,        "preferred_flag_zero",
-    n_sources > runner_up_n,  "majority_confirmed",
-    default = "fallback_earliest_unconfirmed"
-  )]
-  reconciled_histories[[sn]] <- as_tibble(merged) %>% mutate(serial = sn, .before = 1)
-}
-
-if (!length(reconciled_histories)) {
-  stop("No readings remain after the timestamp, project start, error flag and download date filters. Review errflag_keep and the download dates.")
+reconciled <- NULL
+if (nrow(tied_readings) > 0L) {
+  review_message <- paste("Review the pooled conflict candidates before exporting:", ties_path)
+  if (isTRUE(getOption("knitr.in.progress"))) knitr::knit_exit(append = review_message) else stop(review_message, call. = FALSE)
+} else {
+  reconciled <- eligible_versions %>%
+    mutate(resolution = if_else(n_options == 1L, "unambiguous", "preferred_flag_zero")) %>%
+    select(serial, ts, tz, all_of(raw_value_cols), n_sources, n_options, resolution)
 }
 ```
 
@@ -275,7 +381,7 @@ Match each reconciled reading to its tree and organ using the site-local deploym
 
 ```{r assign-deployments}
 assigned_all <- assign_deployments(
-  bind_rows(reconciled_histories), deployments, tz = project_tz, serial_col = "serial"
+  reconciled, deployments, tz = project_tz, serial_col = "serial"
 )
 print(count(assigned_all, serial, deployment_status), n = Inf)
 
@@ -363,7 +469,7 @@ write_csv(series_manifest, file.path(full_series_dir, "series_manifest.csv"))
 
 ### Reconciliation and deployment reports
 
-Start with the count of disagreements. A row marked `preferred_flag_zero` had one flag-0 version and at least one flagged alternative. When multiple versions qualify, check any `fallback_earliest_unconfirmed` rows for ties settled by download date. In the log, `n_options` counts distinct versions across downloads after flag filtering and within-file collapse and `n_sources` counts the downloads supporting the chosen version. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
+The merge log lists timestamps resolved by preferring flag 0. Its `n_options` column counts distinct measurement and flag versions across retained downloads after within-file collapse. The `n_sources` column counts downloads supporting the retained version. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
 
 ```{r results}
 cat("Wrote", nrow(series_manifest), "full-series file(s) to", full_series_dir, "\n\n")
@@ -412,14 +518,6 @@ n_flagged <- nrow(merge_log)
 cat(n_flagged, "timestamp(s) needed resolution across all sensors:\n")
 if (n_flagged > 0) {
   print(count(merge_log, serial, resolution), n = Inf)
-
-  cat("\nUnconfirmed earliest-download fallbacks (equal support; review these):\n")
-  fallbacks <- merge_log %>% filter(resolution == "fallback_earliest_unconfirmed")
-  if (nrow(fallbacks) > 0) {
-    print(fallbacks, n = Inf)
-  } else {
-    cat("None. All disagreements were resolved by flag preference or support count.\n")
-  }
 } else {
   cat("All overlapping downloads agreed on the measurement fields and error flag.\n")
 }
@@ -483,7 +581,7 @@ if (nrow(daily_completeness) > 0L) {
 The report summarizes the original labels across each whole download. You can review it after continuing to `01c_`.
 
 ```{r timezone-report}
-tz_report <- run_tz_qc(file_info$path, expected_code = logger_tz_code)
+tz_report <- run_tz_qc(selected_downloads$path, expected_code = logger_tz_code)
 p <- report_path("timezone_qc_report.csv")
 fwrite(tz_report, p)
 cat("Time zone labels flagged in", sum(!tz_report$pass), "of", nrow(tz_report),
@@ -499,9 +597,9 @@ Count repeated and missing index numbers and timestamps over the same range in b
 For example, suppose two rows share a timestamp.
 
 - With flags 0 and 151, only the flag-0 row remains. Its measurements may differ from the discarded row’s.
-- With two flag-0 rows, both pass the filter. Reconciliation then selects one whole row.
+- With two flag-0 rows, both pass the filter. Exact copies collapse to one row. Different readings remain for review.
 
-To generate this report, run the three filter chunks in your current RStudio session, then run the two chunks below in order. Knit skips both by default.
+To generate this report, run the sampling-grid and error-flag chunks in your current RStudio session, then run the two chunks below in order. Knit skips both by default.
 
 ```{r compare-download-flags, eval=FALSE}
 compare_download_flags <- function(rows, keep_flags, interval_minutes, utc_offset_minutes) {

@@ -184,32 +184,34 @@ parse_strict_integer <- function(x) {
 }
 
 
-# Keep one recorded row per timestamp, counting support for its measurements and flag together.
-collapse_duplicate_timestamps <- function(df, preferred_tz = NULL) {
-  df <- as_tibble(df)
+# Represent each distinct eligible reading at a repeated timestamp by one recorded row and its copy count.
+duplicate_reading_versions <- function(df, preferred_tz = NULL, match_tz = FALSE) {
   repeated <- duplicated(df$ts) | duplicated(df$ts, fromLast = TRUE)
-  if (!any(repeated)) return(arrange(df, ts))
-
-  winners <- df[repeated, ] %>%
+  fields <- c("ts", if (match_tz) "tz", raw_value_cols)
+  df[repeated, ] %>%
     mutate(file_row = which(repeated)) %>%
     filter(errflag %in% 0L | !any(errflag %in% 0L), .by = ts) %>%
     summarise(
       copies = n(),
       first_row = first(file_row),
       keep_row = file_row[which.max(tz %in% preferred_tz)],
-      .by = all_of(c("ts", raw_value_cols))
-    ) %>%
-    arrange(desc(copies), first_row) %>%
-    distinct(ts, .keep_all = TRUE)
+      .by = all_of(fields)
+    )
+}
 
-  slice(df, c(which(!repeated), winners$keep_row)) %>% arrange(ts)
+# Preserve the reader's existing file-order fallback for previously saved series with repeated timestamps.
+collapse_duplicate_timestamps <- function(df, preferred_tz = NULL) {
+  df <- as_tibble(df)
+  if (!anyDuplicated(df$ts)) return(arrange(df, ts))
+  winners <- duplicate_reading_versions(df, preferred_tz) %>% arrange(desc(copies), first_row) %>% distinct(ts, .keep_all = TRUE)
+  slice(df, c(which(!df$ts %in% winners$ts), winners$keep_row)) %>% arrange(ts)
 }
 
 
 # Parse year-first and day-first times with optional seconds.
 # Keep repeated timestamps for QC plots when collapse = FALSE.
-# Log timestamp exclusions with original source line numbers. Keep source fields when 01b_ needs to log a later exclusion.
-read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL, keep_source = FALSE) {
+# 01b_ keeps seconds and source lines so its sampling-grid check can log each excluded row.
+read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL, keep_source = FALSE, keep_nonzero_seconds = FALSE) {
   raw <- readLines(path, warn = FALSE)
   source_line <- seq_along(raw)
 
@@ -239,13 +241,14 @@ read_raw_file <- function(path, collapse = TRUE, log_exclusions = NULL, keep_sou
         "row(s) dropped: timestamp did not match any known format\n")
   }
 
-  # Reject nonzero seconds before minute-precision export can hide them.
-  nonzero_seconds <- !is.na(df$ts) & lubridate::second(df$ts) != 0
-  if (is.null(log_exclusions) && any(nonzero_seconds)) {
-    cat("  QC:", basename(path), "-", sum(nonzero_seconds),
-        "row(s) dropped: nonzero seconds\n")
+  rejected <- is.na(df$ts)
+  if (!keep_nonzero_seconds) {
+    nonzero_seconds <- !rejected & lubridate::second(df$ts) != 0
+    if (is.null(log_exclusions) && any(nonzero_seconds)) {
+      cat("  QC:", basename(path), "-", sum(nonzero_seconds), "row(s) dropped: nonzero seconds\n")
+    }
+    rejected <- rejected | nonzero_seconds
   }
-  rejected <- is.na(df$ts) | nonzero_seconds
   if (!is.null(log_exclusions)) {
     log_exclusions(df[rejected, ] %>%
       mutate(source_file = basename(path),

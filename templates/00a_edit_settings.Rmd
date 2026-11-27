@@ -124,7 +124,7 @@ TOMST identifies `0` as the expected value and describes `1` as a clock conversi
 errflag_keep <- c(0)
 ```
 
-`01b_` reports how the selection affects gaps and duplicates in each original download. `01c_` reports the total and the count for each nonzero code in every tree/organ file. Its structural check also highlights codes outside `0, 1, 34, 151`, even if you selected one of them. After changing the selection, rerun from `01b_`.
+`01b_` reports how the selection affects gaps and duplicates in each download retained for the merge. `01c_` reports the total and the count for each nonzero code in every tree/organ file. Its structural check also highlights codes outside `0, 1, 34, 151`, even if you selected one of them. After changing the selection, rerun from `01b_`.
 
 # Optional Settings with Defaults - User Can Edit
 
@@ -204,7 +204,7 @@ The logic is that starting with data at midnight the day after installation elim
 floor_offset_days <- 1
 ```
 
-Leave project_start_date as NULL to begin at the earliest usable deployment date. Enter a later date only if 01b_ should exclude all earlier readings across the site.
+Leave `project_start_date` as `NULL` to begin at the site's earliest usable deployment date. Enter a later date to exclude all earlier readings across the site. Before comparing duplicate readings, `01b_` also applies each sensor SN’s earliest usable deployment date and each file’s own download date.
 
 ```{r project-start-date}
 project_start_date <- NULL

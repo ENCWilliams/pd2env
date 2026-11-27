@@ -70,16 +70,14 @@ The [01a_ decision diagram and file-selection rules](deployment_metadata.md#down
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":365,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 01b reconciles readings and assigns deployments
-    input["01b_ Start at local project midnight<br/>Remove rows with nonzero seconds"] --> grid["Remove timestamps outside the configured site-local grid"]
+    files["01b_ Set aside fully repeated earlier downloads for each sensor"] --> grid["From local project midnight, remove rows with nonzero seconds<br/>or minutes off the configured site-local grid"]
     grid --> flags["Keep the error flags selected in 00a_<br/>Show counts after each step and the duplicate timestamps remaining per file"]
-    flags --> within["Within a download at a repeated time, prefer flag 0<br/>Count exact matches on all measurements and the flag together<br/>Choose the most frequent reading, breaking ties by file order<br/>Keep one whole supporting row, preferring the site zone"]
-    within --> cutoff["Omit readings after the UTC download date"]
-    cutoff --> vote["Across downloads at each sensor and UTC time, use flag 0 if present, otherwise the eligible records<br/>Count one vote per eligible download matching all measurements and the flag"]
-    vote --> tie{"Tie for most votes?"}
-    tie -->|Yes| early["Use the earliest supporting download<br/>Mark the tie for review"]
-    tie -->|No| best["Use the best-supported version"]
-    early --> zone["Within the winning version, prefer the configured zone code<br/>Otherwise keep the earliest supporting row"]
-    best --> zone
+    flags --> cutoff["Drop readings before the sensor’s first usable local date<br/>Then drop readings after the file’s UTC download date"]
+    cutoff --> within["Prefer flag 0 and collapse rows matching on every field except index"]
+    within --> compare["Pool all surviving readings by sensor and UTC time<br/>Prefer flag 0 when present"]
+    compare --> tie{"Different measurements or flags remain?"}
+    tie -->|Yes| review["Save the source candidates and review each sensor timestamp once"]
+    tie -->|No| zone["For matching readings prefer the configured zone code<br/>Otherwise keep the earliest supporting label"]
     zone --> assign["Assign by sensor and site-local deployment dates"]
     assign -->|Outside usable dates| exclusions["Log the exclusion"]
     assign -->|Overlap or collision| stoprun["Stop for deployment review"]

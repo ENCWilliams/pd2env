@@ -37,7 +37,7 @@ provenance_inventory <- function(roots, role) {
     hash_problem = vapply(fingerprints, `[[`, character(1), "problem"))
 }
 
-provenance_read_export <- function(path) {
+provenance_read_export <- function(path, allow_mdy = TRUE) {
   lines <- readLines(path, warn = FALSE)
   physical <- which(nzchar(stringr::str_trim(lines)))
   text <- lines[physical]
@@ -58,7 +58,7 @@ provenance_read_export <- function(path) {
   if (any(year_first)) y[year_first] <- suppressWarnings(lubridate::ymd_hms(clock[year_first], truncated = 3, quiet = TRUE))
   if (any(!year_first)) {
     d[!year_first] <- suppressWarnings(lubridate::dmy_hms(clock[!year_first], truncated = 3, quiet = TRUE))
-    m[!year_first] <- suppressWarnings(lubridate::mdy_hms(clock[!year_first], truncated = 3, quiet = TRUE))
+    if (allow_mdy) m[!year_first] <- suppressWarnings(lubridate::mdy_hms(clock[!year_first], truncated = 3, quiet = TRUE))
   }
   rows$datetime <- dplyr::coalesce(y, d, m)
   rows$datetime_mdy <- dplyr::coalesce(y, m, d)
@@ -113,6 +113,34 @@ provenance_align <- function(saved, downloaded) {
     }
   }
   positions[FALSE]
+}
+
+# Compare complete downloads for one sensor before applying any measurement filters.
+find_containing_downloads <- function(downloads) {
+  matches <- rep(NA_character_, nrow(downloads))
+  if (nrow(downloads) < 2L) return(matches)
+  records <- lapply(downloads$path, function(path) {
+    parsed <- provenance_read_export(path, allow_mdy = FALSE)
+    if (parsed$empty) return(character())
+    rows <- parsed$rows
+    valid <- rows$issue == ""
+    keys <- character(nrow(rows))
+    keys[valid] <- provenance_keys(rows[valid, ], full_record = TRUE)
+    # A record that cannot be parsed must match its original text to count as present.
+    if (any(!valid)) keys[!valid] <- paste0("raw:", readLines(path, warn = FALSE)[rows$source_row[!valid]])
+    keys
+  })
+  for (i in seq_len(nrow(downloads))) {
+    earlier <- records[[i]]
+    if (!length(earlier)) next
+    for (j in which(downloads$download_date > downloads$download_date[i])) {
+      if (length(provenance_align(earlier, records[[j]])) == length(earlier)) {
+        matches[i] <- downloads$file[j]
+        break
+      }
+    }
+  }
+  matches
 }
 
 provenance_cache_export <- function(state, file_id) {
