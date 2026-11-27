@@ -380,6 +380,7 @@ walk(raw_signal_plots, print)
 
 [Open the full-record plots as a PDF](`r file.path(basename(out_dir), basename(raw_signal_pdf))`)
 
+## Missing timestamps at the instrument cadence
 ### Optional single-day weather detail {#compare-a-day-with-tower-weather}
 
 Run this chunk in RStudio to inspect the first local date with both point dendrometer and tower data for all available series. To inspect another day or a subset of series, edit the first two lines below and rerun just this chunk. Enter a date as `"YYYY-MM-DD"` and use tree/organ IDs from the `01b_` manifest. The plot reuses the weather already loaded for the overview.

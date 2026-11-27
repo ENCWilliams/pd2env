@@ -104,10 +104,11 @@ The final optional section of `01b_` compares duplicates and gaps in each downlo
 flowchart TD
     accTitle: How 01c decides what enters the QC checkpoint
     raw["01c_ Review retained logger metadata<br/>One row per stream with the percentage unexpected in each field"]
-    raw --> signal["Review each sensor's T1 and displacement ranges<br/>Compare annual coverage, gaps and flatlines with the displacement traces"]
+    raw --> signal["Review sensor ranges, TOMST span limits, annual coverage and gap counts<br/>Inspect one full-record raw trace per tree and organ"]
     precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
-    signal --> exclude{"Exclude the series<br/>on QC grounds?"}
-    context -.-> exclude
+    context -.-> signal
+    signal --> shortlist["Choose review series and revisit their individual traces<br/>Compare overlays, gap timing and flatlines"]
+    shortlist --> exclude{"Exclude the series<br/>on QC grounds?"}
     exclude -->|Yes| record["List the series in excluded_series.csv<br/>Record the reason beside the notebook selection"]
     exclude -->|No| has{"Displacement or T1 present?"}
     has -->|No| missing["Count the row with both values missing"]
