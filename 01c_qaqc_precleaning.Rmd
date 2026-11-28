@@ -328,6 +328,62 @@ if (nrow(weather_qc) && nrow(raw_readings)) {
 }
 ```
 
+## Optional comparison of sensor and tower temperature {#compare-sensor-and-tower-temperature}
+
+After running `read-raw-signal` and `read-qc-weather`, run the next three chunks manually in RStudio. They reuse the weather already loaded for the site-wide review. Knit skips them. Each pair needs a measured tower value and every scheduled T1 reading in that half-hour. At a 15-minute cadence, the mean of the 10:00 and 10:15 readings pairs with the 10:00–10:30 tower interval.
+
+```{r pair-sensor-and-tower-temperature, eval=FALSE}
+sensor_temperature <- raw_readings %>%
+  transmute(series_id = factor(tree_id, levels = series_ids), ts, t1 = temperature)
+temperature_pairs <- pair_sensor_tower_temperature(sensor_temperature, weather_qc,
+                                                   expected_raw_sampling_interval_minutes)
+if (!nrow(temperature_pairs)) {
+  message("No measured tower half-hours have a complete set of scheduled T1 readings.")
+}
+```
+
+The daily plot helps you spot sustained differences. Each panel uses the same half-hours for its sensor and tower means on each project-local date. Days with no pairs appear as gaps. Daily means smooth short temperature swings.
+
+```{r daily-sensor-and-tower-temperature, eval=FALSE, fig.width=12, fig.height=9}
+if (nrow(temperature_pairs)) {
+  daily_temperature <- temperature_pairs %>%
+    mutate(date = as.Date(interval_start, tz = project_tz)) %>%
+    summarise(sensor_t1 = mean(mean_t1), tower_air = mean(air_temp), .by = c(series_id, date)) %>%
+    group_by(series_id) %>%
+    complete(date = seq(min(date), max(date), by = "day")) %>%
+    ungroup() %>%
+    pivot_longer(c(sensor_t1, tower_air), names_to = "source", values_to = "mean_temp")
+  temperature_time_plot <- ggplot(daily_temperature, aes(date, mean_temp, colour = source)) +
+    geom_line(linewidth = 0.45, na.rm = TRUE) +
+    geom_point(size = 0.35, na.rm = TRUE) +
+    facet_wrap(vars(series_id), drop = FALSE) +
+    scale_colour_manual(NULL, values = c(sensor_t1 = "#A24B23", tower_air = "#24658A"),
+                        labels = c(sensor_t1 = "Sensor T1", tower_air = "Tower air")) +
+    labs(title = "Daily mean sensor and tower temperatures",
+         x = paste0("Date (", project_tz_entered, ")"), y = "Temperature (\u00b0C)") +
+    theme(legend.position = "bottom")
+  print(temperature_time_plot)
+}
+```
+
+The scatterplot shows each complete half-hour pair. Points above the diagonal indicate a warmer sensor. Each panel reports its number of pairs. Differences can reflect measurement height, exposure or location. Check the tower file’s variable metadata for its measurement height.
+
+```{r scatterplot-sensor-and-tower-temperature, eval=FALSE, fig.width=12, fig.height=9}
+if (nrow(temperature_pairs)) {
+  pair_counts <- count(temperature_pairs, series_id, .drop = FALSE)
+  pair_labels <- set_names(paste0(pair_counts$series_id, " (", pair_counts$n, " pairs)"), pair_counts$series_id)
+  temperature_limits <- range(temperature_pairs$air_temp, temperature_pairs$mean_t1)
+  temperature_pair_plot <- ggplot(temperature_pairs, aes(air_temp, mean_t1)) +
+    geom_point(colour = "#24658A", alpha = 0.2, size = 0.65) +
+    geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+    facet_wrap(vars(series_id), drop = FALSE, labeller = labeller(series_id = pair_labels)) +
+    coord_fixed(xlim = temperature_limits, ylim = temperature_limits) +
+    labs(title = "Sensor and tower temperatures for complete half-hours",
+         x = "Measured tower air (\u00b0C)", y = "Mean sensor T1 (\u00b0C)")
+  print(temperature_pair_plot)
+}
+```
+
 ## Percentage of days with displacement readings by year {#annual-displacement-coverage}
 
 Each cell gives the percentage of a full calendar year with at least one retained displacement reading per local day. Columns span the project start year through the last download year for deployed sensors. For replacement sensors, percentages follow the listed serial numbers.
@@ -362,7 +418,7 @@ A stuck sensor can report 100% coverage. Check the traces before including a tre
 
 ## Raw displacement and temperature traces for each series {#raw-displacement-traces}
 
-Each tree/organ gets one page with displacement on its own scale, tower precipitation in the middle strip and sensor T1 (°C) below. All panels share the full site date axis. Points and drop-lines mark nonzero flags on displacement. The T1 line breaks across missing intervals. [Compare sensor and tower temperatures in `03a_`](03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature)
+Each tree/organ gets one page with displacement on its own scale, tower precipitation in the middle strip and sensor T1 (°C) below. All panels share the full site date axis. Points and drop-lines mark nonzero flags on displacement. The T1 line breaks across missing intervals. [Compare sensor and tower temperatures](#compare-sensor-and-tower-temperature)
 
 ```{r raw-signal-qc-plots, fig.width=11, fig.height=8.5}
 panels <- c("Displacement", "Precipitation", "T1")

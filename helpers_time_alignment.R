@@ -115,6 +115,30 @@ read_tower_weather <- function(path, bounds, tz, offset_minutes) {
   )
 }
 
+# Pair measured tower air temperature with complete sets of scheduled T1 readings.
+pair_sensor_tower_temperature <- function(sensor_temperature, weather, raw_interval_minutes) {
+  if (!nrow(weather)) return(tibble::tibble())
+  measured_tower <- dplyr::filter(weather, air_temp_qc == 0, is.finite(air_temp))
+  matched <- sensor_temperature |>
+    dplyr::filter(is.finite(t1)) |>
+    dplyr::mutate(interval_start = lubridate::floor_date(ts, "30 minutes")) |>
+    dplyr::inner_join(dplyr::select(measured_tower, interval_start, air_temp), by = "interval_start")
+  if (!nrow(matched)) return(tibble::tibble())
+
+  slots <- tibble::tibble(ts = seq(lubridate::floor_date(min(measured_tower$interval_start), "day"),
+                                  max(measured_tower$interval_end), by = raw_interval_minutes * 60)) |>
+    dplyr::mutate(interval_start = lubridate::floor_date(ts, "30 minutes")) |>
+    dplyr::add_count(interval_start, name = "expected")
+  matched |>
+    dplyr::inner_join(slots, by = c("ts", "interval_start")) |>
+    dplyr::add_count(series_id, ts, name = "readings_at_time") |>
+    dplyr::filter(readings_at_time == 1L) |>
+    dplyr::summarise(mean_t1 = mean(t1), readings = dplyr::n(),
+                     .by = c(series_id, interval_start, air_temp, expected)) |>
+    dplyr::filter(readings == expected) |>
+    dplyr::select(series_id, interval_start, mean_t1, air_temp)
+}
+
 # Keep a single measured precipitation total and its source boundaries for each tower half-hour.
 tower_precipitation_intervals <- function(weather) {
   dplyr::transmute(weather, interval_start, interval_end, precip_qc,

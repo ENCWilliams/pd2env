@@ -95,7 +95,7 @@ deployment_metadata_file <- NULL
 
 Leave `fluxnet_input_file` as `NULL` to run through the `04b_` package comparisons without tower weather. To include weather or run the `05b_` merge, give the path through the CSV filename, for example `here::here("data", "weather", "tower_half_hourly.csv")`.
 
-The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional precipitation view links each saved observation to its tower half-hour. `05b_` uses the same file with its own column and period selections.
+The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. It can compare daily mean temperatures and show a half-hour scatterplot of sensor T1 against measured tower air. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional precipitation view links each saved observation to its tower half-hour. `05b_` uses the same file with its own column and period selections.
 
 ```{r fluxnet-input-file}
 # Optional for weather review in 01c_ and the three package routes. Required for 05b_.

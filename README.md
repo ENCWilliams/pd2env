@@ -31,7 +31,7 @@ renv::status()
 
 Review reported differences, then restart R. Restore dependencies separately in each checkout. When changing dependencies, review [which source files renv scans](docs/project_setup.md#dependency-discovery) and the resulting lockfile.
 
-RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools45. The optional weather views in `01c_` and the three package routes share the Python FLUXNET interval reader with the `05b_` environmental merge through reticulate. For interactive RStudio plots, select **AGG** under **Tools > Global Options > General > Graphics > Backend**.
+RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools45. The optional weather views in `01c_`, `03b_` and `03c_` share the Python FLUXNET interval reader with the `05b_` environmental merge through reticulate. For interactive RStudio plots, select **AGG** under **Tools > Global Options > General > Graphics > Backend**.
 
 ## Shared stages
 

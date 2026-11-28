@@ -35,13 +35,13 @@ flowchart TD
     accTitle: Appendix B. Data and decisions at each stage
     settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
-    reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower precipitation across the record"]
+    reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Optional tower precipitation and temperature review"]
     qc --> reviewed["02a_ Save series, dates and package formats<br/>Finish 01c_ to save the selected series"]
     reviewed --> choose["02b_ Apply dates and export the selected formats<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>One long table at observed times<br/>Displacement in µm and T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Wide table at observed times, mm"]
     choose --> dinput["dendrometeR input<br/>Wide instrument grid, µm"]
-    tinput --> tproc["03a_ Load settings from 02c_<br/>Align, clean and save reviewed L2<br/>Optional T1–tower check"]
+    tinput --> tproc["03a_ Load settings from 02c_<br/>Align, clean and save reviewed L2"]
     ainput --> aproc["03b_ Load gap-filling choice from 02c_<br/>Run phase.zg and phase.sc<br/>Optional weather by phase"]
     dinput --> dproc["03c_ Load gap-filling choice from 02c_ (default on)<br/>Run fill_gaps, phase_def and cycle_stats<br/>Optional precipitation by observation"]
     tproc -.-> env["05a_ Choose spacing, columns and dates<br/>05b_ Join reviewed points to FLUXNET intervals"]
@@ -58,7 +58,7 @@ flowchart TD
 
 All three packages start with the same reviewed readings from `01c_`. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04b_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
 
-The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals. In `03a_`, tower air can be compared with sensor T1, the frost reference. In `03b_`, tower air temperature, vapor pressure deficit, relative humidity and precipitation can be summarized for saved phases. In `03c_`, each observation can be linked to its original precipitation interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
+The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals, and optional daily means and a half-hour scatterplot compare tower air with sensor T1 before processing. In `03b_`, tower air temperature, vapor pressure deficit, relative humidity and precipitation can be summarized for saved phases. In `03c_`, each observation can be linked to its original precipitation interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
 
 ## Verify download identity and select exports
 
