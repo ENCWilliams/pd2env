@@ -106,7 +106,9 @@ cat("Read", length(l0_series), "formatted series from", input_path, "\n")
 
 ## Align to L1
 
-`proc_L1()` puts dendrometer and temperature on the `reso` grid. It linearly fills gaps shorter than `2.1 * reso`. The input uses local clock strings with seconds so even midnight-only timestamps parse in `project_tz`.
+`02_` writes the timestamp column as project-local clock text with seconds. `proc_L1()` reads it using `tz = project_tz`, the fixed time zone set in `00a_`. At a project offset of UTC−8, a timestamp of `12:00:00` means noon project time, the same instant as `20:00:00` UTC on that date.
+
+`proc_L1()` puts displacement and T1 on the `reso` grid and linearly fills gaps shorter than `2.1 * reso` minutes.
 
 One call aligns all channels. The project then groups displacement and T1 by tree and organ for L2 review and counts missing values for each channel.
 

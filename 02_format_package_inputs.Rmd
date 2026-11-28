@@ -37,11 +37,11 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
 
 ## Format the selected inputs
 
-This stage reads the full histories of the chosen series saved by `01c_` and applies the selected date range before formatting the inputs. If `process_period` is left as `NULL` in `02_edit_settings.Rmd`, `02_` uses all recorded dates for each chosen series.
+`02_` reads the full histories of the series saved by `01c_` and keeps the readings within the date range you chose. The start and end are inclusive and use the fixed project time zone set in `00a_`. If `process_period` is left as `NULL` in `02_edit_settings.Rmd`, `02_` uses the full recorded history of each chosen series. It then writes correctly formatted input files for each selected package.
 
-- **treenetproc.** `pivot_longer()` puts displacement and sensor T1 in one `value` column. The `series` column identifies the displacement stream, such as `tree_01t`, or its temperature stream, such as `tree_01t_temp`. This is treenetproc’s default long format. `02_` preserves observed timestamps as project-local clock text, displacement in micrometres, and T1 in °C. In `03a_`, `proc_L1()` reads the timestamps in `project_tz` and aligns the channels to the processing grid.
-- **dendRoAnalyst.** `pivot_wider()` places each displacement series in its own column and keeps `Time` first. Displacement is converted to millimetres. The package adds missing timestamps in `03b_`.
-- **dendrometeR.** `02_` widens the displacement data in micrometres and builds the regular grid the package expects. Timestamps become row names. For example, a missing 15-minute reading appears as `NA` at its expected timestamp. The formatting report records series that cannot fit the grid.
+- **treenetproc.** `pivot_longer()` puts all selected series into one table with three columns. `ts` gives the observed date and time as text on the project clock, without an offset. `series` identifies each displacement channel, such as `tree_01t`, and its T1 channel, such as `tree_01t_temp`. `value` holds displacement in micrometres or T1 in °C. This gives treenetproc the temperature channel it uses for frost screening. In `03a_`, `proc_L1()` builds the grid at `reso` and interpolates eligible short gaps. [L1 alignment](03a_treenetproc.Rmd#align-to-l1)
+- **dendRoAnalyst.** `pivot_wider()` puts each displacement series in its own column, with one row per observed timestamp across the selected series. The first column is `Time`. `02_` converts displacement to millimetres for the package’s phase calculations. The RDS keeps `Time` as R date-times (`POSIXct`) that identify the original instants. The CSV writes `Time` as project-local clock text. In `03b_`, `dm.na.interpolation()` adds missing timestamps for each series and leaves their values missing by default (`fill = FALSE`, the package default). [dendRoAnalyst gap setting](03b_dendRoAnalyst.Rmd#choose-whether-dendroanalyst-fills-gaps)
+- **dendrometeR.** `02_` also widens the displacement data for this package, keeping the values in micrometres. It builds a regular grid at the instrument’s recording interval and uses project-local clock text as row names in the RDS and as the first column in the CSV. A missing 15-minute reading appears as `NA` at its expected timestamp. By default, pd2env’s `03c_` calls `fill_gaps()` on series with internal gaps before detecting phases. [dendrometeR gap setting](03c_dendrometeR.Rmd#choose-whether-dendrometer-fills-gaps)
 
 [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
@@ -49,7 +49,7 @@ For a multi-year comparison, export one continuous period across the winter so e
 
 ![Stage 02 applies the study selection once and formats the reviewed readings independently for each requested package.](docs/02_package_input_split.png)
 
-[Editable Mermaid diagram](docs/workflow.md#format-three-independent-package-inputs) Check `export_coverage.csv` for the selected spans and `format_status.csv` for any series blocked from the dendrometeR grid.
+[Editable Mermaid diagram](docs/workflow.md#format-three-independent-package-inputs)
 
 ```{r package-format-functions}
 format_package_inputs <- function(precleaned, tz,
@@ -130,9 +130,9 @@ format_package_inputs <- function(precleaned, tz,
 
 ## Save package inputs
 
-`package_input_dir` contains each selected package's inputs plus shared settings, checkpoint checksums, manifests, coverage, and `format_status.csv`. Review blocked entries before processing. An incompatible series is omitted only from the affected package's input; the shared observations and other package formats remain available.
+`package_input_dir` contains each selected package’s inputs, the saved settings (including `project_tz`), checksums of the saved `01c_` files, and copies of the manifests. Site, tree, organ and error-flag columns are available in the shared `01c_` data. The `03_` notebooks read the package RDS files. Use the CSVs to inspect the input values and `export_coverage.csv` to confirm the series and date spans.
 
-Read the printed series counts and date ranges to confirm your selection. The RDS files can be read directly by the processing notebooks, and the CSVs let you inspect the same input values.
+`01b_` already removes off-grid raw timestamps. `02_` checks that each series fits the dendrometeR export grid and records any incompatible series in `format_status.csv`. Compatible series and other package inputs still go forward.
 
 ```{r save-package-inputs}
 input_settings <- precleaning_settings(site_id, project_tz, errflag_keep)

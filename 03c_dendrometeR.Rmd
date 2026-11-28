@@ -53,7 +53,9 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 # Stem-cycle processing
 
-`is.dendro()` checks the input format. If requested, `fill_gaps()` fills missing values before `phase_def()` identifies cycle phases. `cycle_stats()` supplies the phase magnitudes and end times.
+This stage reads the timestamp row names from `02_` in `project_tz` to select readings, then passes them to dendrometeR as project-local clock text. The package uses GMT for some interval calculations. Because the project uses a fixed UTC offset, the elapsed time between readings is the same in either time zone. For the cycle start and end times, `cycle_stats()` reads the labels in R’s session time zone. pd2env sets that time zone to `project_tz` for the run and restores it afterward.
+
+`is.dendro()` checks the input format. When gap filling is enabled, `03c_` calls `fill_gaps()` for series with internal gaps before `phase_def()` identifies cycle phases. `cycle_stats()` supplies the phase magnitudes and end times.
 
 The function below runs those native calls for one series. Review jumps and invalid readings during upstream QA/QC. Stage `04_` reads the saved increments and processing outcomes.
 

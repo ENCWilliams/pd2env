@@ -37,7 +37,7 @@ source(here("helpers_growth_processing.R"))
 
 ## Choose whether dendRoAnalyst fills gaps
 
-Set `fill_dendroanalyst_gaps` in your private [03_edit_settings.Rmd](03_edit_settings.Rmd). The default `FALSE` keeps missing readings on the instrument grid. If a series has an internal gap, pd2env records a gap-review outcome for that series and skips its phase calculation. Gap-free series can proceed.
+Set `fill_dendroanalyst_gaps` in your private `03_edit_settings.Rmd`. It starts at `FALSE`, matching the package’s `fill` default. If a series has an internal gap, pd2env records a gap-review outcome for that series and skips its phase calculation. Gap-free series can proceed. [Private settings](03_edit_settings.Rmd)
 
 Set it to `TRUE` to use the default spline interpolation in `dm.na.interpolation()` before both the zero-growth and stem-cycle calculations. A high or low point estimated inside a gap can change the running maximum, phase boundaries or increment magnitude. Check the gap lengths in `01c_`, particularly across winter or a long outage. The package can attempt to fill a long gap even when its shape is poorly supported by observations. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
 
@@ -53,7 +53,9 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 # Zero-growth and stem-cycle processing
 
-`dm.na.interpolation()` prepares one series at the point dendrometer recording interval. Each method runs independently so a failure in one leaves the other method’s outcome available. Native jump adjustment is demonstrated separately at the end.
+This stage reads the `02_` RDS and passes its `Time` values directly to `dm.na.interpolation()`. They are already R date-times (`POSIXct`) in the project’s fixed time zone, so dendRoAnalyst can use the original instants directly.
+
+`dm.na.interpolation()` adds any missing timestamps at the point dendrometer recording interval for each series. Each method runs independently so a failure in one leaves the other method’s outcome available. Native jump adjustment is demonstrated separately at the end.
 
 ```{r native-commands}
 process_dendroanalyst <- function(x, id, fill_gaps,
