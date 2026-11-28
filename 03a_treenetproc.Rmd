@@ -683,7 +683,7 @@ cat("Wrote", basename(p), "to", agg_dir, "\n")
 
 ## Estimate season timing
 
-treenetproc’s `grow_seas()` estimates season dates using the saved `grow_seas_tol` setting. It skips the first year per series and uses years spanning more than 362 days. Review running-maximum excursions before interpreting the estimates.
+treenetproc’s `grow_seas()` uses `grow_seas_tol` for season timing. The package default puts the thresholds at 5% and 95% of annual growth. It skips the first year per series and uses years spanning more than 362 days. Review running-maximum excursions before interpreting the estimates.
 
 A series with too little annual coverage can have exported readings but no season estimate.
 

@@ -17,6 +17,8 @@ process_series <- NULL
 
 Enter a start and end such as `c("2030-01-01 00:00:00", "2031-12-31 23:59:59")`. Both endpoints are included and every series uses this window in the project clock set in `00a_`. Use explicit dates for the three-package comparison. The default `NULL` includes all recorded dates.
 
+If you plan to use the default dendrometeR gap filling in `03c_`, choose a range that covers at most two consecutive calendar years. `fill_gaps()` is designed for short gaps within one growing season, which can cross January 1. [Package instructions](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
+
 ```{r processing-period}
 process_period <- NULL
 ```

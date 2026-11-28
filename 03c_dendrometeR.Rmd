@@ -285,6 +285,7 @@ data(list = c("dmED", "envED"), package = "dendrometeR",
      envir = meter_demo_examples)
 ```
 
+
 ```{r demo-bundled-cycles, eval=FALSE}
 meter_demo_example_cycles <- withr::with_envvar(c(TZ = "UTC"), {
   meter_demo_example_filled <- dendrometeR::fill_gaps(meter_demo_examples$dmED)

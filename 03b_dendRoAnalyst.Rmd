@@ -53,7 +53,7 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 This stage reads the `02b_` RDS and passes its `Time` values directly to `dm.na.interpolation()`. They are already R date-times (`POSIXct`) in the project’s fixed time zone, so dendRoAnalyst can use the original instants directly.
 
-`dm.na.interpolation()` adds any missing timestamps at the point dendrometer recording interval for each series. Each method runs independently so a failure in one leaves the other method’s outcome available. Native jump adjustment is demonstrated separately at the end.
+`dm.na.interpolation()` adds missing timestamps at the recording interval. Each phase method runs independently on the prepared series. With filling off, `phase.zg()` can resume labeling after a gap. In unsmoothed `phase.sc()`, the first missing reading can leave later phases unassigned. Check phase coverage before interpreting increments.
 
 ```{r native-commands}
 process_dendroanalyst <- function(x, id, fill_gaps,
@@ -63,7 +63,6 @@ process_dendroanalyst <- function(x, id, fill_gaps,
   observed[[id]] <- x$value
   prepared <- call_growth_native(dendRoAnalyst::dm.na.interpolation(observed,
     resolution = expected_raw_sampling_interval_minutes, fill = fill_gaps))
-  if (anyNA(prepared$data[-1])) stop_growth_workflow("Missing readings remain on the dendRoAnalyst grid. Review the gaps and the 03b_ filling choice.", "gap review")
   if (approach == "zero_growth") {
     phases <- call_growth_native(dendRoAnalyst::phase.zg(prepared$data, TreeNum = 1))
     curve <- tibble::tibble(ts = phases$ZG_phase$TIME,
