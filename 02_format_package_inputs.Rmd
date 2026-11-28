@@ -49,7 +49,7 @@ For a multi-year comparison, export one continuous period across the winter so e
 
 ![Stage 02 applies the study selection once and formats the reviewed readings independently for each requested package.](docs/02_package_input_split.png)
 
-[Editable Mermaid diagram](docs/workflow.md#format-three-independent-package-inputs)
+The figure above predates the switch to treenetproc’s long table. [Current Mermaid diagram](docs/workflow.md#format-three-independent-package-inputs)
 
 ```{r package-format-functions}
 format_package_inputs <- function(precleaned, tz,

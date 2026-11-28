@@ -2,7 +2,7 @@
 
 The main workflow runs from raw TOMST point dendrometer downloads through the package comparisons in `04_`. An export-only run can finish at `02_`. The dashed branch in the appendix figures shows the optional `05_` environmental merge. These diagrams describe the implemented code. Full integration and scientific validation remain open. [Run order](../README.md#choose-what-to-run-next) · [Generated files](output_folders.md)
 
-For the report, insert the linked PNGs at their original size and keep their proportions. Each is 300 dpi and fits within 6.5 × 8.4 inches on a portrait US Letter page. With one-inch margins, this leaves at least 0.6 inch for a caption.
+The linked PNGs were exported before the latest workflow edits. The Mermaid diagrams below show the current workflow. When the figures are regenerated for the report, insert them at their original size and keep their proportions. Each is 300 dpi and fits within 6.5 × 8.4 inches on a portrait US Letter page. With one-inch margins, this leaves at least 0.6 inch for a caption.
 
 ## Appendix A — Workflow overview
 
@@ -36,11 +36,11 @@ flowchart TD
     settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
     reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Use available tower precipitation across the record"]
-    qc --> checkpoint["Save series and dates in private 02_edit_settings<br/>Save readings for the selected series"]
-    checkpoint --> choose["02_ Read private package formats, series and dates<br/>Review coverage and export status"]
-    choose --> tinput["treenetproc input<br/>Series in µm with T1 in °C"]
-    choose --> ainput["dendRoAnalyst input<br/>Observed times, mm"]
-    choose --> dinput["dendrometeR input<br/>Instrument grid, µm"]
+    qc --> reviewed["Choose series and dates in private settings<br/>Save the full histories of the selected series"]
+    reviewed --> choose["02_ Apply dates and export the selected formats<br/>Review coverage and export status"]
+    choose --> tinput["treenetproc input<br/>One long table at observed times<br/>Displacement in µm and T1 in °C"]
+    choose --> ainput["dendRoAnalyst input<br/>Wide table at observed times, mm"]
+    choose --> dinput["dendrometeR input<br/>Wide instrument grid, µm"]
     tinput --> tproc["03a_ Read private processing settings<br/>Align, clean and save reviewed L2<br/>Optional T1–tower check"]
     ainput --> aproc["03b_ Read private gap-filling choice<br/>Run phase.zg and phase.sc<br/>Optional weather by phase"]
     dinput --> dproc["03c_ Read private gap-filling choice (default on)<br/>Run fill_gaps, phase_def and cycle_stats<br/>Optional precipitation by observation"]
@@ -56,7 +56,7 @@ flowchart TD
 
 [Download the detailed figure (PNG)](appendix_b_workflow.png)
 
-All three packages start with independently formatted observations from the same checkpoint. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
+All three packages start with the same reviewed readings from `01c_`. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
 
 The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals. In `03a_`, tower air can be compared with sensor T1, the frost reference. In `03b_`, measured weather can be summarized for saved phases. In `03c_`, each observation can be linked to its original precipitation interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
 
@@ -78,14 +78,14 @@ flowchart TD
     within --> start["Use the latest download with eligible readings for each sensor"]
     start --> gaps["Consult older files only at missing UTC timestamps"]
     gaps --> compare["Compare whole readings within the starting file or at a recovered time<br/>Prefer flag 0 when present"]
-    compare --> tie{"Different measurements or flags remain?"}
+    compare --> zone["For otherwise matching readings, prefer the configured time zone code<br/>Otherwise use the earliest supporting source"]
+    zone --> tie{"Multiple eligible readings remain?"}
     tie -->|Yes| code{"Exactly one version with the expected sensor code?"}
     code -->|Yes| assign
     code -->|No| mismatch{"Temperature or displacement differs?"}
     mismatch -->|Yes| drop["Drop the timestamp and save the candidates<br/>Report local ranges, loss percentages and stream gaps"]
-    mismatch -->|No| review["Review the conflicting metadata before export"]
-    tie -->|No| zone["For matching readings prefer the configured zone code<br/>Otherwise keep the earliest supporting label"]
-    zone --> assign["Assign by sensor and site-local deployment dates"]
+    mismatch -->|No| review["Stop for review of conflicting metadata"]
+    tie -->|No| assign["Assign by sensor and site-local deployment dates"]
     assign -->|Outside usable dates| exclusions["Log the exclusion"]
     assign -->|Overlap or collision| stoprun["Stop for deployment review"]
     assign -->|Unique assignment| save["Save the tree and organ series<br/>Carry flags into 01c_"]
@@ -109,11 +109,11 @@ flowchart TD
     raw --> signal["Review sensor ranges, TOMST span limits, annual coverage and gap counts<br/>Inspect one full-record raw trace per tree and organ"]
     precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
     context -.-> signal
-    signal --> study["In private 02_edit_settings<br/>Choose series and one shared time frame"]
+    signal --> study["In private 02_edit_settings.Rmd<br/>Choose series and one shared time frame"]
     study --> has{"Displacement or T1 present?"}
-    has -->|No| missing["Count the row with both values missing"]
+    has -->|No| missing["Count and omit the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
-    keep --> saved["Save selected series and their status<br/>02_ applies the shared date range"]
+    keep --> saved["Save full histories and status for selected series<br/>02_ applies the shared date range"]
     class has decision
     class saved output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
@@ -128,11 +128,11 @@ By default, the saved readings have error flag 0. The full-record overview shows
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":180,"nodeSpacing":20,"rankSpacing":48,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 02 formats independent package inputs
-    qc["02_ Read the reviewed 01c_ checkpoint<br/>and source manifests"] --> select["Apply process_series and process_period<br/>before widening or gridding"]
-    select --> packages["Choose formats in 02_ and prepare each independently"]
-    packages --> tree["treenetproc<br/>One long table at observed times<br/>Displacement in µm and T1 in °C"]
-    packages --> analyst["dendRoAnalyst<br/>Wide table at observed times<br/>Displacement in mm"]
-    packages --> meter["dendrometeR<br/>Wide instrument grid in µm<br/>Missing slots stay NA"]
+    qc["02_ Read the reviewed 01c_ data<br/>and source manifests"] --> select["Apply selected series and inclusive date range<br/>from private 02_edit_settings.Rmd"]
+    select --> packages["Prepare each selected package format independently"]
+    packages --> tree["treenetproc<br/>Long table with observed local times as text<br/>Displacement in µm and T1 in °C"]
+    packages --> analyst["dendRoAnalyst<br/>Wide table with R date-times in the RDS<br/>Displacement in mm"]
+    packages --> meter["dendrometeR<br/>Local grid times as row names in the RDS<br/>Displacement in µm, missing readings as NA"]
     tree --> review["Review usable spans and blocked series<br/>Read export_coverage.csv and format_status.csv"]
     analyst --> review
     meter --> review
