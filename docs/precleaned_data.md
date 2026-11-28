@@ -87,7 +87,7 @@ Project-defined R names use lowercase. Precleaned data format version 3 records 
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02b_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04b_` if using the comparison. |
-| L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then resume at cleaning and review. Recheck corrections against the new L2. Rerun `04b_` to compare the newly reviewed results. |
+| L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then rerun [automatic cleaning](../03a_treenetproc.Rmd#automatic-cleaning). Review the new L2 and recheck any manual corrections. Rerun `04b_` to compare the newly reviewed results. |
 | Season threshold (`grow_seas_tol`) in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then the export and season timing section to refresh the metadata and season estimates. |
 | Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04b_` for the comparison. For `05b_`, also refresh the `03a_` combined export. |
 | `fill_dendroanalyst_gaps` or `fill_dendrometer_gaps` in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04b_` if comparing results. |

@@ -149,7 +149,7 @@ FLUXNET keeps its half-hourly rows even when `merge_reso = 60` selects hourly de
 | `.Rproj.user/` | Local RStudio project/session metadata, created by RStudio. |
 | `python/__pycache__/` | Compiled Python-module cache files if the local module is imported. |
 
-Project startup creates missing private `00a_edit_site_settings.Rmd`, `02a_edit_data_selection.Rmd`, `02c_edit_package_settings.Rmd`, `04a_edit_comparison_settings.Rmd` and `05a_edit_merge_settings.Rmd`. It uses an older private copy when one is available and the public starter otherwise. During cleaning and review, `03a_` prepares the private correction CSV at `corrections_csv` (default `dendro_corrections.csv`). The manual-corrections section reloads the saved rows before applying them. These private files default to the project root.
+Project startup creates missing private `00a_edit_site_settings.Rmd`, `02a_edit_data_selection.Rmd`, `02c_edit_package_settings.Rmd`, `04a_edit_comparison_settings.Rmd` and `05a_edit_merge_settings.Rmd`. It uses an older private copy when one is available and the public starter otherwise. The manual-corrections section of `03a_` prepares the private correction CSV at `corrections_csv` (default `dendro_corrections.csv`) and reloads the saved rows before applying them. These private files default to the project root.
 
 Raw-download folders, the deployment CSV and the FLUXNET input are supplied by the user; the workflow does not download or populate them. Keep raw data and supporting download records under the same `raw_dendro_dir` parent, with subfolders as needed.
 

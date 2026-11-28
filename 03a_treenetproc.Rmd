@@ -9,11 +9,11 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-This stage runs the reviewed treenetproc route from the independent `02b_` inputs through L1 alignment, L2 cleaning, approved corrections and export.
+This stage aligns `02b_` inputs, runs treenetproc’s automatic L2 cleaning, then plots the results for review. You can record manual corrections before export.
 
 **How to run this stage in RStudio**
 
-- **For a first review**, run the chunks in order and pause at [Screen all series](#screen-all-series) to compare the aligned and cleaned readings. Continue through [manual corrections](#manual-corrections) to save the reviewed files for export.
+- **For a first review**, run from setup through [automatic cleaning](#automatic-cleaning), then [screen all series](#screen-all-series) to inspect what treenetproc changed. Run the [manual corrections section](#manual-corrections) to save the reviewed files for export.
 - **After review**, choose **Knit** to rerun processing in a fresh R session and save the HTML report. Choose **Run All** for a full run in your current R session. Both use the saved correction registry and write the exports. The correction editor, optional diagnostics and package demonstrations are available as individual chunks.
 - **To revisit saved results**, run `setup` and `treenetproc-settings`, then the file-loading chunks for the section you need. You can review those files without repeating alignment or cleaning.
 
@@ -22,8 +22,9 @@ The main sections follow treenetproc's native processing functions. The appended
 | Part | Native functions and role |
 |---|---|
 | Time alignment | `proc_L1()` aligns measurements; `plot_L1()` displays them |
-| Cleaning and review | `proc_dendro_L2()` cleans data and returns native growth, water deficit, frost and flags; `plot_proc_L2()` supports review |
-| Manual corrections | `corr_dendro_L2()` applies approved actions from the project's registry |
+| Automatic cleaning | `proc_dendro_L2()` cleans data and calculates growth and water deficit, with frost and cleaning flags |
+| Visual review | The project plots aligned and cleaned readings. `plot_proc_L2()` shows native diagnostics |
+| Optional manual corrections | `corr_dendro_L2()` applies the actions you record in the correction CSV |
 | Season timing, export and figures | `grow_seas()` estimates native season timing; project code saves the reviewed export and summary figures |
 | Additional demonstrations | `phase_stats()`, point-level season annotations and `corr_dendro_L1()` |
 
@@ -173,7 +174,7 @@ if (plot_l1_diagnostics) {
 
 The L2 frost screen uses each series’ aligned T1. If treenetproc drops a missing or constant temperature channel during alignment, review the L1 warning and coverage table before cleaning. Without a temperature channel, treenetproc can use its sample seasonal frost pattern, but this is not tied to a specific site or tree and may therefore result in less reliable data. Using tower air in its place would require a separate decision for that series.
 
-# Cleaning and review (L1 to L2) {#cleaning-and-review}
+# Automatic cleaning (L1 to L2) {#automatic-cleaning}
 
 ## Find saved L1 files
 
@@ -193,9 +194,7 @@ if (length(l1_files) == 0) {
 
 ## Process L2
 
-Rebuild all series after L1 or cleaning settings change. To review saved L2, comment out `rebuild_l2()`.
-
-treenetproc’s `proc_dendro_L2()` detects outliers and jumps and calculates growth and tree water deficit. The L2 status table has one row per series.
+Rerun this chunk when L1 or the cleaning settings change. `proc_dendro_L2()` automatically removes outliers, corrects jumps, fills eligible gaps and calculates growth and tree water deficit. The L2 status table has one row per series.
 
 | Column | Meaning |
 |---|---|
@@ -269,6 +268,10 @@ rebuild_l2 <- function() {
 rebuild_l2()
 ```
 
+# Visual review of automatic cleaning {#visual-review}
+
+These plots read the saved L1 and L2 files. Use them to see where automatic cleaning changed the signal and decide whether any manual correction is warranted.
+
 ## Screen all series
 
 Start with one project plot per series. Gray shows the aligned point dendrometer readings (L1) and blue shows the automatically cleaned readings (L2), both in µm. Red ticks along the time axis mark timestamps where treenetproc recorded a cleaning flag, including readings it removed. Look for steps that survive cleaning as well as changes the package made. Each full-record plot is saved in `l2_dir`.
@@ -289,9 +292,9 @@ for (id in l2_tree_ids) {
 }
 ```
 
-## Load the close-up settings {#load-review-settings}
+## Optional year and month close-ups {#load-review-settings}
 
-Run the four chunks from `review-settings` through `monthly-review` to inspect saved L1 and L2 results for the series and dates chosen in your private settings. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
+Choose a series, year and optional months in your private settings. Run `review-settings` through `monthly-review` to plot the saved L1 and L2 at that scale. If you change only the months, rerun `review-settings` and `monthly-review`. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
 
 ```{r review-settings}
 load_local_settings(settings = c("review_tree", "review_year", "review_months"),
@@ -309,10 +312,6 @@ if (length(review_months)) {
 review_selected <- !is.null(review_tree) && !is.null(review_year)
 ```
 
-## Load the selected series
-
-Load the saved L1 and L2 for the chosen series so you can compare the same readings before and after automatic cleaning.
-
 ```{r review-data}
 if (!is.null(review_tree)) {
   stopifnot("review_tree must be one available series ID." =
@@ -322,10 +321,6 @@ if (!is.null(review_tree)) {
 }
 ```
 
-## Review the selected year
-
-Inspect the saved values around a possible jump before choosing months for a closer look. Each close-up fits its axes to the selected period and shows the saved displacement in µm.
-
 ```{r annual-review, fig.width=10, fig.height=4}
 if (review_selected) {
   year_readings <- review_data$readings |>
@@ -333,10 +328,6 @@ if (review_selected) {
   print(plot_l2_overview(year_readings, paste(review_tree, review_year), project_tz))
 }
 ```
-
-## Review selected months
-
-After changing only the months above, rerun `review-settings` and this chunk.
 
 ```{r monthly-review, fig.width=10, fig.height=4, fig.keep="high"}
 if (review_selected && length(review_months)) {
@@ -361,11 +352,13 @@ withr::with_options(list(warn = getOption("warn")), {
 })
 ```
 
-# Manual corrections (L2 to corrected L2) {#manual-corrections}
+# Apply optional manual corrections {#manual-corrections}
+
+This section applies the edits you record in the correction CSV and saves the reviewed files for export. With a header-only CSV, it saves copies of the automatic L2 results.
 
 ## Choose a correction
 
-Review saved L1 and L2 in the [cleaning and review section](#cleaning-and-review). Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
+Use the [visual review](#visual-review) to evaluate a suspected problem. Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
 
 | Finding | Action |
 |---|---|
@@ -378,7 +371,7 @@ For `force`, choose a search start just before the step. The package selects the
 
 ## Record corrections
 
-`prepare-correction-file` shows the private CSV path set in `00a_`. If the file is missing, the chunk copies the [five-column template](templates/dendro_corrections.csv). A header-only file gives you a run with zero manual actions.
+`prepare-correction-file` shows the private CSV path set in `00a_`. If the file is missing, the chunk copies the [five-column template](templates/dendro_corrections.csv).
 
 ```{r prepare-correction-file}
 if (!file.exists(corrections_csv)) {
@@ -484,7 +477,7 @@ print(corrections, n = Inf, width = Inf)
 
 ## Apply and review
 
-After checking the reloaded rows, run `apply-corrections`. The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first. Series without registry rows are saved unchanged.
+After checking the reloaded rows, run `apply-corrections`. The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first.
 
 The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. This section also writes the batch, correction outcomes and fingerprints of the reviewed files for `04b_`. If an older L2 file lacks its input batch, rerun `03a_` from alignment. Check for a failed series in the status table before exporting.
 
