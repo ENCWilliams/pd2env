@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Save `process_period` at the end of `01c_` before exporting `dendRoAnalyst` inputs in `02_`. Review the selected period and gaps before enabling filling. [Installation](README.md#choose-what-to-run-next)
+Run `02_` to export dendRoAnalyst inputs for your chosen series and period. [Run order](README.md#choose-what-to-run-next)
 
 **How to run this stage in RStudio**
 
@@ -35,11 +35,9 @@ source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
 
-## Choose whether dendRoAnalyst fills gaps
+## Load the gap-filling setting {#choose-whether-dendroanalyst-fills-gaps}
 
-Set `fill_dendroanalyst_gaps` in your private `03_edit_settings.Rmd`. It starts at `FALSE`, matching the package’s `fill` default. If a series has an internal gap, pd2env records a gap-review outcome for that series and skips its phase calculation. Gap-free series can proceed. [Private settings](03_edit_settings.Rmd)
-
-Set it to `TRUE` to use the default spline interpolation in `dm.na.interpolation()` before both the zero-growth and stem-cycle calculations. A high or low point estimated inside a gap can change the running maximum, phase boundaries or increment magnitude. Check the gap lengths in `01c_`, particularly across winter or a long outage. The package can attempt to fill a long gap even when its shape is poorly supported by observations. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
+This chunk loads the saved gap-filling choice for both methods. [03_edit_settings.Rmd](03_edit_settings.Rmd)
 
 ```{r dendroanalyst-gap-setting}
 load_local_settings(settings = c("fill_dendroanalyst_gaps"), filename = "03_edit_settings.Rmd")

@@ -47,13 +47,7 @@ source(here("helpers_dendro_review.R"))
 
 # treenetproc processing settings
 
-Edit and save your private [03_edit_settings.Rmd](03_edit_settings.Rmd) before running this route. The chunks below load and display the relevant choices.
-
-`tol_jump` and `tol_out` set the jump and outlier multipliers for L2 cleaning. `lowtemp` sets the frost temperature threshold in °C, and `frost_thr` scales the outlier threshold during frost.
-
-Leave `interpol` at `NULL` for treenetproc’s native L2 default. After cleaning, the package linearly fills internal gaps shorter than `2.1 * reso` minutes. On a 15-minute grid the cutoff is 31.5 minutes, so one or two consecutive missing readings can be filled. Enter a positive cutoff in minutes to change the limit, or `0` to disable L2 filling. The L2 status table counts the readings flagged as filled.
-
-`grow_seas_tol` sets the fraction of annual growth used to estimate the growing season. The default of `0.20` uses the 20% and 80% thresholds for its start and end.
+Choose and save the treenetproc options in your private settings file. This chunk loads and displays the cleaning and season settings. [03_edit_settings.Rmd](03_edit_settings.Rmd)
 
 ```{r treenetproc-settings}
 load_local_settings(filename = "03_edit_settings.Rmd")
@@ -167,7 +161,7 @@ print(paste("Wrote", length(l1_list), "L1 file(s) to", l1_dir))
 
 ## Inspect L1
 
-Use treenetproc’s `plot_L1()` to inspect aligned readings for gaps before running L2. The table above reports temperature coverage. The plots appear inline or on the active graphics device. Set `plot_l1_diagnostics` to `FALSE` in `03_edit_settings.Rmd` to skip them. Save the file and rerun this chunk on the existing `l1_list`.
+Use treenetproc’s `plot_L1()` to inspect aligned readings for gaps before running L2. The table above reports temperature coverage. This chunk reloads the plot setting and uses the existing `l1_list`. [03_edit_settings.Rmd](03_edit_settings.Rmd)
 
 ```{r plot-l1, fig.width=12, fig.height=6}
 load_local_settings(settings = c("plot_l1_diagnostics"), filename = "03_edit_settings.Rmd")
@@ -381,9 +375,9 @@ for (id in l2_tree_ids) {
 }
 ```
 
-## Choose a series for closer review {#load-review-settings}
+## Load the close-up settings {#load-review-settings}
 
-Set `review_tree`, `review_year` and `review_months` in `03_edit_settings.Rmd`, using the exact tree/organ ID from the screening plots. Dates follow the project clock. Leave `review_months` empty for just the year view, or keep the defaults to skip close-ups. Save the file and rerun the four chunks from `review-settings` through `monthly-review` to inspect saved L1 and L2 results.
+Run the four chunks from `review-settings` through `monthly-review` to inspect saved L1 and L2 results for the series and dates chosen in your private settings. [03_edit_settings.Rmd](03_edit_settings.Rmd)
 
 ```{r review-settings}
 load_local_settings(settings = c("review_tree", "review_year", "review_months"),
@@ -816,7 +810,7 @@ cat("Wrote", basename(p), "to", agg_dir, "\n")
 
 ## Estimate season timing
 
-treenetproc’s `grow_seas()` skips the first year per series and uses years spanning more than 362 days. At `grow_seas_tol = 0.20`, it reports the first day above 20% and last day below 80% of annual `gro_yr`. Review running-maximum excursions before interpreting the estimates.
+treenetproc’s `grow_seas()` estimates season dates using the saved `grow_seas_tol` setting. It skips the first year per series and uses years spanning more than 362 days. Review running-maximum excursions before interpreting the estimates.
 
 A series with too little annual coverage can have exported readings but no season estimate.
 
@@ -868,7 +862,7 @@ These are project figures made with ggplot2 from treenetproc’s `twd` and `gro_
 
 TWD measures distance below the running stem-radius maximum. High excursions can affect later TWD. The growth time series share a scale across trees.
 
-Set `plot_years` in `03_edit_settings.Rmd` to choose the summary figure years. `NULL` shows all years. The shared `focus_doy_window` setting adds seasonal views. Exports and `grow_seas()` use the full record.
+This chunk reloads and displays the years chosen for the summary figures. [03_edit_settings.Rmd](03_edit_settings.Rmd)
 
 ```{r figure-years}
 load_local_settings(settings = c("plot_years"), filename = "03_edit_settings.Rmd")
