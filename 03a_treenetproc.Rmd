@@ -339,9 +339,11 @@ if (review_selected && length(review_months)) {
 }
 ```
 
-## Inspect native diagnostics {#native-l2-diagnostics}
+## Optional treenetproc diagnostic plots {#native-l2-diagnostics}
 
-For treenetproc’s labeled changes, frost and tree water deficit panels, run `review-settings` and `review-data` for the selected series, then run this chunk manually. Browse the monthly pages and growth summary in RStudio. The package receives the entire saved series so its correction numbers correspond to the full history. Knitting skips this optional view.
+Use this view to investigate a flagged change. `plot_proc_L2()` uses one series’ full saved L1 and L2 records to show monthly plots with correction IDs, frost periods and tree water deficit, plus a growth summary.
+
+Set `review_tree` in [your package settings](02c_edit_package_settings.Rmd). In a fresh R session, run `setup` and `l2-directories` first. Then run `review-settings`, `review-data` and this chunk in RStudio. Knit skips this view.
 
 ```{r native-l2-diagnostics, eval=FALSE, fig.width=11, fig.height=10}
 if (is.null(review_tree)) stop("Choose a series in review-settings, then run review-data.")
