@@ -33,10 +33,10 @@ An input block is not evidence that a native function rejected the data. Declare
 
 | Track | Native commands | Quantity shown |
 |---|---|---|
-| treenetproc | `proc_L1()`, `proc_dendro_L2()` | `gro_yr`, cumulative growth within the calendar year, in micrometres |
-| dendRoAnalyst, zero-growth | `dm.na.interpolation()`, `phase.zg()` without smoothing | `ZG_phase$GRO`, a running-maximum line on the selected input's baseline, in millimetres |
-| dendRoAnalyst, stem-cycle | `dm.na.interpolation()`, `phase.sc()` without smoothing | Phase-3 `SC_cycle$Magnitude` at `End`, per-phase increments in millimetres |
-| dendrometeR | Optional `fill_gaps()`, then `phase_def()` and `cycle_stats()` | Phase-3 `magnitude`, per-phase stem-radius increments in micrometres |
+| treenetproc | `proc_L1()`, `proc_dendro_L2()` | `gro_yr`, cumulative growth within the calendar year, in micrometers |
+| dendRoAnalyst, zero-growth | `dm.na.interpolation()`, `phase.zg()` without smoothing | `ZG_phase$GRO`, a running-maximum line on the selected input's baseline, in millimeters |
+| dendRoAnalyst, stem-cycle | `dm.na.interpolation()`, `phase.sc()` without smoothing | Phase-3 `SC_cycle$Magnitude` at `End`, per-phase increments in millimeters |
+| dendrometeR | Optional `fill_gaps()`, then `phase_def()` and `cycle_stats()` | Phase-3 `magnitude`, per-phase stem-radius increments in micrometers |
 
 Across January 1, treenetproc carries the running maximum forward while starting a new annual growth total. DendRoAnalyst's zero-growth line retains its input baseline throughout the period. Follow cleaned displacement, running maximum, annual growth and tree water deficit for a single series in the [reviewed treenetproc history](../03a_treenetproc.Rmd#read-the-reviewed-history-across-years).
 

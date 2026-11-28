@@ -57,6 +57,6 @@ plot_reviewed_history <- function(l2, id, tz) {
     scale_x_datetime(timezone = tz, breaks = scales::breaks_pretty(n = 7),
                      labels = scales::label_date_short(tz = tz), expand = expansion(mult = 0)) +
     labs(title = paste("Reviewed treenetproc history for", id), x = paste("Time in", tz),
-         y = "Micrometres", caption = "Dashed lines mark January 1. Each panel has its own vertical scale.") +
+         y = "Micrometers", caption = "Dashed lines mark January 1. Each panel has its own vertical scale.") +
     theme_paper() + theme(legend.position = "top")
 }

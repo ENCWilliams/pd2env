@@ -106,7 +106,7 @@ The project saves the complete native objects and its display tables. These expo
 save_growth_run(run, out_dir)
 ```
 
-The project plot shows dendrometeR’s phase-3 increments in micrometres at phase ends. Saved results include the input, phases, and cycle statistics. Check `processing_status.csv`.
+The project plot shows dendrometeR’s phase-3 increments in micrometers at phase ends. Saved results include the input, phases, and cycle statistics. Check `processing_status.csv`.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)
@@ -166,7 +166,7 @@ print(count(phase_observations, series_id, precipitation_state, name = "observat
 print(head(select(phase_observations, series_id, ts, phase, interval_start, precipitation_state)), width = Inf)
 ```
 
-Open `phase_observations` to inspect a tree's readings and phases. Its `interval_start` identifies a row in `precipitation_intervals`, which stores the tower bounds, quality code and measured millimetres once for the whole site. A blank link means the source has no enclosing interval. For an amount across several half-hours, sum the relevant measured rows in `precipitation_intervals` once each and check for missing coverage.
+Open `phase_observations` to inspect a tree's readings and phases. Its `interval_start` identifies a row in `precipitation_intervals`, which stores the tower bounds, quality code and measured millimeters once for the whole site. A blank link means the source has no enclosing interval. For an amount across several half-hours, sum the relevant measured rows in `precipitation_intervals` once each and check for missing coverage.
 
 ## Save the optional view
 

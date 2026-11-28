@@ -64,7 +64,7 @@ After adding deployments, rerun `00b_` through `01c_` to prepare their available
 
 `01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit point dendrometer serial number, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
 
-The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. Stage 01b checks the recorded `tz` label during QC and uses the configured site code to choose among otherwise matching readings. The pipeline expects dendrometer values in micrometres and T1 in degrees Celsius.
+The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. Stage 01b checks the recorded `tz` label during QC and uses the configured site code to choose among otherwise matching readings. The pipeline expects dendrometer values in micrometers and T1 in degrees Celsius.
 
 ## Exact reconciliation rules
 

@@ -82,9 +82,9 @@ Each scan creates a `cache_*/` folder for work R can reuse during that inspectio
 
 | Subfolder | Contents |
 |---|---|
-| `02_package_inputs/treenetproc/` | `inputs.rds` and `inputs.csv` contain one long table with `ts`, `series` and `value` across all selected series. Displacement is in micrometres and the `_temp` series hold sensor T1 in °C. |
-| `02_package_inputs/dendRoAnalyst/` | `inputs.rds` and `inputs.csv`, with one measurement column per selected series, in millimetres. |
-| `02_package_inputs/dendrometeR/` | `inputs.rds` and `inputs.csv`, with a regular raw-cadence grid and values in micrometres. Missing slots remain `NA`; incompatible series are recorded in `format_status.csv`. |
+| `02_package_inputs/treenetproc/` | `inputs.rds` and `inputs.csv` contain one long table with `ts`, `series` and `value` across all selected series. Displacement is in micrometers and the `_temp` series hold sensor T1 in °C. |
+| `02_package_inputs/dendRoAnalyst/` | `inputs.rds` and `inputs.csv`, with one measurement column per selected series, in millimeters. |
+| `02_package_inputs/dendrometeR/` | `inputs.rds` and `inputs.csv`, with a regular raw-cadence grid and values in micrometers. Missing slots remain `NA`; incompatible series are recorded in `format_status.csv`. |
 
 `process_series` and `process_period` limit these package inputs while the shared checkpoint retains the other usable observations. [Formats, units and loading examples](precleaned_data.md#package-formatting)
 

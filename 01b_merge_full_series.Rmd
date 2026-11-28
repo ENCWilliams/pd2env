@@ -613,7 +613,7 @@ for (sid in sort(unique(stream_drops$series_id))) {
     geom_rug(data = gaps, aes(x = ts), inherit.aes = FALSE, sides = "b", colour = "#BC501D") +
     scale_x_datetime(timezone = project_tz, date_labels = "%b %Y") +
     labs(title = paste("Dropped readings in", sid), x = paste("Site standard time", project_tz_entered),
-         y = "Displacement (micrometres)", subtitle = paste(nrow(gaps), "dropped timestamps marked in orange")) +
+         y = "Displacement (micrometers)", subtitle = paste(nrow(gaps), "dropped timestamps marked in orange")) +
     theme_minimal()
   print(p)
 }

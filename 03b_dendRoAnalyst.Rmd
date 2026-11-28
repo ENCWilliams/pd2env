@@ -125,7 +125,7 @@ save_growth_run(run, out_dir)
 save_growth_run(stem_run, file.path(out_dir, "stem_cycle"))
 ```
 
-The figures show dendRoAnalyst’s `ZG_phase$GRO` and its phase-3 increments in millimetres. Review each method’s `processing_status.csv` alongside the corresponding figure.
+The figures show dendRoAnalyst’s `ZG_phase$GRO` and its phase-3 increments in millimeters. Review each method’s `processing_status.csv` alongside the corresponding figure.
 
 ```{r plot, fig.width=11, fig.height=7}
 plot_growth_comparison(run)
@@ -167,7 +167,7 @@ print(select(phase_sources, -phases))
 
 ## Read measured tower weather
 
-Read the half-hours once for both methods. For temperature, label each measured interval by its start on the project clock. For precipitation, retain both boundaries and the measured total in millimetres. A missing row, a gap-filled value or an unknown quality code leaves a gap in measured coverage.
+Read the half-hours once for both methods. For temperature, label each measured interval by its start on the project clock. For precipitation, retain both boundaries and the measured total in millimeters. A missing row, a gap-filled value or an unknown quality code leaves a gap in measured coverage.
 
 ```{r read-phase-weather, eval=FALSE}
 weather_bounds <- as.POSIXct(weather_batch$period, tz = project_tz)

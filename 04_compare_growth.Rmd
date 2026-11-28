@@ -70,7 +70,7 @@ print(stem_cycle$status)
 
 ## Match zero-growth readings by series and time
 
-These project summaries use the saved native results. For each tree or organ, match the two packages at exactly the same timestamps within the selected period. Include finite processed displacement, which can reflect cleaning or gap filling. Convert dendRoAnalyst millimetres to micrometres for the numerical comparisons.
+These project summaries use the saved native results. For each tree or organ, match the two packages at exactly the same timestamps within the selected period. Include finite processed displacement, which can reflect cleaning or gap filling. Convert dendRoAnalyst millimeters to micrometers for the numerical comparisons.
 
 ```{r match-zero-growth-points}
 study_bounds <- as.POSIXct(batch$period, tz = project_tz)
@@ -138,7 +138,7 @@ print(twd_difference, n = Inf, width = Inf)
 
 ## Compare stem-cycle counts and median magnitudes
 
-For each series, use the overlap of the two saved input records within the study period. Count native phase-3 increments ending within that window and take the median of their finite magnitudes in micrometres. Each package defines its own events. The differences are dendRoAnalyst minus dendrometeR. A successful pair can have zero events and an undefined median. A failed route or missing common window leaves the paired statistics unavailable.
+For each series, use the overlap of the two saved input records within the study period. Count native phase-3 increments ending within that window and take the median of their finite magnitudes in micrometers. Each package defines its own events. The differences are dendRoAnalyst minus dendrometeR. A successful pair can have zero events and an undefined median. A failed route or missing common window leaves the paired statistics unavailable.
 
 ```{r compare-stem-cycle-statistics}
 stem_windows <- map(selected_ids, function(id) {

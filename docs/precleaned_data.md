@@ -14,7 +14,7 @@
 | `precleaning_status.csv` | Row counts and status by series, including empty or failed series |
 | `series_manifest.csv`, `deployment_manifest.csv` | Series identity and deployment metadata |
 
-The observation columns are `series_id`, `site_id`, `tree_id`, `organ`, `ts`, `value`, `temperature`, and `errflag`. `value` is in micrometres and `temperature` is TOMST T1 in degrees Celsius. The RDS represents the original UTC instants in `project_tz`.
+The observation columns are `series_id`, `site_id`, `tree_id`, `organ`, `ts`, `value`, `temperature`, and `errflag`. `value` is in micrometers and `temperature` is TOMST T1 in degrees Celsius. The RDS represents the original UTC instants in `project_tz`.
 
 - `errflag_keep` defaults to `c(0)`. Choose eligible codes in the private `00a_` notebook. `01b_` applies that choice before reconciling duplicates. The `01c_` metadata table shows the percentage of retained flags that are missing, unreadable or outside the recognized codes `0, 1, 34, 151`. The flag-count CSV gives each file's nonzero total and per-code counts, including zeros. [Flag meanings and selection guidance](../templates/00a_edit_settings.Rmd#choosing-which-error-flags-to-keep)
 - A zero measurement stays zero on rows with a retained flag. Rows missing both dendrometer and temperature are dropped. The checkpoint records `drop_zero_values` as `FALSE`.
@@ -29,9 +29,9 @@ After the site-wide `01c_` review, edit and save `process_series`, `process_peri
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
-| `treenetproc/` | `inputs.rds`, `inputs.csv` | One long table with local `ts` strings, `series`, and `value`. Displacement values are in micrometres and sensor T1 values in °C appear under the corresponding `_temp` series. |
-| `dendRoAnalyst/` | `inputs.rds`, `inputs.csv` | Wide table with `Time` first, dendrometer values divided by 1,000 to millimetres |
-| `dendrometeR/` | `inputs.rds`, `inputs.csv` | Numeric wide table in micrometres with timestamp row names, stored as the first CSV column |
+| `treenetproc/` | `inputs.rds`, `inputs.csv` | One long table with local `ts` strings, `series`, and `value`. Displacement values are in micrometers and sensor T1 values in °C appear under the corresponding `_temp` series. |
+| `dendRoAnalyst/` | `inputs.rds`, `inputs.csv` | Wide table with `Time` first, dendrometer values divided by 1,000 to millimeters |
+| `dendrometeR/` | `inputs.rds`, `inputs.csv` | Numeric wide table in micrometers with timestamp row names, stored as the first CSV column |
 
 All clock labels use `project_tz` and include seconds. treenetproc keeps each series' observed timestamps. dendRoAnalyst keeps the union of observed timestamps. dendrometeR inserts `NA` rows at the configured raw cadence from the first to last retained timestamp across series. A series with off-grid measurements is omitted from that package's input and marked `blocked` in `format_status.csv`; compatible series and other package formats are still written. No observations are rounded or removed from the shared checkpoint. Only treenetproc receives temperature.
 
