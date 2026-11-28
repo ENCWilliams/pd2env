@@ -21,9 +21,9 @@ Each run of the code in this workflow can process data from one physical site. R
 
 ## Set site identifier
 
-`site_id` is a label you choose for the physical site represented by this run, for example "Trial Plot - East". *Your input here is required for deployment metadata and `05_`; there is no default value.*
+`site_id` is a label you choose for the physical site represented by this run, for example "Trial Plot - East". *Your input here is required for deployment metadata and `05b_`; there is no default value.*
 
-Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in pre-cleaned observations. It is also saved with package-input settings (`02b_`), export metadata (`03a_`) and merge metadata (`05_`). Use the same site_id each time you process a given site. For example, before 05_ merges a saved dendrometer export with weather data, it checks that the export’s site label matches the `site_id` in this file. If the labels differ, the merge stops.
+Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in pre-cleaned observations. It is also saved with package-input settings (`02b_`), export metadata (`03a_`) and merge metadata (`05b_`). Use the same site_id each time you process a given site. For example, before 05b_ merges a saved dendrometer export with weather data, it checks that the export’s site label matches the `site_id` in this file. If the labels differ, the merge stops.
 
 ```{r site-identifier}
 site_id <- NULL
@@ -31,7 +31,7 @@ site_id <- NULL
 
 ## Set the site’s fixed time zone
 
-Before running `00b_`, replace `NULL` with the site's standard-time offset from UTC. Use the same offset year-round. The workflow reads raw TOMST timestamps as UTC. `01b_` uses `project_tz` to assign readings to local deployment dates, and `05_` uses it to align readings with FLUXNET intervals.
+Before running `00b_`, replace `NULL` with the site's standard-time offset from UTC. Use the same offset year-round. The workflow reads raw TOMST timestamps as UTC. `01b_` uses `project_tz` to assign readings to local deployment dates, and `05b_` uses it to align readings with FLUXNET intervals.
 
 Enter `"UTC"` if the site's standard time is UTC, `"UTC-8"` for eight hours behind UTC, or `"UTC+05:45"` for five hours and 45 minutes ahead. Supported offsets run from UTC−12 to UTC+14 in 15-minute steps. Setup calculates the corresponding TOMST time zone code.
 
@@ -93,12 +93,12 @@ deployment_metadata_file <- NULL
 
 ### Set location of FLUXNET file for weather review or the environmental merge
 
-Leave `fluxnet_input_file` as `NULL` to run through the `04_` package comparisons without tower weather. To include weather or run the `05_` merge, give the path through the CSV filename, for example `here::here("data", "weather", "tower_half_hourly.csv")`.
+Leave `fluxnet_input_file` as `NULL` to run through the `04b_` package comparisons without tower weather. To include weather or run the `05b_` merge, give the path through the CSV filename, for example `here::here("data", "weather", "tower_half_hourly.csv")`.
 
-The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional precipitation view links each saved observation to its tower half-hour. `05_` uses the same file with its own column and period selections.
+The optional `01c_` weather review reads precipitation and air temperature across the observed point dendrometer record, plus one day on either side. Under **Inspect L1**, `03a_` can compare measured tower air temperature with each selected point dendrometer's T1 over the export period. In `03b_`, the optional phase summaries use measured air temperature and precipitation for the saved processing period. In `03c_`, the optional precipitation view links each saved observation to its tower half-hour. `05b_` uses the same file with its own column and period selections.
 
 ```{r fluxnet-input-file}
-# Optional for weather review in 01c_ and the three package routes. Required for 05_.
+# Optional for weather review in 01c_ and the three package routes. Required for 05b_.
 fluxnet_input_file <- NULL
 ```
 
@@ -140,16 +140,16 @@ Generated outputs use fixed folders defined in `00b_` or the relevant stage. The
 
 `reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03a_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
 
-treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting in `05_`; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
+treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting in `05b_`; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
 
-A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_` after changing the processing grid, and rerun `04_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
+A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_` after changing the processing grid, and rerun `04b_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
 
 ```{r recording-and-alignment-intervals}
 expected_raw_sampling_interval_minutes <- 15
 reso <- expected_raw_sampling_interval_minutes
 ```
 
-The FLUXNET interval anchor pairs a point dendrometer reading with the start or end of a tower interval. `00b_` checks this choice, `03a_` records it in the export metadata and `05_` uses it for the merge. The provisional default is `"start"`.
+The FLUXNET interval anchor pairs a point dendrometer reading with the start or end of a tower interval. `00b_` checks this choice, `03a_` records it in the export metadata and `05b_` uses it for the merge. The provisional default is `"start"`.
 
 ```{r fluxnet-interval-anchor}
 fluxnet_interval_anchor <- "start"
@@ -222,7 +222,7 @@ corrections_csv <- here::here("dendro_corrections.csv")
 
 # List of stage-specific settings in other files
 
-Each notebook from `00b_` through `05_` also has a `code_folding` setting at the top. Use `hide` or `show` to choose how R code appears when the HTML report opens.
+Each notebook from `00b_` through `05b_` also has a `code_folding` setting at the top. Use `hide` or `show` to choose how R code appears when the HTML report opens.
 
 - **`00b_load_and_check_settings.Rmd`** loads and checks the settings you saved in `00a_`.
 - **`01a_resolve_same_date_duplicates.Rmd`** uses the `review-saved-cases` chunk in RStudio to confirm a sensor’s identity or choose which export to keep or exclude when a case needs review.
@@ -232,5 +232,5 @@ Each notebook from `00b_` through `05_` also has a `code_folding` setting at the
 - **`03a_treenetproc.Rmd`** — Use private `02c_edit_package_settings.Rmd`. `tol_jump`, `tol_out`, `lowtemp`, `frost_thr` and `interpol` control L2 cleaning. `grow_seas_tol` sets the threshold for season timing. `plot_l1_diagnostics` controls alignment plots, `review_tree`, `review_year` and `review_months` select cleaning close-ups, and `plot_years` selects the years shown in summary figures.
 - **`03b_dendRoAnalyst.Rmd`** — Use `fill_dendroanalyst_gaps` in private `02c_edit_package_settings.Rmd`. This enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
 - **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` in private `02c_edit_package_settings.Rmd` defaults to `TRUE`. Gapped series go through `fill_gaps()` with native defaults before stem-cycle phase detection.
-- **`04_compare_growth.Rmd`** — `stem_cycle_zoom_period` in private `04_edit_settings.Rmd` selects the dates shown in the stem-cycle close-up.
-- **`05_merge_environmental_data.Rmd`** — Use private `05_edit_settings.Rmd`. `merge_reso` sets the spacing between dendrometer points in minutes, `fluxnet_columns` selects the tower columns to keep, and `merge_period` selects the dates to merge.
+- **`04b_compare_growth.Rmd`** — `stem_cycle_zoom_period` in private `04a_edit_comparison_settings.Rmd` selects the dates shown in the stem-cycle close-up.
+- **`05b_merge_environmental_data.Rmd`** — Use private `05a_edit_merge_settings.Rmd`. `merge_reso` sets the spacing between dendrometer points in minutes, `fluxnet_columns` selects the tower columns to keep, and `merge_period` selects the dates to merge.

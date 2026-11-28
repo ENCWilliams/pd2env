@@ -97,32 +97,32 @@ The four sections of `03a_treenetproc.Rmd` keep the existing folder names below 
 | `03a_` alignment section | `03a_L1_output/` | `<series_id>_L1.rds` files containing native time-aligned data, and an `l1_summary.csv` report of row counts, dates and missing dendrometer/temperature values. L1 review plots display in the notebook or graphics device. The optional [sensor and tower temperature views](../03a_treenetproc.Rmd#optional-comparison-of-sensor-and-tower-temperature) display interactively. |
 | `03a_` cleaning section | `03b_L2_output/` | Automatically cleaned `<series_id>_L2.rds` files, the `l2_status.csv` report and one `<series_id>_L2_review_full.png` per series showing aligned and cleaned displacement with automatic cleaning flags. Year and month close-ups appear in the notebook. The optional native diagnostics open in RStudio. |
 | `03a_` corrections section | `03c_L2_corrected/` | Reviewed `<series_id>_L2corr.rds` files, `corrections_status.csv`, and a fixed `reviewed_batch.rds` with the batch settings, checkpoint, outcomes and fingerprints of successfully written files. Each successful series also has a `<series_id>_reviewed_history.png` figure with the report prefix and optional date suffix. |
-| `03a_` export section | `03d_dendro_output/` | The combined reviewed CSV and matching metadata, a growing-season CSV, run metadata and flag summaries, and PNG summaries of native growth and tree water deficit. This is the reviewed export consumed by `05_`. |
+| `03a_` export section | `03d_dendro_output/` | The combined reviewed CSV and matching metadata, a growing-season CSV, run metadata and flag summaries, and PNG summaries of native growth and tree water deficit. This is the reviewed export consumed by `05b_`. |
 
 The combined export is named `combined_dendro_data_<date>.csv`, with a matching `combined_dendro_data_<date>_metadata.csv`; `<date>` is the last local observation date, written as year_month_day. `growing_season_<date>.csv` uses the same suffix. These exports keep the processing grid selected by `reso`; the later merge's point selection does not overwrite them. [Export section](../03a_treenetproc.Rmd#season-timing-export-and-figures)
 
 Report names such as `l1_summary.csv`, `l2_status.csv`, `corrections_status.csv`, `run_metadata.csv` and `flag_summary.csv` can receive `report_prefix` and the optional run-date suffix. The per-series RDS names stay fixed.
 
-## Standalone package routes and comparison: `03_`–`04_`
+## Standalone package routes and comparison: `03_`–`04b_`
 
 | Created by | Folder | Contents |
 |---|---|---|
 | `03b_dendRoAnalyst.Rmd` | `03_dendRoAnalyst_output/` | `results.rds`, `processing_status.csv`, `growth.csv` and `comparison.csv` for the standalone native zero-growth run. The RDS retains native results, effective run settings and package versions. |
 | `03b_dendRoAnalyst.Rmd` | `03_dendRoAnalyst_output/stem_cycle/` | The same four files for the native stem-cycle run, including its own warnings, failures and phase-3 increments. |
 | `03c_dendrometeR.Rmd` | `03_dendrometeR_output/` | The same four filenames for native phases and cycle statistics, including reported increments and processing outcomes. |
-| `04_` | `04_growth_comparison/` | Parent folder for the two separate comparisons below. |
-| `04_` | `04_growth_comparison/zero_growth/` | `results.rds`, `processing_status.csv`, `growth.csv`, `comparison.csv` and `growth_comparison.png` for treenetproc versus dendRoAnalyst. `growth_change.csv` compares period growth and `twd_difference.csv` compares timestamp-paired tree water deficits. |
-| `04_` | `04_growth_comparison/stem_cycle/` | The native results, status, growth and comparison files and full-period figure for dendrometeR versus dendRoAnalyst. `increment_summary.csv` compares event counts and median magnitudes, and `stem_cycle_zoom.png` shows a shorter interval. |
+| `04b_` | `04_growth_comparison/` | Parent folder for the two separate comparisons below. |
+| `04b_` | `04_growth_comparison/zero_growth/` | `results.rds`, `processing_status.csv`, `growth.csv`, `comparison.csv` and `growth_comparison.png` for treenetproc versus dendRoAnalyst. `growth_change.csv` compares period growth and `twd_difference.csv` compares timestamp-paired tree water deficits. |
+| `04b_` | `04_growth_comparison/stem_cycle/` | The native results, status, growth and comparison files and full-period figure for dendrometeR versus dendRoAnalyst. `increment_summary.csv` compares event counts and median magnitudes, and `stem_cycle_zoom.png` shows a shorter interval. |
 
 The optional [03b weather export](../03b_dendRoAnalyst.Rmd#phase-weather) writes `phase_weather.csv` in each available dendRoAnalyst method folder. It records phase boundaries, means and contributing half-hour counts for tower air temperature (°C), vapor pressure deficit (hPa) and relative humidity (%), plus precipitation totals (`precipitation_mm`), coverage (`precipitation_coverage`) and wet boundaries. Rerun the optional section to refresh these files after changing the saved phases or tower data.
 
 The optional [03c precipitation export](../03c_dendrometeR.Rmd#precipitation-context) writes `phase_precipitation_context.rds` in `03_dendrometeR_output/`. It holds the batch settings, series outcomes, timestamped phase observations and a separate table of tower half-hours. Use `interval_start` to look up a measured amount. Rerun the section after changing the saved phases or weather input.
 
-The standalone plots appear in the notebook or graphics device. Stage `04_` saves the two full-period comparisons and the stem-cycle close-up from the saved route results. Status files retain workflow blocks, native errors, warnings and cases with no returned output. [Native quantities and interpretation](growth_comparison.md)
+The standalone plots appear in the notebook or graphics device. Stage `04b_` saves the two full-period comparisons and the stem-cycle close-up from the saved route results. Status files retain workflow blocks, native errors, warnings and cases with no returned output. [Native quantities and interpretation](growth_comparison.md)
 
 Appended demonstrations in all three `03_` notebooks use separate in-session objects and do not replace these files or create new pipeline export folders. Their chunks are skipped during knitting. The optional dendRoAnalyst Shiny application, if started manually, uses the ignored `03_dendRoAnalyst_output/` directory for its own working files. Keep any manually saved demonstration results private.
 
-## Environmental merge: `05_`
+## Environmental merge: `05b_`
 
 `05_environmental_output/` contains the selected dendrometer boundary points joined to FLUXNET half-hours. `merge_reso` selects existing points without averaging, interpolation or timestamp shifts; the original `03a_` export remains intact.
 
@@ -136,20 +136,20 @@ Appended demonstrations in all three `03_` notebooks use separate in-session obj
 | `combined-dendro-<series_id>.csv` | One file per series containing its selected boundary points before environmental columns are added. |
 | `alignment_coverage.csv`, `merge_run_metadata.csv` | Per-series overlap; processing and merge resolutions; selection method, source checksums and run settings. |
 
-FLUXNET keeps its half-hourly rows even when `merge_reso = 60` selects hourly dendrometer points. Missing values remain missing. [Merge settings and outputs](../05_merge_environmental_data.Rmd#inputs-and-alignment)
+FLUXNET keeps its half-hourly rows even when `merge_reso = 60` selects hourly dendrometer points. Missing values remain missing. [Merge settings and outputs](../05b_merge_environmental_data.Rmd#inputs-and-alignment)
 
 ## Supporting folders and files
 
 | Folder or file | Created by and purpose |
 |---|---|
 | `01a_resolution_reports/cache_*/` | `01a_` creates working RDS caches of parsed inputs and identity evidence. These support provenance inspection and can remain after the run; they are not a completed stage handoff. |
-| `05_environmental_output/.alignment-*/` | `05_` temporarily stages output tables while input and overlap checks run. Final files move into the parent output folder after those checks; the temporary directory is normally removed when the merge exits. |
+| `05_environmental_output/.alignment-*/` | `05b_` temporarily stages output tables while input and overlap checks run. Final files move into the parent output folder after those checks; the temporary directory is normally removed when the merge exits. |
 | `<notebook>.html`, `<notebook>_files/` | Knitting creates the HTML preview beside the notebook and may create a supporting folder for figures/assets. Some assets are embedded in the HTML, depending on rendering options. |
 | `renv/library/` | Project package installations managed by renv. Restore packages from `renv.lock`; do not copy an installed library between projects. |
 | `.Rproj.user/` | Local RStudio project/session metadata, created by RStudio. |
 | `python/__pycache__/` | Compiled Python-module cache files if the local module is imported. |
 
-Project startup creates missing private `00a_edit_site_settings.Rmd`, `02a_edit_data_selection.Rmd`, `02c_edit_package_settings.Rmd`, `04_edit_settings.Rmd` and `05_edit_settings.Rmd`. It uses an older private copy when one is available and the public starter otherwise. During cleaning and review, `03a_` prepares the private correction CSV at `corrections_csv` (default `dendro_corrections.csv`). The manual-corrections section reloads the saved rows before applying them. These private files default to the project root.
+Project startup creates missing private `00a_edit_site_settings.Rmd`, `02a_edit_data_selection.Rmd`, `02c_edit_package_settings.Rmd`, `04a_edit_comparison_settings.Rmd` and `05a_edit_merge_settings.Rmd`. It uses an older private copy when one is available and the public starter otherwise. During cleaning and review, `03a_` prepares the private correction CSV at `corrections_csv` (default `dendro_corrections.csv`). The manual-corrections section reloads the saved rows before applying them. These private files default to the project root.
 
 Raw-download folders, the deployment CSV and the FLUXNET input are supplied by the user; the workflow does not download or populate them. Keep raw data and supporting download records under the same `raw_dendro_dir` parent, with subfolders as needed.
 

@@ -2,7 +2,7 @@
 
 pd2env is a configurable workflow for quality control and processing of TOMST point-dendrometer data and integration with co-located environmental observations.
 
-The main workflow ends in `04_`, which compares saved zero-growth and stem-cycle results from three independent package routes. An optional `05_` stage joins reviewed treenetproc data to environmental observations. Reproducible processing is a design aim. Full integration and scientific validation remain pending.
+The main workflow ends in `04b_`, which compares saved zero-growth and stem-cycle results from three independent package routes. An optional `05b_` stage joins reviewed treenetproc data to environmental observations. Reproducible processing is a design aim. Full integration and scientific validation remain pending.
 
 ## Start here
 
@@ -16,7 +16,7 @@ Install R 4.5.2 and RStudio Desktop if you need them. Start each full run in a f
 
 Keep private inputs under ignored `data/` or outside the repository. The private settings files, the default correction registry and generated outputs are ignored; the generic starters are shared.
 
-Each stage opens with instructions for running it in RStudio. In `00b_` through `05_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
+Each stage opens with instructions for running it in RStudio. In `00b_` through `05b_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
 
 For existing projects, see [adding downloads](docs/precleaned_data.md#later-downloads) and [what to rerun after changes](docs/precleaned_data.md#reruns).
 
@@ -31,7 +31,7 @@ renv::status()
 
 Review reported differences, then restart R. Restore dependencies separately in each checkout. When changing dependencies, review [which source files renv scans](docs/project_setup.md#dependency-discovery) and the resulting lockfile.
 
-RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools45. The optional weather views in `01c_` and the three package routes share the Python FLUXNET interval reader with the `05_` environmental merge through reticulate. For interactive RStudio plots, select **AGG** under **Tools > Global Options > General > Graphics > Backend**.
+RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools45. The optional weather views in `01c_` and the three package routes share the Python FLUXNET interval reader with the `05b_` environmental merge through reticulate. For interactive RStudio plots, select **AGG** under **Tools > Global Options > General > Graphics > Backend**.
 
 ## Shared stages
 
@@ -48,21 +48,21 @@ Stages create their output folders automatically. See [generated folders and con
 
 ## Choose what to run next
 
-After the site-wide `01c_` review, save your series, dates and package formats in the private `02a_edit_data_selection.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Save package processing and review choices in `02c_edit_package_settings.Rmd`, comparison figure choices in `04_edit_settings.Rmd` and merge choices in `05_edit_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
+After the site-wide `01c_` review, save your series, dates and package formats in the private `02a_edit_data_selection.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04b_` includes a shorter stem-cycle view. Save package processing and review choices in `02c_edit_package_settings.Rmd`, comparison figure choices in `04a_edit_comparison_settings.Rmd` and merge choices in `05a_edit_merge_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
 
 | Route | Notebook and result |
 |---|---|
 | treenetproc | [03a](03a_treenetproc.Rmd): alignment, cleaning/review, manual corrections and export |
 | dendRoAnalyst | [03b](03b_dendRoAnalyst.Rmd) saves native zero-growth and stem-cycle results with optional [phase weather summaries](03b_dendRoAnalyst.Rmd#phase-weather) |
 | dendrometeR | [03c](03c_dendrometeR.Rmd) saves native stem-cycle results with an optional [half-hour precipitation view](03c_dendrometeR.Rmd#precipitation-context) |
-| Final method comparisons | After running all three `03_` notebooks for the same batch, run [04](04_compare_growth.Rmd) to compare their saved results |
-| Environmental merge | [05](05_merge_environmental_data.Rmd) joins reviewed `03a_` exports to FLUXNET |
+| Final method comparisons | Review [04a comparison settings](templates/04a_edit_comparison_settings.Rmd), then run [04b Compare growth](04b_compare_growth.Rmd) on the saved `03_` results |
+| Environmental merge | Review [05a merge settings](templates/05a_edit_merge_settings.Rmd), then run [05b Merge environmental data](05b_merge_environmental_data.Rmd) to join reviewed `03a_` exports to FLUXNET |
 
 Each `03_` notebook also includes optional demonstrations (`eval=FALSE`) for manual use. Bundled examples are labeled and separate from site results. Demonstration execution remains unverified.
 
 `renv::restore()` installs the tested versions of all three packages from the lockfile (treenetproc 0.1.4, dendRoAnalyst 2.0.0 and dendrometeR 1.1.1).
 
-treenetproc processing follows instrument cadence by default. The merge separately selects existing points using `merge_reso`, without averaging or changing the full-resolution export. See [merge settings](05_merge_environmental_data.Rmd#inputs-and-alignment).
+treenetproc processing follows instrument cadence by default. The merge separately selects existing points using `merge_reso`, without averaging or changing the full-resolution export. See [merge settings](05b_merge_environmental_data.Rmd#inputs-and-alignment).
 
 ## Reference
 

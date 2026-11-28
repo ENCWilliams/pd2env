@@ -14,7 +14,7 @@ check_growth_comparison <- function() {
   env <- new.env(parent = globalenv())
   for (file in c("helpers_setup.R", "helpers_time_alignment.R", "helpers_raw_completeness.R", "helpers_precleaning.R",
                  "helpers_growth_processing.R")) source(file, local = env)
-  env$source_rmd_chunks("04_compare_growth.Rmd", envir = env, chunks = "native-commands")
+  env$source_rmd_chunks("04b_compare_growth.Rmd", envir = env, chunks = "native-commands")
   env$site_id <- "synthetic"
   env$project_tz <- "Etc/GMT+8"
   env$errflag_keep <- c(0, 34, 151)

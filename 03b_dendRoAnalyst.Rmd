@@ -11,7 +11,7 @@ Run `02b_` to export dendRoAnalyst inputs for your chosen series and period. [Ru
 
 **How to run this stage in RStudio**
 
-- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04_`.
+- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04b_`.
 - For [tower weather by phase](#phase-weather), run `setup`, then run the chunks in that section in order using the saved phase results. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
 
 [dendRoAnalyst package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
@@ -115,7 +115,7 @@ print(stem_run$status)
 
 # Export and figures
 
-The output folder holds the zero-growth result. Its `stem_cycle/` subfolder holds the stem-cycle result. Each includes native objects, values, settings and the status of every selected series for `04_`.
+The output folder holds the zero-growth result. Its `stem_cycle/` subfolder holds the stem-cycle result. Each includes native objects, values, settings and the status of every selected series for `04b_`.
 
 ```{r save-results}
 out_dir <- here("03_dendRoAnalyst_output")
@@ -327,7 +327,7 @@ if (!is.null(analyst_demo_native)) {
 
 ## Stem-cycle phases
 
-`phase.sc()` is the package's alternative to zero-growth processing. It identifies contraction, recovery and increment phases. The native tables and plot keep this method separate from `phase.zg()`; `04_` already uses it for the stem-cycle comparison.
+`phase.sc()` is the package's alternative to zero-growth processing. It identifies contraction, recovery and increment phases. The native tables and plot keep this method separate from `phase.zg()`; `04b_` already uses it for the stem-cycle comparison.
 
 ```{r demo-stem-cycles, eval=FALSE, fig.width=11, fig.height=7}
 if (!is.null(analyst_demo_native)) {

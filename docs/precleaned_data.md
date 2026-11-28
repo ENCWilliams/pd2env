@@ -43,7 +43,7 @@ Exports preserve measurement gaps within the selected period. The series manifes
 
 ### Reading the exports
 
-- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. The default follows the configured instrument interval (15 minutes in the starter); reviewed outputs keep this grid through its export section. `05_` separately selects existing boundary points using `merge_reso` (30 minutes by default), without averaging or changing the original export. Native L1 alignment handles irregular observed times. The final comparison uses the saved reviewed growth. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
+- **treenetproc 0.1.4.** `03a_` passes local clock strings and the fixed timezone to `proc_L1()`, which creates the `reso` grid. The default follows the configured instrument interval (15 minutes in the starter); reviewed outputs keep this grid through its export section. `05b_` separately selects existing boundary points using `merge_reso` (30 minutes by default), without averaging or changing the original export. Native L1 alignment handles irregular observed times. The final comparison uses the saved reviewed growth. Constant or all-missing channels may be dropped. Review a missing T1 warning before L2 can use sample frost temperatures. Series names `ts`, `series`, or names containing `temp` or `prec` conflict with this format. Very small samples with all unique values can also fail the package's input check.
 - **dendRoAnalyst 2.0.0.** Prefer the RDS, which preserves typed `Time` and numeric columns. For CSV, read `Time` as text and parse it in `project_tz`. The package reader can interpret local clock strings as UTC during type inference.
 - **dendrometeR 1.1.1.** Keep numeric columns, regular spacing, and timestamp row names. The row labels represent the fixed local clock. The package treats them as GMT for interval calculations. `phase_def()` needs gap-free or filled data.
 
@@ -64,9 +64,9 @@ dm[] <- lapply(dm, as.numeric)
 Reuse the same [package environment](../README.md#r-package-environment) for new measurements. Save the current run's settings, correction CSV and results together before refreshing outputs.
 
 1. Put the later original downloads and available supporting files under the same `raw_dendro_dir` set in `00a_edit_site_settings.Rmd`. Keep vendor filenames, file contents and earlier originals needed for the full history. Data and supporting files can occupy separate subfolders. `01a_` searches them recursively.
-2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings beside the plots in `03a_` and `04_`, and `merge_period` in `05_` if merging. Revisit the study streams and dates at the end of `01c_` to include new coverage.
+2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings beside the plots in `03a_` and `04b_`, and `merge_period` in `05b_` if merging. Revisit the study streams and dates at the end of `01c_` to include new coverage.
 3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02b_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02b_` for package-input handoff.
-4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in the manual-corrections section of `03a_`; rerun its registry-reading chunk after editing. Complete the export section before `05_` and confirm the selected dated export when several are present.
+4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in the manual-corrections section of `03a_`; rerun its registry-reading chunk after editing. Complete the export section before `05b_` and confirm the selected dated export when several are present.
 
 New downloads can change earlier reconciled or processed values. Review the retained histories used for processing, including earlier readings that affect later running maxima, growth and TWD. Preserve previous correction decisions with their original run and review their applicability to the rebuilt record.
 
@@ -86,13 +86,13 @@ Project-defined R names use lowercase. Precleaned data format version 3 records 
 | `process_series` or `process_period` in `02a_edit_data_selection.Rmd` | Save the settings, then rerun `01c_` with the [new series and time frame](../01c_qaqc_precleaning.Rmd#finish-qc-and-choose-the-study-data), then `02b_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02b_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
-| `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
-| L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then resume at cleaning and review. Recheck corrections against the new L2. Rerun `04_` to compare the newly reviewed results. |
+| `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04b_` if using the comparison. |
+| L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then resume at cleaning and review. Recheck corrections against the new L2. Rerun `04b_` to compare the newly reviewed results. |
 | Season threshold (`grow_seas_tol`) in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then the export and season timing section to refresh the metadata and season estimates. |
-| Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04_` for the comparison. For `05_`, also refresh the `03a_` combined export. |
-| `fill_dendroanalyst_gaps` or `fill_dendrometer_gaps` in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04_` if comparing results. |
+| Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04b_` for the comparison. For `05b_`, also refresh the `03a_` combined export. |
+| `fill_dendroanalyst_gaps` or `fill_dendrometer_gaps` in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04b_` if comparing results. |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
-| FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05_` for a new reviewed merge. |
-| `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |
+| FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05b_` for a new reviewed merge. |
+| `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05b_`, using the current reviewed dendrometer export |
 
 `focus_doy_window` selects the optional seasonal view in `03a_`.

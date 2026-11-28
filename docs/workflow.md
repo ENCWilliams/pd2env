@@ -1,6 +1,6 @@
 # Workflow diagrams
 
-The main workflow runs from raw TOMST point dendrometer downloads through the package comparisons in `04_`. An export-only run can finish at `02b_`. The dashed branch in the appendix figures shows the optional `05_` environmental merge. These diagrams describe the implemented code. Full integration and scientific validation remain open. [Run order](../README.md#choose-what-to-run-next) · [Generated files](output_folders.md)
+The main workflow runs from raw TOMST point dendrometer downloads through the package comparisons in `04b_`. An export-only run can finish at `02b_`. The dashed branch in the appendix figures shows the optional `05b_` environmental merge. These diagrams describe the implemented code. Full integration and scientific validation remain open. [Run order](../README.md#choose-what-to-run-next) · [Generated files](output_folders.md)
 
 The linked PNGs were exported before the latest workflow edits. The Mermaid diagrams below show the current workflow. When the figures are regenerated for the report, insert them at their original size and keep their proportions. Each is 300 dpi and fits within 6.5 × 8.4 inches on a portrait US Letter page. With one-inch margins, this leaves at least 0.6 inch for a caption.
 
@@ -17,8 +17,8 @@ flowchart TD
     fmt --> tree["03a_ treenetproc<br/>Reviewed growth"]
     fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
     fmt --> meter["03c_ dendrometeR<br/>Stem cycles"]
-    tree -.-> merge["05_ Optional merge<br/>Reviewed points and FLUXNET"]
-    tree --> compare["04_ Compare saved results<br/>Zero growth and stem-cycle increments"]
+    tree -.-> merge["05a_ Save merge settings<br/>05b_ Join reviewed points and FLUXNET"]
+    tree --> compare["04a_ Choose comparison display settings<br/>04b_ Compare zero growth and stem-cycle increments"]
     analyst --> compare
     meter --> compare
     class compare,merge output
@@ -44,10 +44,10 @@ flowchart TD
     tinput --> tproc["03a_ Load settings from 02c_<br/>Align, clean and save reviewed L2<br/>Optional T1–tower check"]
     ainput --> aproc["03b_ Load gap-filling choice from 02c_<br/>Run phase.zg and phase.sc<br/>Optional weather by phase"]
     dinput --> dproc["03c_ Load gap-filling choice from 02c_ (default on)<br/>Run fill_gaps, phase_def and cycle_stats<br/>Optional precipitation by observation"]
-    tproc -.-> env["05_ Optional merge with private settings<br/>Reviewed points and FLUXNET intervals"]
-    tproc --> zg["04_ Zero growth<br/>Plot growth and compare period growth and tree water deficit"]
+    tproc -.-> env["05a_ Choose spacing, columns and dates<br/>05b_ Join reviewed points to FLUXNET intervals"]
+    tproc --> zg["04b_ Zero growth<br/>Plot growth and compare period growth and tree water deficit"]
     aproc --> zg
-    aproc --> sc["04_ Stem cycles<br/>Plot increments and compare counts and median magnitudes"]
+    aproc --> sc["04a_ Choose the close-up window<br/>04b_ Plot stem-cycle increments and compare counts and median magnitudes"]
     dproc --> sc
     class env,zg,sc output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
@@ -56,7 +56,7 @@ flowchart TD
 
 [Download the detailed figure (PNG)](appendix_b_workflow.png)
 
-All three packages start with the same reviewed readings from `01c_`. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
+All three packages start with the same reviewed readings from `01c_`. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04b_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
 
 The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals. In `03a_`, tower air can be compared with sensor T1, the frost reference. In `03b_`, tower air temperature, vapor pressure deficit, relative humidity and precipitation can be summarized for saved phases. In `03c_`, each observation can be linked to its original precipitation interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
 
@@ -157,8 +157,8 @@ flowchart TD
     keep --> apply
     apply -->|Revise| draft
     apply --> batch["Save batch outcomes and successful reviewed files"]
-    batch --> compare["04_ Comparison<br/>Read reviewed annual growth, running maximum and tree water deficit"]
-    batch --> export["03a_ Full-resolution export<br/>The combined CSV and metadata can feed 05_"]
+    batch --> compare["04b_ Comparison<br/>Read reviewed annual growth, running maximum and tree water deficit"]
+    batch --> export["03a_ Full-resolution export<br/>The combined CSV and metadata can feed 05b_"]
     class needs decision
     class compare,export output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
@@ -172,8 +172,8 @@ A native `reverse` action requires separate review using the current correction 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":215,"nodeSpacing":55,"rankSpacing":20,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    accTitle: How 05 joins a reviewed noon point to a tower interval
-    point["05_ Read the reviewed 03a_ export and metadata<br/>Select existing points at :00 and :30 for 30 min, or :00 for 60 min"]
+    accTitle: How 05b joins a reviewed noon point to a tower interval
+    point["05b_ Read the reviewed 03a_ export and metadata<br/>Select existing points at :00 and :30 for 30 min, or :00 for 60 min"]
     tower["Read the FLUXNET half-hours<br/>Keep both interval boundaries"] --> anchor{"Which boundary is the join key?"}
     anchor -->|Start| start["12:00 begins the interval<br/>12:00–12:30"]
     anchor -->|End| finish["12:00 ends the interval<br/>11:30–12:00"]
@@ -188,4 +188,4 @@ flowchart TD
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```
 
-The example uses site-local times. The default interval anchor is provisionally `start`. Selection preserves the measured dendrometer values and their full-resolution source. Tower half-hours remain in the combined output even at hourly dendrometer spacing. [05_environmental_merge.png](05_environmental_merge.png) · [Alignment choices](../05_merge_environmental_data.Rmd#inputs-and-alignment)
+The example uses site-local times. The default interval anchor is provisionally `start`. Selection preserves the measured dendrometer values and their full-resolution source. Tower half-hours remain in the combined output even at hourly dendrometer spacing. [05b_environmental_merge.png](05b_environmental_merge.png) · [Alignment choices](../05b_merge_environmental_data.Rmd#inputs-and-alignment)

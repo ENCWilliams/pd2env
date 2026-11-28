@@ -61,7 +61,7 @@ tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
 
 Setup accepts a signed offset in hours (`"UTC-8"`) or hours and minutes (`"UTC+05:45"`) and converts it to minutes. For example, `"UTC+05:45"` gives 345 minutes, so the expected TOMST timezone code is 23 (345 divided by 15). Whole-hour offsets use R’s built-in zones. For a fractional offset, setup adds the zone to a temporary copy of the timezone database for this R session.
 
-Setup also checks the point dendrometer recording interval, positive whole-minute processing grid, FLUXNET interval choice, seasonal plot window and error flags. The separate merge grid is checked in `05_`. If a check stops here, correct the named value in `00a_` before running stages that use it.
+Setup also checks the point dendrometer recording interval, positive whole-minute processing grid, FLUXNET interval choice, seasonal plot window and error flags. The separate merge grid is checked in `05b_`. If a check stops here, correct the named value in `00a_` before running stages that use it.
 
 If you supply `fluxnet_input_file`, setup warns when the path points to a folder or a missing file. A stage that reads weather stops on that path. Use `NULL` to skip optional weather review.
 

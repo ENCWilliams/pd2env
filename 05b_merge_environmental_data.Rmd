@@ -1,5 +1,5 @@
 ---
-title: "Stage 05: FLUXNET / Dendrometer Merge and Time Alignment"
+title: "Stage 05b: FLUXNET / Dendrometer Merge and Time Alignment"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:
@@ -9,7 +9,7 @@ output:
 
 **How to run this stage in RStudio**
 
-For this optional merge, start with the reviewed `03a_` exports and edit and save the point spacing, tower columns and dates in your private `05_edit_settings.Rmd`. Choose **Knit** to run the merge in a fresh R session and save an HTML report showing the time overlap. Choose **Run All** to run the merge and inspect the overlap in your current R session. Both write the merged CSV files.
+For this optional merge, start with the reviewed `03a_` exports and edit and save the point spacing, tower columns and dates in your private `05a_edit_merge_settings.Rmd`. Choose **Knit** to run the merge in a fresh R session and save an HTML report showing the time overlap. Choose **Run All** to run the merge and inspect the overlap in your current R session. Both write the merged CSV files.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -23,10 +23,10 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 
 ## Choose merge spacing, columns and dates
 
-Set the spacing, columns and dates in your private [05_edit_settings.Rmd](05_edit_settings.Rmd). The default `merge_reso` is 30 minutes. `NULL` keeps all tower columns or the full record. The FLUXNET input path, site clock and interval anchor come from your private `00a_`. The chunk below reloads the saved merge settings.
+Set the spacing, columns and dates in your private [05a_edit_merge_settings.Rmd](05a_edit_merge_settings.Rmd). The default `merge_reso` is 30 minutes. `NULL` keeps all tower columns or the full record. The FLUXNET input path, site clock and interval anchor come from your private `00a_`. The chunk below reloads the saved merge settings.
 
 ```{r merge-settings}
-load_local_settings(filename = "05_edit_settings.Rmd")
+load_local_settings(filename = "05a_edit_merge_settings.Rmd")
 ```
 
 ```{r settings-used-here}
@@ -43,7 +43,7 @@ Keep the reviewed export at its processing resolution, `reso`. `merge_reso` sele
 
 FLUXNET retains its half-hourly rows at either merge setting, so the combined table can include environmental rows without a dendrometer point. Both FLUXNET boundaries receive the fixed `project_tz` offset. A point at 12:00 joins 12:00–12:30 with `TIMESTAMP_START` or 11:30–12:00 with `TIMESTAMP_END`. The anchor changes the join key without shifting timestamps. The default `start` is provisional.
 
-![Stage 05 joins a reviewed noon point to the preceding or following FLUXNET half-hour according to the interval anchor.](docs/05_environmental_merge.png)
+![Stage 05b joins a reviewed noon point to the preceding or following FLUXNET half-hour according to the interval anchor.](docs/05b_environmental_merge.png)
 
 [Editable Mermaid diagram](docs/workflow.md#align-reviewed-points-with-fluxnet-intervals)
 
@@ -90,7 +90,7 @@ Files are written to `python_output_dir`.
 
 The merged tables retain both interval boundaries and leave gaps empty. Input and overlap checks run before final outputs are replaced. Coverage and row counts describe the selected boundary points and window; merge metadata records the processing resolution (`reso_min`), selected point spacing (`merge_reso_min`), selection method and full source-file checksums. With `fluxnet_columns` and `merge_period` both `NULL`, outputs keep the original columns and complete period. CSV sources are scanned sequentially; unselected values remain in the original export and are not retained in the join tables.
 
-Rerun `03a_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only `merge_reso`, the interval anchor or merge selection requires rerunning `05_`.
+Rerun `03a_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only `merge_reso`, the interval anchor or merge selection requires rerunning `05b_`.
 
 R passes the saved settings to the project’s Python script. The script matches the environmental interval to each dendrometer timestamp and writes the tables listed above.
 
@@ -99,7 +99,7 @@ R passes the saved settings to the project’s Python script. The script matches
 validate_fluxnet_input_file(fluxnet_input_file)
 if (!is.character(site_id) || length(site_id) != 1L || is.na(site_id) ||
     !nzchar(trimws(site_id))) {
-  stop("Set site_id in 00a_edit_site_settings.Rmd before running 05_.")
+  stop("Set site_id in 00a_edit_site_settings.Rmd before running 05b_.")
 }
 
 Sys.setenv(

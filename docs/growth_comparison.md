@@ -1,6 +1,6 @@
 # Native growth outputs
 
-`04_` compares the saved results of the three independent `03_` routes for one batch.
+`04b_` compares the saved results of the three independent `03_` routes for one batch.
 
 - Zero-growth: treenetproc and dendRoAnalyst's `phase.zg()`.
 - Stem-cycle: dendrometeR and dendRoAnalyst's `phase.sc()`.
@@ -9,9 +9,9 @@ Read each figure by tree/organ series across columns and native quantity across 
 
 ## Run
 
-Save `process_series`, one continuous `process_period` and all three package formats in the private `02a_edit_data_selection.Rmd`, then run the final save chunk of `01c_`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02b_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
+Save `process_series`, one continuous `process_period` and all three package formats in the private `02a_edit_data_selection.Rmd`, then run the final save chunk of `01c_`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02b_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04b_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
 
-Each route retains its native timestamps and available coverage. Stage `04_` checks the saved site, time zone, selected series, period and checkpoint before writing either comparison. An incompatible or missing handoff names the producing stage to rerun.
+Each route retains its native timestamps and available coverage. Stage `04b_` checks the saved site, time zone, selected series, period and checkpoint before writing either comparison. An incompatible or missing handoff names the producing stage to rerun.
 
 Review `02_package_inputs/format_status.csv` for package-specific input blocks. A blocked input stays in `processing_status.csv` with a `pd2env input formatting` message; it is not passed to the native function. Formatting failure for one series/package does not prevent other combinations from running. Figures retain all selected series and available native values, with unavailable outputs annotated in their panels.
 
@@ -46,13 +46,13 @@ The treenetproc curve comes directly from `gro_yr` in the reviewed L2 for each s
 
 The treenetproc route passes the observed timestamps from its input directly to native L1 alignment on the `reso` grid. For newly processed inputs, `01b_` has already removed observations outside the configured raw cadence. Missing readings can still leave gaps. The other comparison adapters retain their configured raw-grid checks.
 
-Choose gap filling for `03b_` and `03c_` in the private `02c_edit_package_settings.Rmd`. `03b_` defaults to `FALSE`. `03c_` defaults to `TRUE` and calls `dendrometeR::fill_gaps()` with its native arguments on gapped series. `04_` shows the choices saved with the two dendRoAnalyst methods and the dendrometeR run, and keeps each source's settings with the comparison. dendrometeR 1.1.1 raised a difftime error in `fill_gaps()` during a synthetic check. The batch records that failure. Use a gap-free window or address it through the package version. In `03a_`, treenetproc uses native L1 alignment and defaults to native L2 gap filling (`interpol = NULL`). The reviewed L2 flags identify filled readings.
+Choose gap filling for `03b_` and `03c_` in the private `02c_edit_package_settings.Rmd`. `03b_` defaults to `FALSE`. `03c_` defaults to `TRUE` and calls `dendrometeR::fill_gaps()` with its native arguments on gapped series. `04b_` shows the choices saved with the two dendRoAnalyst methods and the dendrometeR run, and keeps each source's settings with the comparison. dendrometeR 1.1.1 raised a difftime error in `fill_gaps()` during a synthetic check. The batch records that failure. Use a gap-free window or address it through the package version. In `03a_`, treenetproc uses native L1 alignment and defaults to native L2 gap filling (`interpol = NULL`). The reviewed L2 flags identify filled readings.
 
 In dendrometeR 1.1.1 under R 4.5.2, `phase_def()` can also raise a logical-coercion error when multiple candidate maxima reach an internal scalar condition. This occurred on regular, gap-free inputs and is recorded as `native_error`. Support for the affected inputs remains unresolved; retain the native error rather than changing detection parameters solely to avoid it or patching package code.
 
 ## Numerical comparisons
 
-Stage `04_` reports three descriptive comparisons per tree/organ series. The growth and water-deficit tables use exact timestamp matches with finite processed displacement in both routes. Saved values can reflect each package’s cleaning and gap filling. Numerical differences describe agreement between the two methods.
+Stage `04b_` reports three descriptive comparisons per tree/organ series. The growth and water-deficit tables use exact timestamp matches with finite processed displacement in both routes. Saved values can reflect each package’s cleaning and gap filling. Numerical differences describe agreement between the two methods.
 
 | Table | Quantities and direction |
 |---|---|
@@ -79,9 +79,9 @@ Reruns replace the batch outputs. Other series continue if one series/package fa
 
 ## Environmental inputs
 
-`05_` joins treenetproc exports to FLUXNET. The optional [03b phase-weather section](../03b_dendRoAnalyst.Rmd#phase-weather) uses `read.climate()` and `dm_add_climate()` to summarize tower air temperature, vapor pressure deficit and relative humidity. It checks precipitation coverage across each phase and withholds totals when a wet half-hour crosses a boundary. The [03c precipitation view](../03c_dendrometeR.Rmd#precipitation-context) links each native observation to its enclosing half-hour and stores each measured amount once. Native `climate_seg()` requires environmental observations covering every required timestamp.
+`05b_` joins treenetproc exports to FLUXNET. The optional [03b phase-weather section](../03b_dendRoAnalyst.Rmd#phase-weather) uses `read.climate()` and `dm_add_climate()` to summarize tower air temperature, vapor pressure deficit and relative humidity. It checks precipitation coverage across each phase and withholds totals when a wet half-hour crosses a boundary. The [03c precipitation view](../03c_dendrometeR.Rmd#precipitation-context) links each native observation to its enclosing half-hour and stores each measured amount once. Native `climate_seg()` requires environmental observations covering every required timestamp.
 
-The appended demonstrations in [03b](../03b_dendRoAnalyst.Rmd#package-demonstrations) and [03c](../03c_dendrometeR.Rmd#package-demonstrations) illustrate native climate APIs with paired package datasets. Extra daily statistics, growth fits, water-deficit indices and wavelet methods remain separate from the two `04_` comparisons.
+The appended demonstrations in [03b](../03b_dendRoAnalyst.Rmd#package-demonstrations) and [03c](../03c_dendrometeR.Rmd#package-demonstrations) illustrate native climate APIs with paired package datasets. Extra daily statistics, growth fits, water-deficit indices and wavelet methods remain separate from the two `04b_` comparisons.
 
 ## Validation
 

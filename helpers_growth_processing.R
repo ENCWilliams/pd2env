@@ -176,7 +176,7 @@ read_growth_source <- function(path, stage) {
     stop("Run ", stage, " to produce a readable ", basename(path), ". ", conditionMessage(e), call. = FALSE)
   })
   if (!is.list(run) || !is.list(run$settings) || !length(run$settings$checkpoint_md5)) {
-    stop("Incomplete saved batch. Rerun ", stage, " before 04_.", call. = FALSE)
+    stop("Incomplete saved batch. Rerun ", stage, " before 04b_.", call. = FALSE)
   }
   run
 }

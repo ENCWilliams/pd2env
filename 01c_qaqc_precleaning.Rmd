@@ -287,7 +287,7 @@ if (nrow(limit_periods)) {
 
 ## Tower precipitation for the raw traces
 
-The shared `05_` reader loads half-hourly FLUXNET precipitation, air temperature, interval bounds and available quality codes for the observed point dendrometer span plus a day at each end. Recent sensor readings can extend beyond the published tower record.
+The shared `05b_` reader loads half-hourly FLUXNET precipitation, air temperature, interval bounds and available quality codes for the observed point dendrometer span plus a day at each end. Recent sensor readings can extend beyond the published tower record.
 
 ```{r read-qc-weather}
 weather_qc <- tibble()

@@ -595,7 +595,7 @@ print(corrections, n = Inf, width = Inf)
 
 After checking the reloaded rows, run `apply-corrections`. The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first. Series without registry rows are saved unchanged.
 
-The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. This section also writes the batch, correction outcomes and fingerprints of the reviewed files for `04_`. If an older L2 file lacks its input batch, rerun `03a_` from alignment. Check for a failed series in the status table before exporting.
+The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. This section also writes the batch, correction outcomes and fingerprints of the reviewed files for `04b_`. If an older L2 file lacks its input batch, rerun `03a_` from alignment. Check for a failed series in the status table before exporting.
 
 ```{r apply-corrections, fig.width=11, fig.height=10, message=FALSE, warning=FALSE}
 if (!file.exists(corrections_csv) ||
@@ -687,7 +687,7 @@ for (i in seq_len(nrow(history_files))) {
 }
 ```
 
-When accepted, continue to [season timing, export and figures](#season-timing-export-and-figures) and, if used, [05 Merge](05_merge_environmental_data.Rmd).
+When accepted, continue to [season timing, export and figures](#season-timing-export-and-figures) and, if used, [05b Merge environmental data](05b_merge_environmental_data.Rmd).
 
 # Season timing, export and figures {#season-timing-export-and-figures}
 
@@ -828,7 +828,7 @@ print(as.data.frame(growing_season))
 
 ## Export CSVs
 
-The combined CSV keeps the full history and fixed-offset ISO 8601 timestamps. Its suffix is the last local observation date. `05_` selects the latest valid suffix and checks the matching metadata.
+The combined CSV keeps the full history and fixed-offset ISO 8601 timestamps. Its suffix is the last local observation date. `05b_` selects the latest valid suffix and checks the matching metadata.
 
 ```{r export}
 export_date <- format(max(as_date(combined_data$ts)), "%Y_%m_%d")

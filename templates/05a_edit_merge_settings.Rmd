@@ -1,9 +1,9 @@
 ---
-title: "Environmental merge settings"
+title: "Stage 05a: Edit Merge Settings"
 output: html_document
 ---
 
-Edit and save your private project-root copy of this file before running the optional environmental merge in `05_`. Editing and saving is sufficient. The FLUXNET input path, project clock and interval anchor come from `00a_`.
+Edit and save your private project-root copy of this file before running the optional environmental merge in `05b_`. Editing and saving is sufficient. The FLUXNET input path, project clock and interval anchor come from `00a_`.
 
 # Optional Settings with Defaults - User Can Edit
 
