@@ -18,7 +18,7 @@ Run `02b_` to export dendrometeR inputs for your chosen series and period. [Run 
 
 | Part | Native functions and role |
 |---|---|
-| Input preparation and gap review | Independent `02b_` grid; `is.dendro()` checks format and optional `fill_gaps()` fills short gaps |
+| Input preparation and gap review | `is.dendro()` checks the `02b_` grid. Optional gap filling uses a project-local copy of `fill_gaps()` with an interval conversion for version 1.1.1. |
 | Stem-cycle processing | `phase_def()` identifies phases and `cycle_stats()` summarizes cycles |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, save files and plot phase-3 increments |
 | Optional tower precipitation view | Project code links each saved phase observation to its enclosing tower half-hour |
@@ -32,6 +32,7 @@ source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
+source(here("helpers_dendrometer.R"))
 out_dir <- here("03_dendrometeR_output")
 ```
 
@@ -53,9 +54,9 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 This stage reads the timestamp row names from `02b_` in `project_tz` to select readings, then passes them to dendrometeR as project-local clock text. The package uses GMT for some interval calculations. Because the project uses a fixed UTC offset, the elapsed time between readings is the same in either time zone. For the cycle start and end times, `cycle_stats()` reads the labels in R’s session time zone. pd2env sets that time zone to `project_tz` for the run and restores it afterward.
 
-`is.dendro()` checks the input format. When gap filling is enabled, `03c_` calls `fill_gaps()` for series with internal gaps before `phase_def()` identifies cycle phases. `cycle_stats()` supplies the phase magnitudes and end times.
+`is.dendro()` checks the input format. When filling is enabled and a series has gaps, `dendrometer_fill_gaps()` prepares it for `phase_def()`. The native `cycle_stats()` supplies phase magnitudes and end times.
 
-The function below runs those native calls for one series. Review jumps and invalid readings during upstream QA/QC. Stage `04b_` reads the saved increments and processing outcomes.
+In dendrometeR 1.1.1, `dendro.resolution()` subtracts successive timestamps and returns their spacing as an R time interval (`difftime`). Inside `fill_gaps()`, dividing 24 by that interval raises an error before the package can estimate a missing reading. CRAN reproduced this error on the package’s own `dmED` example. The project helper changes one line in a local copy to convert the detected interval to numeric hours. At 15 minutes, the package then calculates 24 / 0.25 = 96 readings per day. Other package versions use the installed function directly. [Project helper](helpers_dendrometer.R) · [CRAN error log](https://www.stats.ox.ac.uk/pub/bdr/donttest/dendrometeR.out)
 
 ```{r native-commands}
 process_dendrometer <- function(x, id, fill_gaps) {
@@ -66,7 +67,7 @@ process_dendrometer <- function(x, id, fill_gaps) {
     stop_growth_workflow("Input does not meet dendrometeR's format requirements.", "dendrometeR format")
   }
   if (anyNA(dm) && !fill_gaps) stop_growth_workflow("Missing readings on the dendrometeR grid. Review the gaps and the 03c_ filling choice.", "gap review")
-  filled <- if (anyNA(dm)) call_growth_native(dendrometeR::fill_gaps(dm)) else dm
+  filled <- if (anyNA(dm)) call_growth_native(dendrometer_fill_gaps(dm)) else dm
   phases <- call_growth_native(dendrometeR::phase_def(filled))
   statistics <- call_growth_native(dendrometeR::cycle_stats(filled, phases))
   increments <- dplyr::filter(statistics$cycleStats, phase == 3)
@@ -86,11 +87,16 @@ The project runs those commands for each selected series and saves the native re
 run <- run_growth_tracks(list(dendrometer = process_dendrometer),
                          fill_gaps = fill_dendrometer_gaps,
                          quantities = growth_quantities["dendrometer"])
+run$settings$gap_filling_function <- if (identical(dendrometer_fill_gaps, dendrometeR::fill_gaps)) {
+  "dendrometeR::fill_gaps"
+} else {
+  "dendrometer_fill_gaps (numeric hours)"
+}
 ```
 
 # Review processing outcomes
 
-Read the status table before interpreting cycle statistics. In version 1.1.1, `fill_gaps()` and `phase_def()` have raised native errors in this project, including a phase-detection error on gap-free data. A failed call remains an unavailable result; these demonstrations do not patch package functions or change parameters to force success.
+Read the status table before interpreting cycle statistics. In version 1.1.1, `phase_def()` can still stop when it finds two candidate peaks where it expects one, including on gap-free data. A failed call leaves the phase result unavailable.
 
 ```{r review-status}
 print(run$status)
@@ -288,7 +294,7 @@ data(list = c("dmED", "envED"), package = "dendrometeR",
 
 ```{r demo-bundled-cycles, eval=FALSE}
 meter_demo_example_cycles <- withr::with_envvar(c(TZ = "UTC"), {
-  meter_demo_example_filled <- dendrometeR::fill_gaps(meter_demo_examples$dmED)
+  meter_demo_example_filled <- dendrometer_fill_gaps(meter_demo_examples$dmED)
   meter_demo_example_phases <- dendrometeR::phase_def(meter_demo_example_filled)
   dendrometeR::cycle_stats(meter_demo_example_filled, meter_demo_example_phases)
 })

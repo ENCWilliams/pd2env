@@ -55,7 +55,7 @@ fill_dendroanalyst_gaps <- FALSE
 
 ## dendrometeR gap filling
 
-With the pd2env default of `TRUE`, `03c_` calls `fill_gaps()` on series with internal gaps, using the package defaults `Hz = 0.01` and `season = FALSE`. Use `FALSE` to skip those series and record them for review. Gap-free series go directly to phase detection.
+With the default `TRUE`, `03c_` uses `fill_gaps()` with the package defaults `Hz = 0.01` and `season = FALSE`. For dendrometeR 1.1.1, a project-local copy converts the sampling interval to numeric hours. Use `FALSE` to skip series with internal gaps. Gap-free series go directly to phase detection.
 
 The method is intended for short gaps within a growing season. It has no per-gap cutoff. Across a long outage, estimated peaks and troughs can change the timing and magnitude of growth increments. Check gap lengths in `01c_` and results or errors in `03c_`’s `processing_status.csv`. [dendrometeR gap filling](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
 
