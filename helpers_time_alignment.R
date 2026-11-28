@@ -13,7 +13,7 @@ fixed_timezone_offset_minutes <- function(tz) {
       if (minutes >= -720L && minutes <= 840L) return(minutes)
     }
   }
-  stop("Set project_tz in 00a_edit_settings.Rmd to the site's fixed zone from UTC-12 to UTC+14 in 15-minute steps, for example 'UTC', 'UTC-3:30' or 'UTC+05:45'.", call. = FALSE)
+  stop("Set project_tz in 00a_edit_site_settings.Rmd to the site's fixed zone from UTC-12 to UTC+14 in 15-minute steps, for example 'UTC', 'UTC-3:30' or 'UTC+05:45'.", call. = FALSE)
 }
 
 # R and lubridate can both read a named zone file. Add the fractional offset to a session copy of the timezone database.
@@ -75,7 +75,7 @@ format_project_iso8601 <- function(x, tz) {
 
 # Check the supplied path before a weather run tries to read it.
 validate_fluxnet_input_file <- function(path) {
-  hint <- "Set fluxnet_input_file in 00a_edit_settings.Rmd to the half-hourly FLUXNET CSV, including its filename."
+  hint <- "Set fluxnet_input_file in 00a_edit_site_settings.Rmd to the half-hourly FLUXNET CSV, including its filename."
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(trimws(path))) {
     stop(hint, call. = FALSE)
   }

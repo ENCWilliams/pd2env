@@ -1,5 +1,5 @@
 ---
-title: "Package processing and review settings"
+title: "Stage 02c: Edit Package Settings"
 output: html_document
 ---
 

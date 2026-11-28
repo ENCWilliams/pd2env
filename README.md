@@ -11,8 +11,8 @@ Install R 4.5.2 and RStudio Desktop if you need them. Start each full run in a f
 1. On the project's GitHub page, click **Code → Download ZIP**. Extract the ZIP file to a folder on your computer.
 2. In the extracted folder, double-click `pd2env.Rproj` to open the project in RStudio, then [restore the packages](#r-package-environment). Startup creates missing private settings files from the [public starters](templates/).
 3. Put original TOMST `data_` files and supporting download records under the same `raw_dendro_dir` parent; subfolders are searched recursively. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
-4. Edit and save the private `00a_edit_settings.Rmd`, then run [00b Load and Check Settings](00b_load_and_check_settings.Rmd). You do not need to knit `00a_`.
-5. Run the shared stages in order, review their results, then choose a processing route. Stop after `02_` if you only need package inputs.
+4. Edit and save the private `00a_edit_site_settings.Rmd`, then run [00b Load and Check Settings](00b_load_and_check_settings.Rmd). You do not need to knit `00a_`.
+5. Run the shared stages in order, review their results, then choose a processing route. Stop after `02b_` if you only need package inputs.
 
 Keep private inputs under ignored `data/` or outside the repository. The private settings files, the default correction registry and generated outputs are ignored; the generic starters are shared.
 
@@ -40,13 +40,15 @@ RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools4
 | [01a Resolve downloads](01a_resolve_same_date_duplicates.Rmd) | Review sensor identity and select downloads |
 | [01b Merge histories](01b_merge_full_series.Rmd) | Reconcile readings and assign deployments |
 | [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Review site-wide signals, flags and gaps, then choose the series and dates for processing |
-| [02 Format package inputs](02_format_package_inputs.Rmd) | Export independent inputs for the selected packages |
+| [02a Edit data selection](templates/02a_edit_data_selection.Rmd) | Save the series, dates and formats in your private copy |
+| [02b Format package inputs](02b_format_package_inputs.Rmd) | Export independent inputs for the selected packages |
+| [02c Edit package settings](templates/02c_edit_package_settings.Rmd) | Save processing and review choices before running the package notebooks |
 
 Stages create their output folders automatically. See [generated folders and contents](docs/output_folders.md).
 
 ## Choose what to run next
 
-After the site-wide `01c_` review, save your series, dates and package formats in the private `02_edit_settings.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Save package processing and review choices in `03_edit_settings.Rmd`, comparison figure choices in `04_edit_settings.Rmd` and merge choices in `05_edit_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
+After the site-wide `01c_` review, save your series, dates and package formats in the private `02a_edit_data_selection.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Save package processing and review choices in `02c_edit_package_settings.Rmd`, comparison figure choices in `04_edit_settings.Rmd` and merge choices in `05_edit_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
 
 | Route | Notebook and result |
 |---|---|

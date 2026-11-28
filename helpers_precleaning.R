@@ -54,17 +54,17 @@ read_package_input_settings <- function(packages) {
   if (!all(packages %in% selected) ||
       settings$package_input_format_version != package_input_format_version ||
       !purrr::every(names(current), function(field) identical(settings[[field]], current[[field]]))) {
-    stop("Package inputs are stale or unselected. After changing error flags, rerun from 01b_. After other QC or package selection changes, rerun from 01c_ or 02_ respectively.")
+    stop("Package inputs are stale or unselected. After changing error flags, rerun from 01b_. After other QC or package selection changes, rerun from 01c_ or 02b_ respectively.")
   }
   checksums <- readr::read_csv(file.path(package_input_dir, "checkpoint_checksums.csv"),
     col_types = readr::cols(.default = readr::col_character()))
   if (!identical(stats::setNames(checksums$md5, checksums$file),
                  precleaned_checkpoint_checksums(precleaned_dir))) {
-    stop("The checkpoint changed; rerun 02_ before processing.")
+    stop("The checkpoint changed; rerun 02b_ before processing.")
   }
   if ("dendrometeR" %in% packages &&
       settings$dendrometer_interval_minutes != as.character(expected_raw_sampling_interval_minutes)) {
-    stop("Raw cadence changed; rerun 02_ for dendrometeR.")
+    stop("Raw cadence changed; rerun 02b_ for dendrometeR.")
   }
   settings
 }
@@ -76,7 +76,7 @@ treenetproc_stage_files <- function(directory, suffix) {
   ids <- coverage |>
     dplyr::filter(selected_for_export, dendrometer_observations > 0 | temperature_observations > 0) |>
     dplyr::pull(series_id)
-  if (!length(ids)) stop("No selected treenetproc inputs; review 02_ export coverage.")
+  if (!length(ids)) stop("No selected treenetproc inputs; review 02b_ export coverage.")
   paths <- file.path(directory, paste0(ids, suffix))
   if (any(!file.exists(paths))) {
     stop("Missing selected stage files; rerun the preceding treenetproc stage: ",
@@ -289,7 +289,7 @@ read_precleaned_checkpoint <- function(directory, settings) {
   )
   if (!identical(names(saved_settings), names(settings)) ||
       !all(purrr::map2_lgl(saved_settings, settings, identical))) {
-    stop("Checkpoint version or settings differ. For an older checkpoint or changed error flags, rerun from 01b_. For other checkpoint settings, rerun 01c_ and 02_.", call. = FALSE)
+    stop("Checkpoint version or settings differ. For an older checkpoint or changed error flags, rerun from 01b_. For other checkpoint settings, rerun 01c_ and 02b_.", call. = FALSE)
   }
   data <- readRDS(data_path)
   required <- names(empty_precleaned_data(settings$project_tz))

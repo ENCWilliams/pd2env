@@ -37,7 +37,7 @@ tibble::lst(site_id, fluxnet_input_file, agg_dir, python_output_dir,
 
 ## Inputs and alignment
 
-Set `fluxnet_input_file` in `00a_edit_settings.Rmd`. If you used tower weather in `01c_`, this stage reads the same source CSV using the merge selections below. The merge also reads the latest dated `combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm the selected export if several runs are present.
+Set `fluxnet_input_file` in `00a_edit_site_settings.Rmd`. If you used tower weather in `01c_`, this stage reads the same source CSV using the merge selections below. The merge also reads the latest dated `combined_dendro_data_*.csv` and its matching metadata in `agg_dir`. Confirm the selected export if several runs are present.
 
 Keep the reviewed export at its processing resolution, `reso`. `merge_reso` selects existing dendrometer points for this stage: `30` (the default) keeps `:00` and `:30`; `60` keeps only `:00`. Selected fields are copied unchanged, without averaging, interpolation or timestamp shifts. The full-resolution `03a_` export is read-only. Missing boundary points remain missing; selecting a finer merge grid cannot create observations absent from that export.
 
@@ -99,7 +99,7 @@ R passes the saved settings to the project’s Python script. The script matches
 validate_fluxnet_input_file(fluxnet_input_file)
 if (!is.character(site_id) || length(site_id) != 1L || is.na(site_id) ||
     !nzchar(trimws(site_id))) {
-  stop("Set site_id in 00a_edit_settings.Rmd before running 05_.")
+  stop("Set site_id in 00a_edit_site_settings.Rmd before running 05_.")
 }
 
 Sys.setenv(

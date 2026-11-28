@@ -7,18 +7,18 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Run `02_` to export dendrometeR inputs for your chosen series and period. [Run order](README.md#choose-what-to-run-next)
+Run `02b_` to export dendrometeR inputs for your chosen series and period. [Run order](README.md#choose-what-to-run-next)
 
 **How to run this stage in RStudio**
 
-- After editing and saving your private `03_edit_settings.Rmd`, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. Choose **Run All** to inspect the detected phases in your current R session. Both save the package results for `04_`.
+- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. Choose **Run All** to inspect the detected phases in your current R session. Both save the package results for `04_`.
 - For the [tower precipitation view](#precipitation-context), run `setup`, then run the chunks in that section in order using the saved observations and phases. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
 
 [dendrometeR package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
 
 | Part | Native functions and role |
 |---|---|
-| Input preparation and gap review | Independent `02_` grid; `is.dendro()` checks format and optional `fill_gaps()` fills short gaps |
+| Input preparation and gap review | Independent `02b_` grid; `is.dendro()` checks format and optional `fill_gaps()` fills short gaps |
 | Stem-cycle processing | `phase_def()` identifies phases and `cycle_stats()` summarizes cycles |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, save files and plot phase-3 increments |
 | Optional tower precipitation view | Project code links each saved phase observation to its enclosing tower half-hour |
@@ -37,10 +37,10 @@ out_dir <- here("03_dendrometeR_output")
 
 ## Load the gap-filling setting {#choose-whether-dendrometer-fills-gaps}
 
-This chunk loads the saved gap-filling choice for stem-cycle processing. [03_edit_settings.Rmd](03_edit_settings.Rmd)
+This chunk loads the saved gap-filling choice for stem-cycle processing. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
 
 ```{r dendrometer-gap-setting}
-load_local_settings(settings = c("fill_dendrometer_gaps"), filename = "03_edit_settings.Rmd")
+load_local_settings(settings = c("fill_dendrometer_gaps"), filename = "02c_edit_package_settings.Rmd")
 ```
 
 ```{r settings-used-here}
@@ -51,7 +51,7 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 # Stem-cycle processing
 
-This stage reads the timestamp row names from `02_` in `project_tz` to select readings, then passes them to dendrometeR as project-local clock text. The package uses GMT for some interval calculations. Because the project uses a fixed UTC offset, the elapsed time between readings is the same in either time zone. For the cycle start and end times, `cycle_stats()` reads the labels in R’s session time zone. pd2env sets that time zone to `project_tz` for the run and restores it afterward.
+This stage reads the timestamp row names from `02b_` in `project_tz` to select readings, then passes them to dendrometeR as project-local clock text. The package uses GMT for some interval calculations. Because the project uses a fixed UTC offset, the elapsed time between readings is the same in either time zone. For the cycle start and end times, `cycle_stats()` reads the labels in R’s session time zone. pd2env sets that time zone to `project_tz` for the run and restores it afterward.
 
 `is.dendro()` checks the input format. When gap filling is enabled, `03c_` calls `fill_gaps()` for series with internal gaps before `phase_def()` identifies cycle phases. `cycle_stats()` supplies the phase magnitudes and end times.
 
@@ -186,7 +186,7 @@ Every demonstration chunk has `eval=FALSE`: run chosen chunks manually after che
 
 ## Load saved project results and inputs
 
-Use the first successful native result where one exists. Daily statistics can also use an accepted `02_` input without successful phase detection. The displayed series comes from the saved run's selection and the current input-format status. The input reader still checks the current settings and checkpoint.
+Use the first successful native result where one exists. Daily statistics can also use an accepted `02b_` input without successful phase detection. The displayed series comes from the saved run's selection and the current input-format status. The input reader still checks the current settings and checkpoint.
 
 ```{r demo-saved-results, eval=FALSE}
 meter_demo_run <- read_rds(here("03_dendrometeR_output", "results.rds"))
@@ -214,7 +214,7 @@ if (is.null(meter_demo_native)) {
 
 ## Input format and resolution
 
-`dendro.resolution()` reports the native input spacing; it does not regrid or interpolate. This demonstration preserves the `02_` table's timestamp row names and measurement units.
+`dendro.resolution()` reports the native input spacing; it does not regrid or interpolate. This demonstration preserves the `02b_` table's timestamp row names and measurement units.
 
 ```{r demo-input-format, eval=FALSE}
 if (!is.null(meter_demo_data)) {

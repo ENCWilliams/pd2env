@@ -1,5 +1,9 @@
 # Private settings, correction records and personal project notes
+/00a_edit_site_settings.Rmd
+/02a_edit_data_selection.Rmd
+/02c_edit_package_settings.Rmd
 /00a_edit_settings.Rmd
+/02a_edit_settings.Rmd
 /02_edit_settings.Rmd
 /03_edit_settings.Rmd
 /04_edit_settings.Rmd

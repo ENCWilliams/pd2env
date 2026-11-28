@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Edit and save your private `00a_edit_settings.Rmd` before checking its settings here. Opening `pd2env.Rproj` creates that file if needed. Later stages also load this setup.
+Edit and save your private `00a_edit_site_settings.Rmd` before checking its settings here. Opening `pd2env.Rproj` creates that file if needed. Later stages also load this setup.
 
 **How to run this stage in RStudio**
 
@@ -24,14 +24,14 @@ source(here("helpers_setup.R"))
 
 ## Load settings
 
-Read site settings from your private `00a_edit_settings.Rmd` and study choices from `02_edit_settings.Rmd`. Each public starter supplies defaults before the private values are loaded. For an older private copy, see where to carry over custom package, figure and merge selections. [Settings and R sessions](docs/project_setup.md#settings-and-r-sessions)
+Read site settings from your private `00a_edit_site_settings.Rmd` and study choices from `02a_edit_data_selection.Rmd`. Each public starter supplies defaults before the private values are loaded. For an older private copy, see where to carry over custom package, figure and merge selections. [Settings and R sessions](docs/project_setup.md#settings-and-r-sessions)
 
 ```{r local-settings}
 load_local_settings()
-load_local_settings(filename = "02_edit_settings.Rmd")
+load_local_settings(filename = "02a_edit_data_selection.Rmd")
 ```
 
-Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. Choose the package processing series and dates in `02_edit_settings.Rmd` after the site-wide `01c_` review.
+Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. Choose the package processing series and dates in `02a_edit_data_selection.Rmd` after the site-wide `01c_` review.
 
 ```{r settings-used-here}
 tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes, reso,

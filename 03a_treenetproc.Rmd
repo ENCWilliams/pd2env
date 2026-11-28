@@ -9,7 +9,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-This stage runs the reviewed treenetproc route from the independent `02_` inputs through L1 alignment, L2 cleaning, approved corrections and export.
+This stage runs the reviewed treenetproc route from the independent `02b_` inputs through L1 alignment, L2 cleaning, approved corrections and export.
 
 **How to run this stage in RStudio**
 
@@ -47,10 +47,10 @@ source(here("helpers_dendro_review.R"))
 
 # treenetproc processing settings
 
-Choose and save the treenetproc options in your private settings file. This chunk loads and displays the cleaning and season settings. [03_edit_settings.Rmd](03_edit_settings.Rmd)
+Choose and save the treenetproc options in your private settings file. This chunk loads and displays the cleaning and season settings. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
 
 ```{r treenetproc-settings}
-load_local_settings(filename = "03_edit_settings.Rmd")
+load_local_settings(filename = "02c_edit_package_settings.Rmd")
 tibble::lst(tol_jump, tol_out, lowtemp, frost_thr, interpol, grow_seas_tol)
 ```
 
@@ -68,11 +68,11 @@ tibble::lst(precleaned_dir, package_input_dir, l1_dir,
 
 ## Read treenetproc inputs
 
-Read the treenetproc long table from `02_`. It contains displacement and T1 for the chosen series and dates. Its saved settings, selection and checksums must match the current configuration and precleaned data. [Input format](docs/precleaned_data.md#package-formatting)
+Read the treenetproc long table from `02b_`. It contains displacement and T1 for the chosen series and dates. Its saved settings, selection and checksums must match the current configuration and precleaned data. [Input format](docs/precleaned_data.md#package-formatting)
 
 ```{r setup-directories-define-names}
 input_path <- file.path(package_input_dir, "treenetproc", "inputs.rds")
-if (!file.exists(input_path)) stop("Missing treenetproc inputs; run 02_format_package_inputs.Rmd.")
+if (!file.exists(input_path)) stop("Missing treenetproc inputs; run 02b_format_package_inputs.Rmd.")
 inputs <- read_rds(input_path)
 current_settings <- bind_cols(
   precleaning_settings(site_id, project_tz, errflag_keep),
@@ -82,7 +82,7 @@ current_checksums <- precleaned_checkpoint_checksums(precleaned_dir)
 if (!identical(inputs$format_version, package_input_format_version) ||
     !identical(inputs$settings, current_settings) ||
     !identical(inputs$checkpoint_md5, current_checksums)) {
-  stop("Package inputs are stale; rerun 02_ after selection changes, or 01c_/02_ after precleaning changes.")
+  stop("Package inputs are stale; rerun 02b_ after selection changes, or 01c_/02b_ after precleaning changes.")
 }
 l0_data <- inputs$data
 l0_series <- l0_data %>%
@@ -100,7 +100,7 @@ cat("Read", length(l0_series), "formatted series from", input_path, "\n")
 
 ## Align to L1
 
-`02_` writes the timestamp column as project-local clock text with seconds. `proc_L1()` reads it using `tz = project_tz`, the fixed time zone set in `00a_`. At a project offset of UTC−8, a timestamp of `12:00:00` means noon project time, the same instant as `20:00:00` UTC on that date.
+`02b_` writes the timestamp column as project-local clock text with seconds. `proc_L1()` reads it using `tz = project_tz`, the fixed time zone set in `00a_`. At a project offset of UTC−8, a timestamp of `12:00:00` means noon project time, the same instant as `20:00:00` UTC on that date.
 
 `proc_L1()` puts displacement and T1 on the `reso` grid and linearly fills gaps shorter than `2.1 * reso` minutes.
 
@@ -161,10 +161,10 @@ print(paste("Wrote", length(l1_list), "L1 file(s) to", l1_dir))
 
 ## Inspect L1
 
-Use treenetproc’s `plot_L1()` to inspect aligned readings for gaps before running L2. The table above reports temperature coverage. This chunk reloads the plot setting and uses the existing `l1_list`. [03_edit_settings.Rmd](03_edit_settings.Rmd)
+Use treenetproc’s `plot_L1()` to inspect aligned readings for gaps before running L2. The table above reports temperature coverage. This chunk reloads the plot setting and uses the existing `l1_list`. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
 
 ```{r plot-l1, fig.width=12, fig.height=6}
-load_local_settings(settings = c("plot_l1_diagnostics"), filename = "03_edit_settings.Rmd")
+load_local_settings(settings = c("plot_l1_diagnostics"), filename = "02c_edit_package_settings.Rmd")
 tibble::lst(plot_l1_diagnostics)
 
 if (plot_l1_diagnostics) {
@@ -182,7 +182,7 @@ if (plot_l1_diagnostics) {
 
 ### Optional comparison of sensor and tower temperature
 
-Run the next three chunks manually after **Read treenetproc inputs**. They compare the original T1 observations from `02_` with measured tower air temperature in °C. The plots use the selected series and period and can be opened before running L1. Check the tower file's variable metadata for the measurement height. Sensor height, exposure and location can all contribute to differences.
+Run the next three chunks manually after **Read treenetproc inputs**. They compare the original T1 observations from `02b_` with measured tower air temperature in °C. The plots use the selected series and period and can be opened before running L1. Check the tower file's variable metadata for the measurement height. Sensor height, exposure and location can all contribute to differences.
 
 ```{r read-comparison-temperatures, eval=FALSE}
 sensor_temperature <- l0_data %>%
@@ -276,7 +276,7 @@ tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
 
 ## Find saved L1 files
 
-Use the series listed in the `02_` export to find their saved L1 files. This keeps older series in the same folder out of the current run.
+Use the series listed in the `02b_` export to find their saved L1 files. This keeps older series in the same folder out of the current run.
 
 ```{r l2-directories}
 
@@ -377,11 +377,11 @@ for (id in l2_tree_ids) {
 
 ## Load the close-up settings {#load-review-settings}
 
-Run the four chunks from `review-settings` through `monthly-review` to inspect saved L1 and L2 results for the series and dates chosen in your private settings. [03_edit_settings.Rmd](03_edit_settings.Rmd)
+Run the four chunks from `review-settings` through `monthly-review` to inspect saved L1 and L2 results for the series and dates chosen in your private settings. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
 
 ```{r review-settings}
 load_local_settings(settings = c("review_tree", "review_year", "review_months"),
-                    filename = "03_edit_settings.Rmd")
+                    filename = "02c_edit_package_settings.Rmd")
 tibble::lst(review_tree, review_year, review_months)
 if (!is.null(review_year)) {
   stopifnot("review_year must be one whole calendar year." =
@@ -862,10 +862,10 @@ These are project figures made with ggplot2 from treenetproc’s `twd` and `gro_
 
 TWD measures distance below the running stem-radius maximum. High excursions can affect later TWD. The growth time series share a scale across trees.
 
-This chunk reloads and displays the years chosen for the summary figures. [03_edit_settings.Rmd](03_edit_settings.Rmd)
+This chunk reloads and displays the years chosen for the summary figures. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
 
 ```{r figure-years}
-load_local_settings(settings = c("plot_years"), filename = "03_edit_settings.Rmd")
+load_local_settings(settings = c("plot_years"), filename = "02c_edit_package_settings.Rmd")
 tibble::lst(plot_years, focus_doy_window)
 ```
 
@@ -1053,7 +1053,7 @@ Every demonstration chunk has `eval=FALSE`. Run chosen chunks manually after rev
 
 ## Load a saved reviewed series
 
-Use the first reviewed L2 file from the current `02_` selection and its matching L1 file. The existing stage reader checks the configured timezone and cadence. If the reviewed route has not produced a file, complete that review before running these demonstrations.
+Use the first reviewed L2 file from the current `02b_` selection and its matching L1 file. The existing stage reader checks the configured timezone and cadence. If the reviewed route has not produced a file, complete that review before running these demonstrations.
 
 ```{r demo-saved-series, eval=FALSE}
 treenet_demo_files <- treenetproc_stage_files(l2_corr_dir, "_L2corr.rds")

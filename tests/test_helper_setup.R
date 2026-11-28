@@ -31,7 +31,7 @@ check_setup_loading <- function() {
   stopifnot(identical(caller(), 5L))
 
   source_rmd_chunks("00b_load_and_check_settings.Rmd", envir = target, chunks = "setup")
-  source_rmd_chunks("templates/00a_edit_settings.Rmd", envir = target)
+  source_rmd_chunks("templates/00a_edit_site_settings.Rmd", envir = target)
   source_rmd_chunks("00b_load_and_check_settings.Rmd", envir = target,
                     chunks = c("validate-project-settings", "deployment-metadata"))
   unset <- c("site_id", "raw_dendro_dir", "deployment_metadata_file",
@@ -45,7 +45,7 @@ check_setup_loading <- function() {
             !exists("read_stage_rds", envir = target, inherits = FALSE))
 
   # Settings remain user-adjustable in 00a_, without setup declaring them again.
-  setup <- readLines("templates/00a_edit_settings.Rmd", warn = FALSE)
+  setup <- readLines("templates/00a_edit_site_settings.Rmd", warn = FALSE)
   setup <- sub("expected_raw_sampling_interval_minutes <- 15", "expected_raw_sampling_interval_minutes <- 30", setup, fixed = TRUE)
   writeLines(setup, path)
   source_rmd_chunks(path, envir = target)

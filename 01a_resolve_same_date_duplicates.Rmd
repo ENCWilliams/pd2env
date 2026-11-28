@@ -42,7 +42,7 @@ For a description of each file in `01a_resolution_reports/` and when to use it, 
 
 ```{r directories}
 if (is.null(raw_dendro_dir) || !dir.exists(raw_dendro_dir)) {
-  stop("Set raw_dendro_dir in 00a_edit_settings.Rmd to an existing folder.")
+  stop("Set raw_dendro_dir in 00a_edit_site_settings.Rmd to an existing folder.")
 }
 dir.create(resolved_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)

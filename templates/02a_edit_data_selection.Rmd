@@ -1,5 +1,5 @@
 ---
-title: "Package input settings"
+title: "Stage 02a: Edit Data Selection"
 output: html_document
 ---
 
@@ -23,7 +23,7 @@ process_period <- NULL
 
 # Optional Settings with Defaults - User Can Edit
 
-Keep the package names you want `02_` to export in `package_outputs`. The default includes all three formats. Keep all three for the `04_` comparison.
+Keep the package names you want `02b_` to export in `package_outputs`. The default includes all three formats. Keep all three for the `04_` comparison.
 
 ```{r package-formats}
 package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")

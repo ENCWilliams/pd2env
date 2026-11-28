@@ -43,9 +43,9 @@ check_growth_comparison <- function() {
   write_csv(mutate(manifest, status = "ok"), file.path(env$precleaned_dir, "precleaning_status.csv"))
   export <- function(data) {
     saveRDS(data, file.path(env$precleaned_dir, "precleaned_data.rds"))
-    eval(read_growth_chunk("02_format_package_inputs.Rmd", "save-package-inputs"), env)
+    eval(read_growth_chunk("02b_format_package_inputs.Rmd", "save-package-inputs"), env)
   }
-  eval(read_growth_chunk("02_format_package_inputs.Rmd", "package-format-functions"), env)
+  eval(read_growth_chunk("02b_format_package_inputs.Rmd", "package-format-functions"), env)
   export(data)
   previous_tz <- Sys.getenv("tz", unset = NA_character_)
   run <- env$run_growth_tracks(env$zero_growth_processors)
@@ -95,7 +95,7 @@ check_growth_comparison <- function() {
   write("", file.path(env$precleaned_dir, "precleaning_settings.csv"), append = TRUE)
   stale <- try(env$run_growth_tracks(env$zero_growth_processors), silent = TRUE)
   stopifnot(inherits(stale, "try-error"))
-  cat("Synthetic 02_ handoff, zero-growth/stem-cycle pairs, two-tree native outputs, timezone, plots, gap opt-in, and stale-input checks passed.\n")
+  cat("Synthetic 02b_ handoff, zero-growth/stem-cycle pairs, two-tree native outputs, timezone, plots, gap opt-in, and stale-input checks passed.\n")
 }
 
 check_growth_comparison()

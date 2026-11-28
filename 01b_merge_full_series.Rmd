@@ -76,7 +76,7 @@ if (any(!file.exists(file_info$path))) {
 }
 
 if (is.null(deployments)) {
-  stop("Set deployment_metadata_file in 00a_edit_settings.Rmd before running 01b_.")
+  stop("Set deployment_metadata_file in 00a_edit_site_settings.Rmd before running 01b_.")
 }
 
 known_serials <- unique(deployments$sensor_sn)

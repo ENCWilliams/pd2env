@@ -32,12 +32,12 @@ output:
 }
 </style>
 
-Review the traces and coverage tables, then choose which trunk and branch series to send to `02_` and the date range to use.
+Review the traces and coverage tables, then choose which trunk and branch series to send to `02b_` and the date range to use.
 
 # Set up the QC review in RStudio
 
 - **First review.** Run through the site-wide gap table, then [answer the two questions](#finish-qc-and-choose-the-study-data) and run the final save chunk.
-- **Full run.** **Run All** displays the review in RStudio. **Knit** produces an HTML report. Both use the series and dates saved in your private `02_edit_settings.Rmd`. Its starter defaults include all series and dates.
+- **Full run.** **Run All** displays the review in RStudio. **Knit** produces an HTML report. Both use the series and dates saved in your private `02a_edit_data_selection.Rmd`. Its starter defaults include all series and dates.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -446,11 +446,11 @@ timestamp_gaps$summary %>%
   knitr::kable(digits = 2, col.names = c("Series", "Gaps", "Missing slots", "Missing (%)", "Longest gap (slots)"))
 ```
 
-# Choose the data for `02_` {#finish-qc-and-choose-the-study-data}
+# Choose the data for `02b_` {#finish-qc-and-choose-the-study-data}
 
 ## Which series do you want to move forward with?
 
-Copy the list below into `process_series` in your private [02_edit_settings.Rmd](02_edit_settings.Rmd) and leave only the IDs you want. Use `NULL` for every series.
+Copy the list below into `process_series` in your private [02a_edit_data_selection.Rmd](02a_edit_data_selection.Rmd) and leave only the IDs you want. Use `NULL` for every series.
 
 ```{r show-available-series, echo=FALSE, comment=NA}
 dput(series_ids)
@@ -461,11 +461,11 @@ dput(series_ids)
 Set `process_period` in the same private file. Both endpoints are included and apply to every chosen series in the project clock (`r project_tz_entered`). Use explicit dates for the three-package comparison, or `NULL` to export all dates. Save the file, then run this chunk to load your answers.
 
 ```{r choose-processing-selection}
-load_local_settings(filename = "02_edit_settings.Rmd")
+load_local_settings(filename = "02a_edit_data_selection.Rmd")
 tibble::lst(process_series, process_period)
 ```
 
-Run the chunk below to save the chosen series. `02_` exports their readings within your date range. To change either answer later, edit the private settings file and rerun `01c_` and `02_`.
+Run the chunk below to save the chosen series. `02b_` exports their readings within your date range. To change either answer later, edit the private settings file and rerun `01c_` and `02b_`.
 
 ```{r save-reviewed-readings}
 selection <- package_input_selection(process_series, process_period, project_tz)
@@ -501,7 +501,7 @@ write_csv(
   file.path(precleaned_dir, "precleaning_settings.csv")
 )
 saveRDS(list(process_series = selection$series_ids, process_period = process_period), processing_selection_file)
-cat("Saved", nrow(precleaned), "readings from", n_distinct(precleaned$series_id), "series for 02_.\n")
+cat("Saved", nrow(precleaned), "readings from", n_distinct(precleaned$series_id), "series for 02b_.\n")
 knitr::kable(preclean_status, col.names = c("Series", "File", "Raw rows", "Flags excluded", "No measurement",
                                            "Retained rows", "Status", "Message"))
 ```

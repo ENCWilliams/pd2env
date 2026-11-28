@@ -13,7 +13,7 @@ read_chunk <- function(path, label) {
   end <- which(seq_along(lines) > start & lines == "```")[1L] - 1L
   parse(text = lines[start:end])
 }
-eval(read_chunk("02_format_package_inputs.Rmd", "package-format-functions"))
+eval(read_chunk("02b_format_package_inputs.Rmd", "package-format-functions"))
 
 check_formats <- function() {
   work <- tempfile("precleaning-")
@@ -96,7 +96,7 @@ check_formats <- function() {
   env$full_series_dir <- work
   env$deployments <- identity
   eval(read_chunk("01c_qaqc_precleaning.Rmd", "save-reviewed-readings"), envir = env)
-  eval(read_chunk("02_format_package_inputs.Rmd", "save-package-inputs"), envir = env)
+  eval(read_chunk("02b_format_package_inputs.Rmd", "save-package-inputs"), envir = env)
   eval(read_chunk("03a_treenetproc.Rmd", "setup-directories-define-names"), envir = env)
   stopifnot(identical(env$l0_data, expected_long))
   settings_path <- file.path(env$precleaned_dir, "precleaning_settings.csv")

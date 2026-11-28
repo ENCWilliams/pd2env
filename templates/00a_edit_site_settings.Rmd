@@ -1,5 +1,5 @@
 ---
-title: "Stage 00a: Edit Project Settings"
+title: "Stage 00a: Edit Site Settings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output: html_document
@@ -9,7 +9,7 @@ This stage is where you customize settings that are specific to your project, si
 
 **How to run this stage in RStudio**
 
-**Edit and save the private `00a_edit_settings.Rmd` in the project root for the site you are processing.** Opening `pd2env.Rproj` creates that file from the public starter in `templates/` if the private copy is missing. Git ignores the private copy so that site details, paths and processing choices stay local.
+**Edit and save the private `00a_edit_site_settings.Rmd` in the project root for the site you are processing.** Opening `pd2env.Rproj` creates that file from the public starter in `templates/` if the private copy is missing. Git ignores the private copy so that site details, paths and processing choices stay local.
 
 Click **Save** when you finish editing this file, but you can skip both **Knit** and **Run All** here. Open and run `00b_load_and_check_settings.Rmd` to check the saved values before processing. Each later stage also loads and checks them when run from the top.
 
@@ -23,7 +23,7 @@ Each run of the code in this workflow can process data from one physical site. R
 
 `site_id` is a label you choose for the physical site represented by this run, for example "Trial Plot - East". *Your input here is required for deployment metadata and `05_`; there is no default value.*
 
-Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in pre-cleaned observations. It is also saved with package-input settings (`02_`), export metadata (`03a_`) and merge metadata (`05_`). Use the same site_id each time you process a given site. For example, before 05_ merges a saved dendrometer export with weather data, it checks that the export’s site label matches the `site_id` in this file. If the labels differ, the merge stops.
+Setup adds the `site_id` to deployment metadata, `01b_` carries it into manifests, and `01c_` includes it in pre-cleaned observations. It is also saved with package-input settings (`02b_`), export metadata (`03a_`) and merge metadata (`05_`). Use the same site_id each time you process a given site. For example, before 05_ merges a saved dendrometer export with weather data, it checks that the export’s site label matches the `site_id` in this file. If the labels differ, the merge stops.
 
 ```{r site-identifier}
 site_id <- NULL
@@ -227,10 +227,10 @@ Each notebook from `00b_` through `05_` also has a `code_folding` setting at the
 - **`00b_load_and_check_settings.Rmd`** loads and checks the settings you saved in `00a_`.
 - **`01a_resolve_same_date_duplicates.Rmd`** uses the `review-saved-cases` chunk in RStudio to confirm a sensor’s identity or choose which export to keep or exclude when a case needs review.
 - **`01b_merge_full_series.Rmd`** uses the error flags and deployment settings you chose in `00a_`.
-- **`01c_qaqc_precleaning.Rmd`** — After reviewing the site-wide traces and gap summary, choose `process_series` and `process_period` in your private `02_edit_settings.Rmd`.
-- **`02_format_package_inputs.Rmd`** — `package_outputs` in the same private `02_edit_settings.Rmd` selects which input formats to write.
-- **`03a_treenetproc.Rmd`** — Use private `03_edit_settings.Rmd`. `tol_jump`, `tol_out`, `lowtemp`, `frost_thr` and `interpol` control L2 cleaning. `grow_seas_tol` sets the threshold for season timing. `plot_l1_diagnostics` controls alignment plots, `review_tree`, `review_year` and `review_months` select cleaning close-ups, and `plot_years` selects the years shown in summary figures.
-- **`03b_dendRoAnalyst.Rmd`** — Use `fill_dendroanalyst_gaps` in private `03_edit_settings.Rmd`. This enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
-- **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` in private `03_edit_settings.Rmd` defaults to `TRUE`. Gapped series go through `fill_gaps()` with native defaults before stem-cycle phase detection.
+- **`01c_qaqc_precleaning.Rmd`** — After reviewing the site-wide traces and gap summary, choose `process_series` and `process_period` in your private `02a_edit_data_selection.Rmd`.
+- **`02b_format_package_inputs.Rmd`** — `package_outputs` in the same private `02a_edit_data_selection.Rmd` selects which input formats to write.
+- **`03a_treenetproc.Rmd`** — Use private `02c_edit_package_settings.Rmd`. `tol_jump`, `tol_out`, `lowtemp`, `frost_thr` and `interpol` control L2 cleaning. `grow_seas_tol` sets the threshold for season timing. `plot_l1_diagnostics` controls alignment plots, `review_tree`, `review_year` and `review_months` select cleaning close-ups, and `plot_years` selects the years shown in summary figures.
+- **`03b_dendRoAnalyst.Rmd`** — Use `fill_dendroanalyst_gaps` in private `02c_edit_package_settings.Rmd`. This enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
+- **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` in private `02c_edit_package_settings.Rmd` defaults to `TRUE`. Gapped series go through `fill_gaps()` with native defaults before stem-cycle phase detection.
 - **`04_compare_growth.Rmd`** — `stem_cycle_zoom_period` in private `04_edit_settings.Rmd` selects the dates shown in the stem-cycle close-up.
 - **`05_merge_environmental_data.Rmd`** — Use private `05_edit_settings.Rmd`. `merge_reso` sets the spacing between dendrometer points in minutes, `fluxnet_columns` selects the tower columns to keep, and `merge_period` selects the dates to merge.

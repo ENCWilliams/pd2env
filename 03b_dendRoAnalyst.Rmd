@@ -7,18 +7,18 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Run `02_` to export dendRoAnalyst inputs for your chosen series and period. [Run order](README.md#choose-what-to-run-next)
+Run `02b_` to export dendRoAnalyst inputs for your chosen series and period. [Run order](README.md#choose-what-to-run-next)
 
 **How to run this stage in RStudio**
 
-- After editing and saving your private `03_edit_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04_`.
+- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04_`.
 - For [tower weather by phase](#phase-weather), run `setup`, then run the chunks in that section in order using the saved phase results. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
 
 [dendRoAnalyst package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
 
 | Part | Native functions and role |
 |---|---|
-| Input preparation and gap review | Independent `02_` input; `dm.na.interpolation()` checks the time grid and optionally fills gaps |
+| Input preparation and gap review | Independent `02b_` input; `dm.na.interpolation()` checks the time grid and optionally fills gaps |
 | Zero-growth processing | `phase.zg()` separates growth and water-deficit phases |
 | Stem-cycle processing | `phase.sc()` identifies cycles and reports the magnitude of each phase |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, write files and plot the selected quantity |
@@ -37,10 +37,10 @@ source(here("helpers_growth_processing.R"))
 
 ## Load the gap-filling setting {#choose-whether-dendroanalyst-fills-gaps}
 
-This chunk loads the saved gap-filling choice for both methods. [03_edit_settings.Rmd](03_edit_settings.Rmd)
+This chunk loads the saved gap-filling choice for both methods. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
 
 ```{r dendroanalyst-gap-setting}
-load_local_settings(settings = c("fill_dendroanalyst_gaps"), filename = "03_edit_settings.Rmd")
+load_local_settings(settings = c("fill_dendroanalyst_gaps"), filename = "02c_edit_package_settings.Rmd")
 ```
 
 ```{r settings-used-here}
@@ -51,7 +51,7 @@ tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
 
 # Zero-growth and stem-cycle processing
 
-This stage reads the `02_` RDS and passes its `Time` values directly to `dm.na.interpolation()`. They are already R date-times (`POSIXct`) in the project’s fixed time zone, so dendRoAnalyst can use the original instants directly.
+This stage reads the `02b_` RDS and passes its `Time` values directly to `dm.na.interpolation()`. They are already R date-times (`POSIXct`) in the project’s fixed time zone, so dendRoAnalyst can use the original instants directly.
 
 `dm.na.interpolation()` adds any missing timestamps at the point dendrometer recording interval for each series. Each method runs independently so a failure in one leaves the other method’s outcome available. Native jump adjustment is demonstrated separately at the end.
 
@@ -450,7 +450,7 @@ plot(analyst_demo_coherence)
 
 ## Import tools and interactive application
 
-The independent `02_` bundle supplies this route's measurements. For separate demonstrations, `read.dendrometer()` imports external files, `reso_dm()` checks resolution, and `dendro.truncate()` or `dendro.resample()` changes the selected record or its time spacing. Such changes are not applied to the pipeline here. The optional Shiny application requires its suggested packages and remains an interactive session that the user starts and stops.
+The independent `02b_` bundle supplies this route's measurements. For separate demonstrations, `read.dendrometer()` imports external files, `reso_dm()` checks resolution, and `dendro.truncate()` or `dendro.resample()` changes the selected record or its time spacing. Such changes are not applied to the pipeline here. The optional Shiny application requires its suggested packages and remains an interactive session that the user starts and stops.
 
 ```{r demo-interactive-application, eval=FALSE}
 dendRoAnalyst::dendroanalyst(working_dir = here::here("03_dendRoAnalyst_output"))
