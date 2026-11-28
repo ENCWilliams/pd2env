@@ -9,12 +9,12 @@ The main workflow ends in `04_`, which compares saved zero-growth and stem-cycle
 Install R 4.5.2 and RStudio Desktop if you need them. Start each full run in a fresh R session.
 
 1. On the project's GitHub page, click **Code → Download ZIP**. Extract the ZIP file to a folder on your computer.
-2. In the extracted folder, double-click `pd2env.Rproj` to open the project in RStudio, then [restore the packages](#r-package-environment). Startup creates private settings files from the [site starter](templates/00a_edit_settings.Rmd) and [package-input starter](templates/02_edit_settings.Rmd) when needed.
+2. In the extracted folder, double-click `pd2env.Rproj` to open the project in RStudio, then [restore the packages](#r-package-environment). Startup creates missing private settings files from the [public starters](templates/).
 3. Put original TOMST `data_` files and supporting download records under the same `raw_dendro_dir` parent; subfolders are searched recursively. Fill a private copy of the [deployment CSV template](templates/deployment_metadata.csv).
 4. Edit and save the private `00a_edit_settings.Rmd`, then run [00b Load and Check Settings](00b_load_and_check_settings.Rmd). You do not need to knit `00a_`.
 5. Run the shared stages in order, review their results, then choose a processing route. Stop after `02_` if you only need package inputs.
 
-Keep private inputs under ignored `data/` or outside the repository. Both private settings files, the default correction registry and generated outputs are ignored; the generic starters are shared.
+Keep private inputs under ignored `data/` or outside the repository. The private settings files, the default correction registry and generated outputs are ignored; the generic starters are shared.
 
 Each stage opens with instructions for running it in RStudio. In `00b_` through `05_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
 
@@ -46,7 +46,7 @@ Stages create their output folders automatically. See [generated folders and con
 
 ## Choose what to run next
 
-After the site-wide `01c_` review, save your series, dates and package formats in the private `02_edit_settings.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Choose gap filling separately at the top of `03b_` and `03c_` after reviewing the observed gaps. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
+After the site-wide `01c_` review, save your series, dates and package formats in the private `02_edit_settings.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04_` includes a shorter stem-cycle view. Save package processing and review choices in `03_edit_settings.Rmd`, comparison figure choices in `04_edit_settings.Rmd` and merge choices in `05_edit_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
 
 | Route | Notebook and result |
 |---|---|

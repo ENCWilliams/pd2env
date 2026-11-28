@@ -87,10 +87,10 @@ Project-defined R names use lowercase. Checkpoint format version 3 records that 
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04_` if using the comparison. |
-| L2 cleaning settings in `03a_` | Run `treenetproc-settings`, then resume at cleaning and review. Recheck corrections against the new L2. Rerun `04_` to compare the newly reviewed results. |
-| Season threshold (`grow_seas_tol`) in `03a_` | Run `treenetproc-settings`, then the export and season timing section to refresh the metadata and season estimates. |
+| L2 cleaning settings in `03_edit_settings.Rmd` | Run `treenetproc-settings`, then resume at cleaning and review. Recheck corrections against the new L2. Rerun `04_` to compare the newly reviewed results. |
+| Season threshold (`grow_seas_tol`) in `03_edit_settings.Rmd` | Run `treenetproc-settings`, then the export and season timing section to refresh the metadata and season estimates. |
 | Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04_` for the comparison. For `05_`, also refresh the `03a_` combined export. |
-| `fill_dendroanalyst_gaps` in `03b_` or `fill_dendrometer_gaps` in `03c_` | Rerun the package notebook whose setting changed, then `04_` if comparing results. |
+| `fill_dendroanalyst_gaps` or `fill_dendrometer_gaps` in `03_edit_settings.Rmd` | Rerun the package notebook whose setting changed, then `04_` if comparing results. |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
 | FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05_` for a new reviewed merge. |
 | `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05_`, using the current reviewed dendrometer export |

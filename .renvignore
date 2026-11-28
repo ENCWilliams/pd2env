@@ -1,4 +1,4 @@
-# Scan public workflow sources and the settings starter; exclude private settings and generated outputs. Extend this allowlist when adding another source location.
+# Scan public workflow sources and settings starters; exclude private settings and generated outputs. Extend this allowlist when adding another source location.
 /*
 !/00b_*.Rmd
 !/01*.Rmd
@@ -12,6 +12,12 @@
 /templates/*
 !/templates/00a_edit_settings.Rmd
 !/templates/02_edit_settings.Rmd
+!/templates/03_edit_settings.Rmd
+!/templates/04_edit_settings.Rmd
+!/templates/05_edit_settings.Rmd
 /00a_edit_settings.Rmd
 /02_edit_settings.Rmd
+/03_edit_settings.Rmd
+/04_edit_settings.Rmd
+/05_edit_settings.Rmd
 /00a_project_settings.Rmd

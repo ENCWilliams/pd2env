@@ -11,7 +11,7 @@ Save `process_period` at the end of `01c_` before exporting dendrometeR inputs i
 
 **How to run this stage in RStudio**
 
-- Once you have chosen the gap-filling setting below, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. Choose **Run All** to inspect the detected phases in your current R session. Both save the package results for `04_`.
+- After editing and saving your private `03_edit_settings.Rmd`, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. Choose **Run All** to inspect the detected phases in your current R session. Both save the package results for `04_`.
 - For the [tower precipitation view](#precipitation-context), run `setup`, then run the chunks in that section in order using the saved observations and phases. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
 
 [dendrometeR package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
@@ -37,12 +37,12 @@ out_dir <- here("03_dendrometeR_output")
 
 ## Choose whether dendrometeR fills gaps
 
-By default, `03c_` calls `fill_gaps()` with the package defaults (`Hz = 0.01`, `season = FALSE`) when a series has missing displacement readings between observations. A gap-free series goes directly to `phase_def()`. Set `fill_dendrometer_gaps <- FALSE` to skip gapped series and record them for review.
+By default, `03c_` calls `fill_gaps()` with the package defaults (`Hz = 0.01`, `season = FALSE`) when a series has missing displacement readings between observations. A gap-free series goes directly to `phase_def()`. Set `fill_dendrometer_gaps` in your private [03_edit_settings.Rmd](03_edit_settings.Rmd). Use `FALSE` to skip gapped series and record them for review.
 
 The function has no cutoff for the length of an individual gap. Across a long outage, estimated peaks and troughs can change the timing and magnitude of phase-3 increments. Version 1.1.1 has raised an error during filling in project runs. Check `processing_status.csv` for each series. [dendrometeR gap filling](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
 
 ```{r dendrometer-gap-setting}
-fill_dendrometer_gaps <- TRUE
+load_local_settings(settings = c("fill_dendrometer_gaps"), filename = "03_edit_settings.Rmd")
 ```
 
 ```{r settings-used-here}

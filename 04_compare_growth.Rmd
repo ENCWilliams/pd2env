@@ -9,7 +9,7 @@ Run `03a_`, `03b_` and `03c_` on the same series and period. This final stage co
 
 **How to run this stage in RStudio**
 
-Choose **Knit** to build the comparisons in a fresh R session and save an HTML report. Choose **Run All** if you want to explore the comparisons in your current R session. Both write the comparison tables and figures. To try a different stem-cycle close-up after **Run All**, change the dates under **Choose the stem-cycle close-up** and rerun just the window and plot chunks.
+Choose **Knit** to build the comparisons in a fresh R session and save an HTML report. Choose **Run All** if you want to explore the comparisons in your current R session. Both write the comparison tables and figures. To try a different stem-cycle close-up after **Run All**, edit and save your private `04_edit_settings.Rmd`, then rerun the window and plot chunks.
 
 ```{r setup, message=FALSE}
 library(here)
@@ -208,10 +208,10 @@ ggplot2::ggsave(file.path(out_dir, "stem_cycle", "growth_comparison.png"), p_ste
 
 ## Choose the stem-cycle close-up
 
-The close-up shows saved phase-3 increments by their end times. Leave `stem_cycle_zoom_period` as `NULL` for up to seven days around the earliest increment, or the opening week if there are no increments. To choose a window, enter two inclusive local timestamps within `process_period`, for example `c("2030-06-10 00:00:00", "2030-06-15 23:59:59")`. After editing, rerun this chunk and the plot below.
+The close-up shows saved phase-3 increments by their end times. Set `stem_cycle_zoom_period` in your private [04_edit_settings.Rmd](04_edit_settings.Rmd). `NULL` shows up to seven days around the earliest increment, or the opening week if there are no increments. To choose a window, enter two inclusive local timestamps within `process_period`. Save the settings, then rerun this chunk and the plot below.
 
 ```{r stem-cycle-window}
-stem_cycle_zoom_period <- NULL
+load_local_settings(filename = "04_edit_settings.Rmd")
 batch_bounds <- as.POSIXct(stem_cycle$settings$period, tz = project_tz)
 if (is.null(stem_cycle_zoom_period)) {
   events <- stem_cycle$comparison |>

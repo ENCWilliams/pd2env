@@ -1,0 +1,22 @@
+---
+title: "Environmental merge settings"
+output: html_document
+---
+
+Edit and save your private project-root copy of this file before running the optional environmental merge in `05_`. Editing and saving is sufficient. The FLUXNET input path, project clock and interval anchor come from `00a_`.
+
+# Optional Settings with Defaults - User Can Edit
+
+## Point spacing, columns and dates
+
+`merge_reso` selects existing dendrometer boundary points at 30- or 60-minute spacing. The default is 30 minutes.
+
+Leave `fluxnet_columns` as `NULL` for all source tower columns, or enter column names such as `c("TA_F", "TA_F_QC")`. Both interval boundaries are included automatically.
+
+Leave `merge_period` as `NULL` for the full available record. Enter two inclusive local timestamps such as `c("2030-06-01 00:00:00", "2030-06-30 23:59:59")` to limit the merge. This choice is independent of `process_period`.
+
+```{r merge-settings}
+merge_reso <- 30
+fluxnet_columns <- NULL
+merge_period <- NULL
+```

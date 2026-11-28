@@ -1,0 +1,16 @@
+---
+title: "Comparison figure settings"
+output: html_document
+---
+
+Edit and save your private project-root copy of this file before building the comparison figures in `04_`. Editing and saving is sufficient.
+
+# Optional Settings with Defaults - User Can Edit
+
+## Stem-cycle close-up
+
+Leave `stem_cycle_zoom_period` as `NULL` to show up to seven days around the earliest increment, or the opening week when there are no increments. Enter two inclusive local timestamps inside the shared processing period to choose the display window, for example `c("2030-06-10 00:00:00", "2030-06-15 23:59:59")`. After saving, rerun the window and plot chunks in `04_`.
+
+```{r stem-cycle-window}
+stem_cycle_zoom_period <- NULL
+```

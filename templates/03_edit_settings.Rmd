@@ -1,0 +1,60 @@
+---
+title: "Package processing and review settings"
+output: html_document
+---
+
+Edit and save your private project-root copy of this file before running the package routes. Editing and saving is sufficient. `03a_`, `03b_` and `03c_` load the settings they use and display them beside the relevant steps.
+
+# Optional Settings with Defaults - User Can Edit
+
+## treenetproc cleaning and season timing
+
+`tol_jump` and `tol_out` are the jump and outlier multipliers. `lowtemp` sets the frost temperature threshold in °C using sensor T1. `frost_thr` scales the outlier threshold during frost.
+
+Leave `interpol` as `NULL` for native L2 gap filling, use `0` to disable it, or enter a positive cutoff in minutes. Review the gap-length explanation in `03a_` before changing it.
+
+`grow_seas_tol` sets the fraction of annual growth used for season timing. The default `0.20` uses the 20% and 80% thresholds for the start and end.
+
+```{r treenetproc-settings}
+tol_jump <- 50
+tol_out <- 10
+lowtemp <- 5
+frost_thr <- 5
+interpol <- NULL
+grow_seas_tol <- 0.20
+```
+
+## treenetproc diagnostic and summary plots
+
+Leave `plot_l1_diagnostics` as `TRUE` to show the native L1 diagnostic plots. Set it to `FALSE` to skip those plots. `plot_years <- NULL` shows all years in the summary figures. Enter years such as `c(2030, 2031)` for a subset. The seasonal view uses `focus_doy_window` from `00a_`.
+
+```{r treenetproc-figures}
+plot_l1_diagnostics <- TRUE
+plot_years <- NULL
+```
+
+## treenetproc cleaning close-ups
+
+Enter one tree/organ ID, a calendar year and optional months, for example `review_tree <- "tree_01t"`, `review_year <- 2030` and `review_months <- c(6, 7)`. The defaults skip close-ups. An empty `review_months` shows just the selected year. After saving, rerun the review chunks in `03a_`.
+
+```{r treenetproc-review}
+review_tree <- NULL
+review_year <- NULL
+review_months <- integer()
+```
+
+## dendRoAnalyst gap filling
+
+The default `FALSE` leaves missing displacement readings for review. Set `fill_dendroanalyst_gaps` to `TRUE` to attempt the package's spline interpolation before the zero-growth and stem-cycle methods. Review gap lengths and season coverage in `03b_` before enabling it.
+
+```{r dendroanalyst-gap-setting}
+fill_dendroanalyst_gaps <- FALSE
+```
+
+## dendrometeR gap filling
+
+The default `TRUE` attempts native `fill_gaps()` on series with internal missing displacement readings before phase detection. Set `fill_dendrometer_gaps` to `FALSE` to skip those series. Review the native limitations and each series' outcome in `03c_`.
+
+```{r dendrometer-gap-setting}
+fill_dendrometer_gaps <- TRUE
+```

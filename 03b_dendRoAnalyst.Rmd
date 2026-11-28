@@ -11,7 +11,7 @@ Save `process_period` at the end of `01c_` before exporting `dendRoAnalyst` inpu
 
 **How to run this stage in RStudio**
 
-- Once you have chosen the gap-filling setting below, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04_`.
+- After editing and saving your private `03_edit_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04_`.
 - For [tower weather by phase](#phase-weather), run `setup`, then run the chunks in that section in order using the saved phase results. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
 
 [dendRoAnalyst package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
@@ -37,12 +37,12 @@ source(here("helpers_growth_processing.R"))
 
 ## Choose whether dendRoAnalyst fills gaps
 
-Leave `fill_dendroanalyst_gaps` as `FALSE` to keep missing readings on the instrument grid. If a series has an internal gap, pd2env records a gap-review outcome for that series and skips its phase calculation. Gap-free series can proceed.
+Set `fill_dendroanalyst_gaps` in your private [03_edit_settings.Rmd](03_edit_settings.Rmd). The default `FALSE` keeps missing readings on the instrument grid. If a series has an internal gap, pd2env records a gap-review outcome for that series and skips its phase calculation. Gap-free series can proceed.
 
 Set it to `TRUE` to use the default spline interpolation in `dm.na.interpolation()` before both the zero-growth and stem-cycle calculations. A high or low point estimated inside a gap can change the running maximum, phase boundaries or increment magnitude. Check the gap lengths in `01c_`, particularly across winter or a long outage. The package can attempt to fill a long gap even when its shape is poorly supported by observations. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
 
 ```{r dendroanalyst-gap-setting}
-fill_dendroanalyst_gaps <- FALSE
+load_local_settings(settings = c("fill_dendroanalyst_gaps"), filename = "03_edit_settings.Rmd")
 ```
 
 ```{r settings-used-here}
