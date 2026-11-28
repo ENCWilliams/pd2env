@@ -13,7 +13,7 @@ This stage runs the reviewed treenetproc route from the independent `02b_` input
 
 **How to run this stage in RStudio**
 
-- **For a first review**, run the chunks in order and pause at [Screen all series](#screen-all-series) to compare the aligned and cleaned readings. If a correction is needed, run `edit-corrections` and `save-corrections` under **Record corrections** before continuing to the corrected export.
+- **For a first review**, run the chunks in order and pause at [Screen all series](#screen-all-series) to compare the aligned and cleaned readings. Continue through [manual corrections](#manual-corrections) to save the reviewed files for export.
 - **After review**, choose **Knit** to rerun processing in a fresh R session and save the HTML report. Choose **Run All** for a full run in your current R session. Both use the saved correction registry and write the exports. The correction editor, optional diagnostics and package demonstrations are available as individual chunks.
 - **To revisit saved results**, run `setup` and `treenetproc-settings`, then the file-loading chunks for the section you need. You can review those files without repeating alignment or cleaning.
 
@@ -45,26 +45,17 @@ source(here("helpers_figures.R"))
 source(here("helpers_dendro_review.R"))
 ```
 
-# treenetproc processing settings
+# Settings for this run
 
-Choose and save the treenetproc options in your private settings file. This chunk loads and displays the cleaning and season settings. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
+Review the study selection and alignment interval, then check the loaded cleaning and season settings. A `NULL` series selection uses all exported series. Edit package options in your private [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd).
 
 ```{r treenetproc-settings}
 load_local_settings(filename = "02c_edit_package_settings.Rmd")
-tibble::lst(tol_jump, tol_out, lowtemp, frost_thr, interpol, grow_seas_tol)
+tibble::lst(site_id, process_series, process_period, project_tz = project_tz_entered, reso,
+            tol_jump, tol_out, lowtemp, frost_thr, interpol, grow_seas_tol)
 ```
 
 # Time alignment (L0 to L1) {#time-alignment}
-
-## Settings used here
-
-These are the `00a_` settings for reading the selected inputs and aligning them. The diagnostic plot choice is shown in the plotting chunk.
-
-```{r l1-settings}
-tibble::lst(precleaned_dir, package_input_dir, l1_dir,
-            site_id, errflag_keep, process_series, process_period,
-            project_tz = project_tz_entered, reso, report_prefix, add_date_suffix)
-```
 
 ## Read treenetproc inputs
 
@@ -184,17 +175,6 @@ The L2 frost screen uses each series’ aligned T1. If treenetproc drops a missi
 
 # Cleaning and review (L1 to L2) {#cleaning-and-review}
 
-## Settings used here
-
-Check the cleaning values from `treenetproc-settings` before rebuilding L2. Choose a series for a closer look after screening the full records below.
-
-```{r l2-settings}
-tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
-            site_id, errflag_keep, process_series, process_period,
-            project_tz = project_tz_entered, reso, tol_jump, tol_out, lowtemp, frost_thr, interpol,
-            report_prefix, add_date_suffix)
-```
-
 ## Find saved L1 files
 
 Use the series listed in the `02b_` export to find their saved L1 files. This keeps older series in the same folder out of the current run.
@@ -205,7 +185,6 @@ l1_files <- treenetproc_stage_files(l1_dir, "_L1.rds")
 l2_tree_ids <- str_remove(basename(l1_files), "_L1[.]rds$")
 
 print(paste("Found", length(l1_files), "L1 file(s) in", l1_dir))
-print(paste("Series:", paste(l2_tree_ids, collapse = ", ")))
 
 if (length(l1_files) == 0) {
   stop("No L1 files found. Run the time-alignment section first.")
@@ -216,7 +195,21 @@ if (length(l1_files) == 0) {
 
 Rebuild all series after L1 or cleaning settings change. To review saved L2, comment out `rebuild_l2()`.
 
-treenetproc’s `proc_dendro_L2()` detects outliers and jumps and calculates growth and tree water deficit. The project runs it per series and lists how many values the package changed or filled.
+treenetproc’s `proc_dendro_L2()` detects outliers and jumps and calculates growth and tree water deficit. The L2 status table has one row per series.
+
+| Column | Meaning |
+|---|---|
+| `tree_id` | Tree and organ series ID. |
+| `status` | `ok` if the L2 result was saved or `failed` if an error occurred. |
+| `rows` | Number of timestamps in L2, including those with missing displacement. |
+| `n_changes` | Timestamps with a recorded L2 flag, counted once each. |
+| `n_out` | Timestamps flagged as outliers. |
+| `n_jump` | Timestamps with a jump flag. |
+| `n_fill` | Timestamps filled by L2 interpolation. |
+| `na_value` | Timestamps whose displacement is still missing after L2 cleaning and filling. |
+| `message` | Error text for a failed series. |
+
+A timestamp can count in several flag columns. For example, a reading removed as an outlier and then interpolated counts in both `n_out` and `n_fill` and once in `n_changes`.
 
 ```{r proc-l2}
 rebuild_l2 <- function() {
@@ -368,9 +361,24 @@ withr::with_options(list(warn = getOption("warn")), {
 })
 ```
 
+# Manual corrections (L2 to corrected L2) {#manual-corrections}
+
+## Choose a correction
+
+Review saved L1 and L2 in the [cleaning and review section](#cleaning-and-review). Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
+
+| Finding | Action |
+|---|---|
+| Plausible signal or uncertain evidence | Record the decision in local notes |
+| Invalid readings in a bounded interval | `delete` replaces readings with missing values |
+| Confirmed lasting offset | `force` shifts values from the selected step onward |
+| Automatic correction to undo | Document a separate native `reverse` call using the current correction ID |
+
+For `force`, choose a search start just before the step. The package selects the largest absolute change between retained, non-interpolated readings in the next five days. Both ends of the search window must exist on the saved `r reso`-minute grid. Review the full window before applying the shift. Correction IDs can change after reprocessing.
+
 ## Record corrections
 
-Run `prepare-correction-file` to see the private CSV path from `00a_`. On first use it copies the five-column header from the [correction template](templates/dendro_corrections.csv). An existing file is ready to edit as it stands.
+`prepare-correction-file` shows the private CSV path set in `00a_`. If the file is missing, the chunk copies the [five-column template](templates/dendro_corrections.csv). A header-only file gives you a run with zero manual actions.
 
 ```{r prepare-correction-file}
 if (!file.exists(corrections_csv)) {
@@ -382,7 +390,19 @@ if (!file.exists(corrections_csv)) {
 cat("Correction file:", corrections_csv, "\n")
 ```
 
-To enter a decision in RStudio, run `edit-corrections` manually. Use one row per approved action and the five existing column names. Enter the exact series ID, `delete` or `force`, the timestamp(s) on the `r reso`-minute grid in `r project_tz_entered`, and your reason. A series needing no correction needs no row. [Actions, fields and examples](#manual-corrections)
+If you need a correction, add one row per approved action using the existing column names, the exact lowercase series ID, `delete` or `force`, and the evidence in `reason`. Limit the registry to the current series and dates, and review it again after changes to the processed record.
+
+Write timestamps as `YYYY-MM-DD HH:MM:SS` in `r project_tz_entered` on the `r reso`-minute grid. A `delete` includes both endpoints. To delete a full day, use `00:00:00` through `r sprintf("%02d:%02d:00", (1440 - reso) %/% 60, (1440 - reso) %% 60)`. Leave `date_end` empty for `force`.
+
+### Synthetic examples
+
+```csv
+series,type,date_start,date_end,reason
+tree_01t,delete,2030-06-01 12:00:00,2030-06-01 14:00:00,"Field log records sensor handling during this interval"
+tree_02t,force,2030-06-02 09:00:00,,"Field log records a lasting position shift within the search window"
+```
+
+Edit the CSV directly or run `edit-corrections` in RStudio. Close the editor, check the printed draft, then run `save-corrections` to write it. To start over from the saved file, run `edit-corrections` again. Knit skips both editor chunks.
 
 ```{r edit-corrections, eval=FALSE}
 registry_version <- tools::md5sum(corrections_csv)
@@ -392,8 +412,6 @@ correction_draft <- NULL
 correction_draft <- utils::edit(as.data.frame(saved_corrections), edit.row.names = FALSE)
 print(correction_draft)
 ```
-
-Close the table editor and check the printed draft. Run `save-corrections` to save it, or run `edit-corrections` again to start from the file on disk. You can also edit and save the CSV directly. Knitting skips both manual chunks.
 
 ```{r save-corrections, eval=FALSE}
 if (is.null(correction_draft) || !identical(names(correction_draft), names(saved_corrections))) {
@@ -412,52 +430,9 @@ tryCatch({
 cat("Saved", nrow(correction_draft), "approved correction row(s) to", corrections_csv, "\n")
 ```
 
-Continue with [Read the registry](#read-the-registry) after setting up the correction directories below. Reload the CSV and check the displayed rows before running `apply-corrections`. A header-only CSV records zero actions.
+## Read the registry
 
-# Manual corrections (L2 to corrected L2) {#manual-corrections}
-
-## Settings used here
-
-Check the correction file and selected inputs from `00a_` before applying a correction.
-
-```{r correction-settings}
-tibble::lst(corrections_csv, l1_dir, l2_dir, l2_corr_dir,
-            site_id, project_tz = project_tz_entered, reso, process_series, process_period,
-            precleaned_dir, package_input_dir, errflag_keep, report_prefix, add_date_suffix)
-```
-
-## Choose a correction
-
-Review saved L1 and L2 in the [cleaning and review section](#cleaning-and-review). Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
-
-| Finding | Action |
-|---|---|
-| Plausible signal or uncertain evidence | Record the decision in local notes |
-| Invalid readings in a bounded interval | `delete` replaces readings with missing values |
-| Confirmed lasting offset | `force` shifts values from the selected step onward |
-| Automatic correction to undo | Document a separate native `reverse` call using the current correction ID |
-
-For `force`, choose a search start just before the step. The package selects the largest absolute change between retained, non-interpolated readings in the next five days. The start and end of that window must exist on the saved `r reso`-minute grid. Review the full window before applying the shift.
-
-## Corrections registry
-
-Use the ignored `corrections_csv` configured in `00a_`. Add one approved action per row. Use exact lowercase series IDs and record the evidence in `reason`. [Header-only template](templates/dendro_corrections.csv)
-
-For a subset run, use a registry limited to the selected series and period. Corrections reference the current processed record and must be reviewed after changing it.
-
-Write timestamps as `YYYY-MM-DD HH:MM:SS` in `r project_tz_entered` on the `r reso`-minute grid. A `delete` includes both endpoints. To delete a full day, use `00:00:00` through `r sprintf("%02d:%02d:00", (1440 - reso) %/% 60, (1440 - reso) %% 60)`. Leave `date_end` empty for `force`.
-
-### Synthetic examples
-
-```csv
-series,type,date_start,date_end,reason
-tree_01t,delete,2030-06-01 12:00:00,2030-06-01 14:00:00,"Field log records sensor handling during this interval"
-tree_02t,force,2030-06-02 09:00:00,,"Field log records a lasting position shift within the search window"
-```
-
-Correction IDs can change after reprocessing. Review changes that remain in L2 separately from the readings the package already removed.
-
-Find the L2 files for the current selection and prepare a separate folder for the reviewed copies. This keeps the automatic L2 result available for comparison.
+`correction-directories` finds the saved L2 files for the current series and prepares a separate output folder. Run `read-corrections` after each save to check and display the actions before applying them.
 
 ```{r correction-directories}
 dir.create(l2_corr_dir, showWarnings = FALSE, recursive = TRUE)
@@ -469,18 +444,13 @@ if (length(l2_files) == 0) {
   stop("No L2 files found. Run the cleaning and review section first.")
 }
 
-print(paste("Found", length(l2_files), "L2 file(s). Series:",
-            paste(correction_tree_ids, collapse = ", ")))
+print(paste("Found", length(l2_files), "L2 file(s) in", l2_dir))
 ```
-
-## Read the registry
-
-Run `read-corrections` after each save. This chunk reads the CSV from disk, checks the actions against the selected series and displays the rows that `apply-corrections` will use.
 
 ```{r read-corrections}
 loaded_registry_version <- NULL
 if (!file.exists(corrections_csv)) {
-  stop("Missing correction file. Run prepare-correction-file in the cleaning and review section.")
+  stop("Missing correction file. Run prepare-correction-file under Record corrections.")
 }
 
 registry_at_read <- tools::md5sum(corrections_csv)
@@ -586,7 +556,7 @@ cat("Wrote", basename(p), "to", l2_corr_dir, "\n")
 cat("Wrote", sum(corr_status$status != "failed"), "corrected L2 file(s) to", l2_corr_dir, "\n")
 ```
 
-Reruns start from the original L2. After editing the CSV, rerun the registry and correction chunks, then review the status and native plots. The output flags include `fjump`, `del`, and `rev` for manual actions.
+Reruns start from the original L2. Use the status table and native plots to review the results. The output flags include `fjump`, `del`, and `rev` for manual actions.
 
 ## Read the reviewed history across years
 
@@ -597,7 +567,6 @@ This project figure uses all timestamps in each successfully reviewed L2 file, i
 ```{r reviewed-history, fig.width=10, fig.height=7, fig.keep="high"}
 history_batch <- read_growth_source(file.path(l2_corr_dir, "reviewed_batch.rds"), "03a_ corrections")
 history_files <- reviewed_l2_files(history_batch, l2_corr_dir)
-print(history_batch$status[c("tree_id", "status")])
 for (i in seq_len(nrow(history_files))) {
   id <- history_files$tree_id[i]
   history_plot <- plot_reviewed_history(read_stage_rds(history_files$path[i]), id,
@@ -616,17 +585,6 @@ When accepted, continue to [season timing, export and figures](#season-timing-ex
 theme_set(theme_paper())
 ```
 
-## Settings used here
-
-Check the export settings and the season threshold from `treenetproc-settings`. Choose the years to display beside the TWD and growth figures.
-
-```{r export-settings}
-tibble::lst(site_id, deployment_metadata_file, project_tz = project_tz_entered, reso,
-            precleaned_dir, package_input_dir, l2_corr_dir, agg_dir,
-            process_series, process_period, report_prefix, add_date_suffix,
-            grow_seas_tol, focus_doy_window)
-```
-
 ## Read corrected L2
 
 Use the reviewed outputs from the manual-corrections section.
@@ -643,7 +601,7 @@ if (length(corr_files) == 0) {
   stop("No corrected L2 files found. Run the manual-corrections section first.")
 }
 
-print(paste("Found", length(corr_files), "series:", paste(export_tree_ids, collapse = ", ")))
+print(paste("Found", length(corr_files), "reviewed L2 file(s) in", l2_corr_dir))
 
 # Compare available files with deployment metadata to detect missing or stale series.
 if (is.null(deployments)) {
@@ -677,7 +635,6 @@ combined_data <- map_dfr(corr_files, read_stage_rds) %>%   # each asserts ts tzo
   select(tree_id, ts, value, max, twd, gro_yr, frost, flags)
 
 print(paste("Combined rows:", nrow(combined_data)))
-print(paste("Series:", paste(unique(combined_data$tree_id), collapse = ", ")))
 print(paste("Columns:", paste(colnames(combined_data), collapse = ", ")))
 
 run_meta <- tibble(
