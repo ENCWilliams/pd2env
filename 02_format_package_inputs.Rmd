@@ -37,20 +37,17 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
 
 ## Format the selected inputs
 
-This stage reads the full histories of the chosen series saved by `01c_` and applies the selected date range before widening or gridding. A `NULL` period uses all recorded dates.
+This stage reads the full histories of the chosen series saved by `01c_` and applies the selected date range before formatting the inputs. If `process_period` is left as `NULL` in `02_edit_settings.Rmd`, `02_` uses all recorded dates for each chosen series.
 
-02_ keeps the readings within your chosen date range, then arranges them for each package.
-- Widening puts each series in its own column, with timestamps down the rows.
-- Gridding adds any missing timestamps at the recording interval for dendrometeR. For example, a missing 15-minute reading becomes a row with NA for displacement.
-If process_period <- NULL, 02_ uses the full recorded history of each chosen series.
+- **treenetproc.** `pivot_longer()` puts displacement and sensor T1 in one `value` column. The `series` column identifies the displacement stream, such as `tree_01t`, or its temperature stream, such as `tree_01t_temp`. This is treenetproc’s default long format. `02_` preserves observed timestamps as project-local clock text, displacement in micrometres, and T1 in °C. In `03a_`, `proc_L1()` reads the timestamps in `project_tz` and aligns the channels to the processing grid.
+- **dendRoAnalyst.** `pivot_wider()` places each displacement series in its own column and keeps `Time` first. Displacement is converted to millimetres. The package adds missing timestamps in `03b_`.
+- **dendrometeR.** `02_` widens the displacement data in micrometres and builds the regular grid the package expects. Timestamps become row names. For example, a missing 15-minute reading appears as `NA` at its expected timestamp. The formatting report records series that cannot fit the grid.
 
-dendRoAnalyst exports millimetres. dendrometeR adds missing slots on the raw cadence; incompatible series are reported without blocking other inputs. [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
+[Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
 For a multi-year comparison, export one continuous period across the winter so each route receives the preceding growing season. The shorter stem-cycle view is chosen later in `04_`.
 
-This project function prepares a separate input for each package. treenetproc gets a table per series with a temperature column. dendRoAnalyst gets one column per series in millimetres. dendrometeR gets regularly spaced rows in micrometres, with missing slots marked `NA`.
-
-![Stage 02 applies the study selection once and formats the selected checkpoint observations independently for each requested package.](docs/02_package_input_split.png)
+![Stage 02 applies the study selection once and formats the reviewed readings independently for each requested package.](docs/02_package_input_split.png)
 
 [Editable Mermaid diagram](docs/workflow.md#format-three-independent-package-inputs) Check `export_coverage.csv` for the selected spans and `format_status.csv` for any series blocked from the dendrometeR grid.
 
@@ -72,20 +69,18 @@ format_package_inputs <- function(precleaned, tz,
         any(str_detect(precleaned$series_id, regex("temp|prec", ignore_case = TRUE)))) {
       stop("treenetproc reserves 'ts', 'series', and names containing 'temp' or 'prec'; change the tree ID.")
     }
+    ts_text <- format(precleaned$ts, tz = tz, format = "%Y-%m-%d %H:%M:%S")
+    stopifnot(isTRUE(all.equal(
+      as.numeric(as.POSIXct(ts_text, tz = tz, format = "%Y-%m-%d %H:%M:%S")),
+      as.numeric(precleaned$ts)
+    )))
     result$treenetproc <- precleaned %>%
-      group_by(series_id) %>%
-      group_nest() %>%
-      deframe() %>%
-      imap(function(data, id) {
-        ts_text <- format(data$ts, tz = tz, format = "%Y-%m-%d %H:%M:%S")
-        stopifnot(isTRUE(all.equal(
-          as.numeric(as.POSIXct(ts_text, tz = tz, format = "%Y-%m-%d %H:%M:%S")),
-          as.numeric(data$ts)
-        )))
-        data %>%
-          transmute(ts = ts_text, !!id := value, !!paste0(id, "_temp") := temperature) %>%
-          as.data.frame()
-      })
+      transmute(ts = ts_text, series_id, value, temperature) %>%
+      pivot_longer(c(value, temperature), names_to = "channel", values_to = "value") %>%
+      transmute(ts, series = if_else(channel == "temperature", paste0(series_id, "_temp"), series_id),
+                value) %>%
+      arrange(series, ts) %>%
+      as.data.frame()
   }
 
   if (any(c("dendRoAnalyst", "dendrometeR") %in% outputs)) {
@@ -176,9 +171,7 @@ if ("treenetproc" %in% names(package_inputs)) {
   write_rds(list(data = package_inputs$treenetproc, settings = input_settings,
                  format_version = package_input_format_version, checkpoint_md5 = checkpoint_md5),
             file.path(treenetproc_dir, "inputs.rds"), compress = "gz", version = 3)
-  iwalk(package_inputs$treenetproc, function(data, id) {
-    write_csv(data, file.path(treenetproc_dir, paste0(id, ".csv")))
-  })
+  write_csv(package_inputs$treenetproc, file.path(treenetproc_dir, "inputs.csv"))
 }
 
 if ("dendroanalyst" %in% names(package_inputs)) {

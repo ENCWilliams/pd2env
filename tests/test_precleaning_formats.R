@@ -5,6 +5,7 @@ source("helpers_raw_data.R")
 source("helpers_time_alignment.R")
 source("helpers_raw_completeness.R")
 source("helpers_precleaning.R")
+source("helpers_growth_processing.R")
 
 read_chunk <- function(path, label) {
   lines <- readLines(path, warn = FALSE)
@@ -45,17 +46,21 @@ check_formats <- function() {
   )
   old <- old[!(is.na(old$`1001t`) & is.na(old$`1001t_temp`)), ]
   rownames(old) <- NULL
+  expected_long <- bind_rows(
+    transmute(old, ts, series = "1001t", value = `1001t`),
+    transmute(old, ts, series = "1001t_temp", value = `1001t_temp`)
+  )
 
   formatted <- format_package_inputs(result$data, tz, expected_interval_minutes = interval)
   grid <- format(seq(min(result$data$ts), max(result$data$ts), by = interval * 60),
                  tz = tz, format = "%Y-%m-%d %H:%M:%S")
   grid_values <- old$`1001t`[match(grid, old$ts)]
   stopifnot(
-    identical(formatted$treenetproc$`1001t`, old),
+    identical(formatted$treenetproc, expected_long),
     result$status$rows_raw == 7L,
     result$status$rows_flag_excluded == 1L,
     result$status$status == "ok",
-    formatted$treenetproc$`1001t`$ts[1] == "2025-05-31 23:45:00",
+    formatted$treenetproc$ts[1] == "2025-05-31 23:45:00",
     inherits(formatted$dendroanalyst$Time, "POSIXct"),
     identical(formatted$dendroanalyst$`1001t`, old$`1001t` / 1000),
     identical(rownames(formatted$dendrometer), grid),
@@ -93,7 +98,7 @@ check_formats <- function() {
   eval(read_chunk("01c_qaqc_precleaning.Rmd", "save-reviewed-readings"), envir = env)
   eval(read_chunk("02_format_package_inputs.Rmd", "save-package-inputs"), envir = env)
   eval(read_chunk("03a_treenetproc.Rmd", "setup-directories-define-names"), envir = env)
-  stopifnot(identical(env$l0_data$`1001t`, old))
+  stopifnot(identical(env$l0_data, expected_long))
   settings_path <- file.path(env$precleaned_dir, "precleaning_settings.csv")
   write_csv(changed, settings_path)
   stale_settings <- try(eval(read_chunk("03a_treenetproc.Rmd", "setup-directories-define-names"),
@@ -121,7 +126,7 @@ check_formats <- function() {
     mutate(series_id = "1002b", tree_id = "1002", organ = "branch", value = 200)
   multiple <- format_package_inputs(bind_rows(result$data, other), tz,
                                     expected_interval_minutes = interval)
-  stopifnot(nrow(multiple$treenetproc$`1002b`) == 1L,
+  stopifnot(sum(multiple$treenetproc$series == "1002b") == 1L,
             is.na(multiple$dendroanalyst$`1002b`[2]),
             multiple$dendrometer$`1002b`[1] == 200)
   # The configured cadence controls inserted rows; other exports remain observed-only.
@@ -133,7 +138,7 @@ check_formats <- function() {
             is.na(hourly$dendrometer$`1001t`[2]),
             nrow(hourly$dendroanalyst) == 2L,
             identical(hourly$dendroanalyst$Time, sparse$ts),
-            identical(hourly$treenetproc$`1001t`$`1001t`, sparse$value))
+            identical(filter(hourly$treenetproc, series == "1001t")$value, sparse$value))
   off_grid <- sparse %>% mutate(ts = replace(ts, 2L, ts[2L] + 60))
   rejected <- try(format_package_inputs(off_grid, tz, "dendrometeR", interval),
                   silent = TRUE)

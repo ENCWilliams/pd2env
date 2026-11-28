@@ -130,7 +130,7 @@ flowchart TD
     accTitle: How 02 formats independent package inputs
     qc["02_ Read the reviewed 01c_ checkpoint<br/>and source manifests"] --> select["Apply process_series and process_period<br/>before widening or gridding"]
     select --> packages["Choose formats in 02_ and prepare each independently"]
-    packages --> tree["treenetproc<br/>Per-series observed times<br/>Displacement in µm<br/>T1 in °C"]
+    packages --> tree["treenetproc<br/>One long table at observed times<br/>Displacement in µm and T1 in °C"]
     packages --> analyst["dendRoAnalyst<br/>Wide table at observed times<br/>Displacement in mm"]
     packages --> meter["dendrometeR<br/>Wide instrument grid in µm<br/>Missing slots stay NA"]
     tree --> review["Review usable spans and blocked series<br/>Read export_coverage.csv and format_status.csv"]

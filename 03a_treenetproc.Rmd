@@ -74,7 +74,7 @@ tibble::lst(precleaned_dir, package_input_dir, l1_dir,
 
 ## Read treenetproc inputs
 
-Use the `02_` treenetproc bundle, limited by `process_series` and `process_period`. Its saved settings, selection and checksums must match the current configuration and checkpoint. [Input format](docs/precleaned_data.md#package-formatting)
+Read the treenetproc long table from `02_`. It contains displacement and T1 for the chosen series and dates. Its saved settings, selection and checksums must match the current configuration and precleaned data. [Input format](docs/precleaned_data.md#package-formatting)
 
 ```{r setup-directories-define-names}
 input_path <- file.path(package_input_dir, "treenetproc", "inputs.rds")
@@ -91,44 +91,47 @@ if (!identical(inputs$format_version, package_input_format_version) ||
   stop("Package inputs are stale; rerun 02_ after selection changes, or 01c_/02_ after precleaning changes.")
 }
 l0_data <- inputs$data
-if (!length(l0_data)) stop("No treenetproc inputs; review the 01c_ precleaning status.")
-input_batch <- growth_batch_settings(names(l0_data), process_period, inputs$checkpoint_md5)
+l0_series <- l0_data %>%
+  filter(!str_ends(series, fixed("_temp"))) %>%
+  distinct(series) %>%
+  pull(series)
+if (!length(l0_series)) stop("No treenetproc inputs; review the 01c_ precleaning status.")
+input_batch <- growth_batch_settings(l0_series, process_period, inputs$checkpoint_md5)
 
 # The cleaning section reads the saved L1 files from this directory.
 dir.create(l1_dir, showWarnings = FALSE, recursive = TRUE)
 
-cat("Read", length(l0_data), "formatted series from", input_path, "\n")
+cat("Read", length(l0_series), "formatted series from", input_path, "\n")
 ```
 
 ## Align to L1
 
 `proc_L1()` puts dendrometer and temperature on the `reso` grid. It linearly fills gaps shorter than `2.1 * reso`. The input uses local clock strings with seconds so even midnight-only timestamps parse in `project_tz`.
 
-treenetproc performs the alignment. The project then counts missing dendrometer and temperature values for each series so you can spot missing channels before L2.
+One call aligns all channels. The project then groups displacement and T1 by tree and organ for L2 review and counts missing values for each channel.
 
 ```{r proc-l1}
-l1_list <- imap(l0_data, function(data, id) {
-  cat("Time-aligning", id, "...\n")
-
-  stopifnot(is.character(data$ts))   # never POSIXct -- see prose above
-
-  aligned <- proc_L1(
-    data_L0     = data,
-    reso        = reso,
-    input       = "wide",
-    date_format = "%Y-%m-%d %H:%M:%S",
-    tz          = project_tz
-  )
-  if (!id %in% aligned$series) {
+stopifnot(is.character(l0_data$ts))
+aligned <- proc_L1(
+  data_L0     = l0_data,
+  reso        = reso,
+  input       = "long",
+  date_format = "%Y-%m-%d %H:%M:%S",
+  tz          = project_tz
+)
+l1_list <- map(set_names(l0_series), function(id) {
+  temp_id <- paste0(id, "_temp")
+  data <- filter(aligned, series %in% c(id, temp_id))
+  if (!id %in% data$series) {
     stop("treenetproc excluded dendrometer series ", id,
          "; review missing/constant measurements before continuing.")
   }
-  if (!paste0(id, "_temp") %in% aligned$series) {
+  if (!temp_id %in% data$series) {
     warning("treenetproc excluded temperature for ", id,
             "; review before L2, which can otherwise use sample frost temperatures.")
   }
-  attr(aligned, "pd2env_batch") <- input_batch
-  aligned
+  attr(data, "pd2env_batch") <- input_batch
+  data
 })
 l1_summary <- imap_dfr(l1_list, function(df, id) {
   dendro <- df %>% filter(series == id)
@@ -186,14 +189,14 @@ if (plot_l1_diagnostics) {
 Run the next three chunks manually after **Read treenetproc inputs**. They compare the original T1 observations from `02_` with measured tower air temperature in °C. The plots use the selected series and period and can be opened before running L1. Check the tower file's variable metadata for the measurement height. Sensor height, exposure and location can all contribute to differences.
 
 ```{r read-comparison-temperatures, eval=FALSE}
-sensor_temperature <- imap_dfr(l0_data, function(data, id) {
-  tibble(series_id = factor(id, levels = names(l0_data)),
-         ts = as.POSIXct(data$ts, format = "%Y-%m-%d %H:%M:%S", tz = project_tz),
-         t1 = data[[paste0(id, "_temp")]])
-})
+sensor_temperature <- l0_data %>%
+  filter(str_ends(series, fixed("_temp"))) %>%
+  transmute(series_id = factor(str_remove(series, "_temp$"), levels = l0_series),
+            ts = as.POSIXct(ts, format = "%Y-%m-%d %H:%M:%S", tz = project_tz),
+            t1 = value)
 temperature_bounds <- package_input_selection(NULL, process_period, project_tz)$bounds
 if (is.null(temperature_bounds)) temperature_bounds <- range(sensor_temperature$ts)
-print(tibble::lst(fluxnet_input_file, series = names(l0_data), temperature_bounds,
+print(tibble::lst(fluxnet_input_file, series = l0_series, temperature_bounds,
                   expected_raw_sampling_interval_minutes))
 
 measured_tower <- read_tower_weather(fluxnet_input_file, temperature_bounds, project_tz,

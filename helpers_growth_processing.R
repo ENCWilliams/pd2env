@@ -34,9 +34,11 @@ read_growth_inputs <- function(packages) {
 
 growth_input_series <- function(input, package, id, bounds) {
   if (package == "treenetproc") {
-    x <- input[[id]]
-    x <- data.frame(ts = as.POSIXct(x$ts, tz = project_tz),
-                    value = x[[id]], temperature = x[[paste0(id, "_temp")]])
+    x <- input %>%
+      filter(series %in% c(id, paste0(id, "_temp"))) %>%
+      transmute(ts = as.POSIXct(ts, format = "%Y-%m-%d %H:%M:%S", tz = project_tz),
+                channel = if_else(series == id, "value", "temperature"), reading = value) %>%
+      pivot_wider(names_from = channel, values_from = reading)
   } else if (package == "dendRoAnalyst") {
     x <- data.frame(ts = input$Time, value = input[[id]])
     # The wide table also contains timestamps observed only by other series.

@@ -29,7 +29,7 @@ After the site-wide `01c_` review, edit and save `process_series`, `process_peri
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
-| `treenetproc/` | `inputs.rds`, one CSV per series | Named list of per-series wide tables with character `ts`, dendrometer values in micrometres, and `_temp` in degrees Celsius |
+| `treenetproc/` | `inputs.rds`, `inputs.csv` | One long table with local `ts` strings, `series`, and `value`. Displacement values are in micrometres and sensor T1 values in °C appear under the corresponding `_temp` series. |
 | `dendRoAnalyst/` | `inputs.rds`, `inputs.csv` | Wide table with `Time` first, dendrometer values divided by 1,000 to millimetres |
 | `dendrometeR/` | `inputs.rds`, `inputs.csv` | Numeric wide table in micrometres with timestamp row names, stored as the first CSV column |
 
@@ -39,7 +39,7 @@ All clock labels use `project_tz` and include seconds. treenetproc keeps each se
 
 The dendRoAnalyst runner selects each series' observed measurements from the wide table before its native preparation step. Timestamps contributed only by another series cannot trigger its cadence check. Native preparation recreates missing raw-cadence slots; it does not fill them unless filling is enabled.
 
-Exports preserve measurement gaps within the selected period. The series manifest, status and coverage describe the series chosen in `01c_`. The deployment manifest still describes the site. `input_settings.csv` records the package selection plus `process_series`, `process_start`, and `process_end`; missing selection values mean all series or dates. Use `export_coverage.csv` to identify current nonempty treenetproc CSVs, since earlier files may still exist. Its `selected_for_export` field identifies the chosen series; counts and spans describe observations within the selected period. The copied precleaning status still describes the complete checkpoint.
+Exports preserve measurement gaps within the selected period. The series manifest, status and coverage describe the series chosen in `01c_`. The deployment manifest still describes the site. `input_settings.csv` records the package selection plus `process_series`, `process_start`, and `process_end`. Missing selection values mean all series or dates. Use `export_coverage.csv` to review the counts and observed spans within the selected period. Its `selected_for_export` field identifies the chosen series. The copied precleaning status covers the full reviewed series.
 
 ### Reading the exports
 
@@ -72,9 +72,9 @@ New downloads can change earlier reconciled or processed values. Review the reta
 
 ## Reruns
 
-Project-defined R names use lowercase. Checkpoint format version 3 records that `01b_` applied the flag selection before reconciliation. For an older checkpoint or a series manifest missing `errflag_keep`, rerun `01b_`, `01c_` and `02_`. Package inputs with per-series formatting status use format version 6. Package inputs older than version 6 need only `02_` when the checkpoint is already current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`; the shared mapping preserves package names and subfolders.
+Project-defined R names use lowercase. Precleaned data format version 3 records that `01b_` applied the flag selection before reconciliation. For an older precleaned data format or a series manifest missing `errflag_keep`, rerun `01b_`, `01c_` and `02_`. Package input format version 7 writes the single long treenetproc table. Rerun `02_` to replace older package inputs when the precleaned data are current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`. The shared mapping preserves package names and subfolders.
 
-`02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and checkpoint status. The processing notebooks reject stale inputs. The cleaning, corrections and export sections of `03a_` read only series with current export observations listed in `export_coverage.csv`; older files for unselected series are left in place and ignored. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
+`02_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and precleaning status. The processing notebooks reject stale inputs. The cleaning, corrections and export sections of `03a_` use the series with current observations listed in `export_coverage.csv`. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
 
 | Change | Rerun |
 |---|---|

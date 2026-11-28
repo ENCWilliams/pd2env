@@ -82,7 +82,7 @@ Each scan creates a `cache_*/` folder for work R can reuse during that inspectio
 
 | Subfolder | Contents |
 |---|---|
-| `02_package_inputs/treenetproc/` | `inputs.rds` containing the selected per-series tables, plus one CSV per series. Dendrometer values are in micrometres, with a temperature column. |
+| `02_package_inputs/treenetproc/` | `inputs.rds` and `inputs.csv` contain one long table with `ts`, `series` and `value` across all selected series. Displacement is in micrometres and the `_temp` series hold sensor T1 in °C. |
 | `02_package_inputs/dendRoAnalyst/` | `inputs.rds` and `inputs.csv`, with one measurement column per selected series, in millimetres. |
 | `02_package_inputs/dendrometeR/` | `inputs.rds` and `inputs.csv`, with a regular raw-cadence grid and values in micrometres. Missing slots remain `NA`; incompatible series are recorded in `format_status.csv`. |
 
