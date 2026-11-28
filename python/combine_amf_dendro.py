@@ -169,12 +169,14 @@ def read_qc_weather(path: str, offset_minutes: int, first_point: float, last_poi
         header = next(csv.reader([src.readline().decode("utf-8-sig")]))
         check_header(header, [AMF_START, AMF_END], source)
         fields = {}
-        for name, variable in (("precip", "P"), ("air_temp", "TA")):
-            field = next((c for c in (variable + "_F", variable) if c in header), None)
+        for name, candidates in (("precip", ("P_F", "P")), ("air_temp", ("TA_F", "TA")),
+                                 ("vpd", ("VPD_F", "VPD")), ("relative_humidity", ("RH",))):
+            field = next((candidate for candidate in candidates if candidate in header), None)
             fields[name] = field
-            fields[name + "_qc"] = field + "_QC" if field else None
-        if not (fields["precip"] or fields["air_temp"]):
-            raise ValueError("The file needs precipitation (P_F or P) or air temperature (TA_F or TA).")
+            qc = field + "_QC" if field else None
+            fields[name + "_qc"] = qc if qc in header else None
+        if not any(fields.values()):
+            raise ValueError("The file needs precipitation (P_F or P), air temperature (TA_F or TA), VPD (VPD_F or VPD), or relative humidity (RH).")
 
         columns = {name: [] for name in ("interval_start", "interval_end", *fields)}
         if first_point > last_point:
@@ -195,6 +197,9 @@ def read_qc_weather(path: str, offset_minutes: int, first_point: float, last_poi
                 raw = row.get(field) if field else None
                 value = float(raw) if raw and raw.strip() not in {"", "NA"} else float("nan")
                 columns[name].append(float("nan") if value == -9999 else value)
+            # Some products supply RH directly without a companion quality column.
+            if fields["relative_humidity_qc"] and columns["relative_humidity_qc"][-1] != 0:
+                columns["relative_humidity"][-1] = float("nan")
     return columns
 
 

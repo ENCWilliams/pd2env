@@ -109,7 +109,9 @@ read_tower_weather <- function(path, bounds, tz, offset_minutes) {
     interval_start = lubridate::as_datetime(as.numeric(columns$interval_start), tz = tz),
     interval_end = lubridate::as_datetime(as.numeric(columns$interval_end), tz = tz),
     precip = as.numeric(columns$precip), precip_qc = as.numeric(columns$precip_qc),
-    air_temp = as.numeric(columns$air_temp), air_temp_qc = as.numeric(columns$air_temp_qc)
+    air_temp = as.numeric(columns$air_temp), air_temp_qc = as.numeric(columns$air_temp_qc),
+    vpd = as.numeric(columns$vpd), vpd_qc = as.numeric(columns$vpd_qc),
+    relative_humidity = as.numeric(columns$relative_humidity)
   )
 }
 

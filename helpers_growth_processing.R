@@ -74,6 +74,30 @@ growth_weather_batch <- function(package_name) {
   growth_batch_settings(ids, process_period, precleaned_checkpoint_checksums(precleaned_dir))
 }
 
+# Use the package's phase windows to summarize each variable and count its available half-hours.
+phase_climate_summary <- function(phases, method, climate, tz) {
+  cycle_name <- if (method == "zero_growth") "ZG_cycle" else "SC_cycle"
+  cycles <- phases[[cycle_name]]
+  if (is.null(cycles) || !nrow(cycles)) {
+    empty_time <- as.POSIXct(character(), tz = tz)
+    cycles <- tibble(Phases = integer(), Start = empty_time, End = empty_time)
+  }
+  if (nrow(cycles) && !is.null(climate)) {
+    cycles <- dendRoAnalyst::dm_add_climate(phases, climate, scale = "phase",
+      mean_vars = c("air_temp", "vpd", "relative_humidity"),
+      sum_vars = c("air_temp_available", "vpd_available", "relative_humidity_available"))[[cycle_name]]
+  } else {
+    cycles <- mutate(cycles, air_temp_mean_phase = NA_real_, vpd_mean_phase = NA_real_,
+                    relative_humidity_mean_phase = NA_real_, air_temp_available_sum_phase = 0L,
+                    vpd_available_sum_phase = 0L, relative_humidity_available_sum_phase = 0L)
+  }
+  transmute(cycles, phase = Phases, phase_start = Start, phase_end = End,
+            mean_air_temp_c = air_temp_mean_phase, temperature_half_hours = coalesce(air_temp_available_sum_phase, 0L),
+            mean_vpd_hpa = vpd_mean_phase, vpd_half_hours = coalesce(vpd_available_sum_phase, 0L),
+            mean_relative_humidity_percent = relative_humidity_mean_phase,
+            relative_humidity_half_hours = coalesce(relative_humidity_available_sum_phase, 0L))
+}
+
 run_growth_tracks <- function(processors, series_ids = process_series,
                               period = process_period, fill_gaps = FALSE,
                               quantities = NULL) {

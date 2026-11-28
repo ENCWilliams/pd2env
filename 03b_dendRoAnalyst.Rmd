@@ -163,49 +163,36 @@ phase_sources <- imap_dfr(phase_runs, function(run, method) {
 print(select(phase_sources, -phases))
 ```
 
-## Read measured tower weather
+## Read tower weather
 
-Read the half-hours once for both methods. For temperature, label each measured interval by its start on the project clock. For precipitation, retain both boundaries and the measured total in millimeters. A missing row, a gap-filled value or an unknown quality code leaves a gap in measured coverage.
+Read the half-hours once for both methods. Use quality code `0` for tower air temperature, vapor pressure deficit (VPD, in hPa) and precipitation. Use `RH` as supplied in percent, keeping values from 0 to 100 and requiring quality code `0` if the file also provides `RH_QC`. Each variable can have its own gaps. Air temperature, VPD and relative humidity use the interval start on the project clock. Precipitation keeps both boundaries and the measured total in millimeters.
 
 ```{r read-phase-weather, eval=FALSE}
 weather_bounds <- as.POSIXct(weather_batch$period, tz = project_tz)
 print(tibble::lst(fluxnet_input_file, site_id, series = weather_batch$series_ids, weather_bounds, project_tz_entered))
 tower_intervals <- read_tower_weather(fluxnet_input_file, weather_bounds, project_tz, project_utc_offset_minutes)
-air <- tower_intervals %>% filter(air_temp_qc == 0, is.finite(air_temp)) %>%
-  transmute(TIME = interval_start, air_temp)
-phase_climate <- if (nrow(air)) {
-  dendRoAnalyst::read.climate(air, time_col = "TIME", vars = "air_temp", tz = project_tz, verbose = FALSE)
+tower_climate <- tower_intervals %>%
+  transmute(TIME = interval_start,
+            air_temp = if_else(air_temp_qc == 0 & is.finite(air_temp), air_temp, NA_real_),
+            vpd = if_else(vpd_qc == 0 & is.finite(vpd), vpd, NA_real_),
+            relative_humidity = if_else(between(relative_humidity, 0, 100), relative_humidity, NA_real_)) %>%
+  mutate(across(c(air_temp, vpd, relative_humidity), ~ as.integer(is.finite(.x)), .names = "{.col}_available"))
+phase_climate <- if (nrow(tower_climate)) {
+  dendRoAnalyst::read.climate(tower_climate, time_col = "TIME", tz = project_tz,
+                            drop_empty_cols = FALSE, verbose = FALSE)
 }
 measured_precipitation <- tower_precipitation_intervals(tower_intervals) %>%
   filter(!is.na(precipitation_mm)) %>%
   select(interval_start, interval_end, precipitation_mm)
 ```
 
-## Attach temperature with dendRoAnalyst
+## Summarize air temperature, VPD and relative humidity by phase
 
-`dm_add_climate()` averages the measured air temperatures whose labels fall between native `Start` and `End`, **including both endpoints**. A label on a shared endpoint can contribute to both temperature means. `temperature_half_hours` counts the contributing measurements. A count of zero gives a missing mean. [Native climate summaries](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm_add_climate)
+`dm_add_climate()` averages each variable over half-hours whose start labels fall between the phase’s `Start` and `End`, **including both endpoints**. A label on a shared endpoint can contribute to both phases. Each mean has its own count of contributing half-hours. A count of zero gives a blank mean in the CSV. [Native climate summaries](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm_add_climate)
 
-```{r attach-phase-temperature, eval=FALSE}
-phase_temperature <- function(phases, method, climate) {
-  cycle_name <- if (method == "zero_growth") "ZG_cycle" else "SC_cycle"
-  cycles <- phases[[cycle_name]]
-  if (is.null(cycles) || !nrow(cycles)) {
-    empty_time <- as.POSIXct(character(), tz = project_tz)
-    return(tibble(phase = integer(), phase_start = empty_time, phase_end = empty_time,
-                  temperature_half_hours = integer(), mean_air_temp_c = double()))
-  }
-  if (is.null(climate)) {
-    cycles <- mutate(cycles, n_clim = 0L, air_temp_mean_phase = NA_real_)
-  } else {
-    with_air <- dendRoAnalyst::dm_add_climate(phases, climate, scale = "phase", mean_vars = "air_temp")
-    cycles <- with_air[[cycle_name]]
-  }
-  transmute(cycles, phase = Phases, phase_start = Start, phase_end = End,
-            temperature_half_hours = n_clim, mean_air_temp_c = air_temp_mean_phase)
-}
-
+```{r summarize-phase-climate, eval=FALSE}
 phase_windows <- phase_sources %>%
-  mutate(windows = map2(phases, method, phase_temperature, climate = phase_climate)) %>%
+  mutate(windows = map2(phases, method, phase_climate_summary, climate = phase_climate, tz = project_tz)) %>%
   select(-phases) %>%
   unnest(windows, keep_empty = TRUE) %>%
   mutate(phase_row = row_number(), phase_seconds = as.numeric(difftime(phase_end, phase_start, units = "secs")))
@@ -238,6 +225,7 @@ phase_weather <- phase_windows %>%
          wet_boundary = if_else(phase_seconds > 0, coalesce(wet_boundary, FALSE), NA),
          precipitation_mm = if_else(precipitation_coverage == "complete" & !wet_boundary, contained_mm, NA_real_)) %>%
   select(method, series_id, phase, phase_start, phase_end, mean_air_temp_c, temperature_half_hours,
+         mean_vpd_hpa, vpd_half_hours, mean_relative_humidity_percent, relative_humidity_half_hours,
          precipitation_mm, precipitation_coverage, wet_boundary, outcome, message)
 
 print(count(phase_weather, method, precipitation_coverage, wet_boundary, name = "rows"))
