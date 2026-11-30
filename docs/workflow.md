@@ -42,7 +42,7 @@ flowchart TD
     choose --> ainput["dendRoAnalyst input<br/>Wide table at observed times, mm"]
     choose --> dinput["dendrometeR input<br/>Wide instrument grid, µm"]
     tinput --> tproc["03a_ Align on the 02c_ processing grid<br/>Clean and save reviewed L2"]
-    ainput --> aproc["03b_ Apply 02c_ gap and smoothing choices<br/>Run zero-growth and stem-cycle methods<br/>Optional drought indices and weather"]
+    ainput --> aproc["03b_ Apply 02c_ settings<br/>Spline gap filling on by default, smoothing off<br/>Run zero-growth and stem-cycle methods<br/>Optional drought indices and weather"]
     dinput --> dproc["03c_ Apply 02c_ gap and phase settings<br/>Detect stem cycles and calculate magnitudes<br/>Optional precipitation by observation"]
     tproc -.-> env["05a_ Choose spacing, columns and dates<br/>05b_ Join reviewed points to FLUXNET intervals"]
     tproc --> zg["04_ Zero growth<br/>Plot change from each series’ first paired maximum<br/>Compare period growth and tree water deficit"]

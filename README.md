@@ -48,7 +48,7 @@ Stages create their output folders automatically. See [generated folders and con
 
 ## Choose what to run next
 
-After the site-wide `01c_` review, save your series, dates and package formats in the private `02a_edit_data_selection.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary. Save package processing and review choices in `02c_edit_package_settings.Rmd` and merge choices in `05a_edit_merge_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
+After the site-wide `01c_` review, save your series, dates and package formats in the private `02a_edit_data_selection.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary. Save package processing and review choices in `02c_edit_package_settings.Rmd` and merge choices in `05a_edit_merge_settings.Rmd`. By default, each package uses its own gap-filling method. Stage `03b_` uses spline interpolation before both the zero-growth and stem-cycle analyses.
 
 | Route | Notebook and result |
 |---|---|

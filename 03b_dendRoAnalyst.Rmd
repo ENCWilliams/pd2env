@@ -38,7 +38,7 @@ source(here("helpers_growth_processing.R"))
 
 ## Load the dendRoAnalyst settings {#choose-whether-dendroanalyst-fills-gaps}
 
-Both methods use the saved gap-filling choices. Each has its own smoothing window. The daily drought settings apply to the zero-growth result. [Stage 02c settings](02c_edit_package_settings.Rmd)
+By default, pd2env uses dendRoAnalyst’s spline interpolation to estimate missing readings before both methods. Each method has its own smoothing window, with smoothing off by default. The daily drought settings apply to the zero-growth result. [Stage 02c settings](02c_edit_package_settings.Rmd)
 
 ```{r dendroanalyst-gap-setting}
 zero_growth_choices <- c("analyst_zg_smoothing_hours", "analyst_drought_indices",

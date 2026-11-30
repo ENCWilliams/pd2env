@@ -55,12 +55,12 @@ review_months <- integer()
 
 ## dendRoAnalyst gap filling
 
-The package default of `FALSE` leaves missing readings on the time grid. `03b_` passes this grid to both phase methods. Zero-growth labeling can resume after a gap. Unsmoothed stem-cycle labels can stay missing for the rest of the series.
+By default, pd2env asks dendRoAnalyst to estimate missing readings with a cubic spline before both zero-growth and stem-cycle processing. Choose `"seasonal"` to use the daily pattern. Review long gaps in `01c_` because estimated peaks and troughs can affect phase boundaries and growth increments.
 
-Set `fill_dendroanalyst_gaps` to `TRUE` to estimate missing readings before both phase methods. Choose `"spline"` for cubic spline interpolation (the package default) or `"seasonal"` to use the daily pattern. Review long gaps in `01c_` because estimated peaks and troughs can affect phase boundaries and growth increments. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
+Set `fill_dendroanalyst_gaps` to `FALSE` to use dendRoAnalyst’s own default and leave missing readings on the grid. With filling off, zero-growth labeling can resume after a gap. Unsmoothed stem-cycle labels can stay missing for the rest of the series. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
 
 ```{r dendroanalyst-gap-setting}
-fill_dendroanalyst_gaps <- FALSE
+fill_dendroanalyst_gaps <- TRUE
 analyst_gap_method <- "spline"
 ```
 
