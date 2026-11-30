@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Run `02b_` to export dendRoAnalyst inputs for your chosen series and period. [Run order](README.md#choose-what-to-run-next)
+Run `02b_` to export dendRoAnalyst inputs for your chosen series. With `process_period = NULL`, each series uses its full available record. To compare packages in `04b_`, set a common start and end timestamp in `02a_` before exporting. [Run order](README.md#choose-what-to-run-next)
 
 **How to run this stage in RStudio**
 
@@ -176,7 +176,7 @@ print(select(phase_sources, -phases))
 Read the half-hours once for both methods. Use quality code `0` for tower air temperature, vapor pressure deficit (VPD, in hPa) and precipitation. Use `RH` as supplied in percent, keeping values from 0 to 100 and requiring quality code `0` if the file also provides `RH_QC`. Each variable can have its own gaps. Air temperature, VPD and relative humidity use the interval start on the project clock. Precipitation keeps both boundaries and the measured total in millimeters.
 
 ```{r read-phase-weather, eval=FALSE}
-weather_bounds <- as.POSIXct(weather_batch$period, tz = project_tz)
+weather_bounds <- growth_view_bounds(phase_runs[[1]]$settings)
 print(tibble::lst(fluxnet_input_file, site_id, series = weather_batch$series_ids, weather_bounds, project_tz_entered))
 tower_intervals <- read_tower_weather(fluxnet_input_file, weather_bounds, project_tz, project_utc_offset_minutes)
 tower_climate <- tower_intervals %>%

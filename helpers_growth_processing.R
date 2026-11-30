@@ -46,7 +46,7 @@ growth_input_series <- function(input, package, id, bounds) {
   } else {
     x <- data.frame(ts = as.POSIXct(rownames(input), tz = project_tz), value = input[[id]])
   }
-  x <- x[x$ts >= bounds[1] & x$ts <= bounds[2], , drop = FALSE]
+  if (!is.null(bounds)) x <- x[x$ts >= bounds[1] & x$ts <= bounds[2], , drop = FALSE]
   observed <- which(!is.na(x$value))
   if (length(observed) < 2L) stop_growth_workflow("Fewer than two observed measurements in the selected window.", "input coverage")
   x <- x[seq(min(observed), max(observed)), , drop = FALSE]
@@ -61,6 +61,11 @@ growth_input_series <- function(input, package, id, bounds) {
 growth_batch_settings <- function(series_ids, period, checkpoint_md5) {
   list(site_id = site_id, project_tz = project_tz, series_ids = series_ids,
        period = period, checkpoint_md5 = checkpoint_md5)
+}
+
+# Full-record runs use their saved export span for plot axes and tower weather.
+growth_view_bounds <- function(settings) {
+  as.POSIXct(settings$period %||% settings$input_span, tz = settings$project_tz)
 }
 
 # Match a package's saved weather-review batch to the current export selection.
@@ -102,9 +107,7 @@ run_growth_tracks <- function(processors, series_ids = process_series,
                               period = process_period, fill_gaps = FALSE,
                               quantities = NULL) {
   packages <- unname(package_names[names(processors)])
-  if (is.null(period) || length(period) != 2L) stop("Set process_period in 02a_edit_data_selection.Rmd, then rerun 02b_ before processing.")
-  bounds <- as.POSIXct(period, tz = project_tz)
-  if (anyNA(bounds) || bounds[1] >= bounds[2]) stop("process_period needs increasing start/end timestamps.")
+  bounds <- package_input_selection(NULL, period, project_tz)$bounds
   for (package in packages) {
     if (!requireNamespace(package, quietly = TRUE)) stop("Install ", package, " in the active R library.")
   }
@@ -119,6 +122,14 @@ run_growth_tracks <- function(processors, series_ids = process_series,
   if (is.null(series_ids)) series_ids <- all_ids
   if (!length(series_ids) || any(!series_ids %in% all_ids)) stop("process_series contains no usable or unknown series IDs.")
   batch <- growth_batch_settings(series_ids, period, precleaned_checkpoint_checksums(precleaned_dir))
+  if (is.null(period)) {
+    # The export includes coverage even for series that return no phase results.
+    coverage <- readr::read_csv(file.path(package_input_dir, "export_coverage.csv"),
+      col_types = readr::cols_only(series_id = readr::col_character(),
+                                   first_ts = readr::col_datetime(), last_ts = readr::col_datetime())) |>
+      dplyr::filter(series_id %in% .env$series_ids)
+    batch$input_span <- lubridate::with_tz(range(coverage$first_ts, coverage$last_ts), project_tz)
+  }
   versions <- stats::setNames(vapply(packages, function(p) as.character(utils::packageVersion(p)), ""), packages)
   if (!is.null(quantities) && length(quantities) != length(packages)) stop("Supply one quantity label per processor.")
   quantity_labels <- stats::setNames(if (is.null(quantities)) packages else unname(quantities), packages)
@@ -301,7 +312,7 @@ save_growth_run <- function(run, directory, value_tables = c("growth", "comparis
 plot_growth_comparison <- function(run, display_period = NULL) {
   x <- run$comparison
   tz <- run$settings$project_tz
-  bounds <- as.POSIXct(run$settings$period, tz = tz)
+  bounds <- growth_view_bounds(run$settings)
   if (!is.null(display_period)) {
     bounds <- display_period
     x <- dplyr::filter(x, ts >= bounds[1], ts <= bounds[2])

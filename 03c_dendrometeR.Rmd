@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Run `02b_` to export dendrometeR inputs for your chosen series and period. [Run order](README.md#choose-what-to-run-next)
+Run `02b_` to export dendrometeR inputs for your chosen series. With `process_period = NULL`, each series uses its full available record. To compare packages in `04b_`, set a common start and end timestamp in `02a_` before exporting. [Run order](README.md#choose-what-to-run-next)
 
 **How to run this stage in RStudio**
 
@@ -161,7 +161,7 @@ phase_points <- map(successful_ids, function(id) {
 Each tower interval includes its start and excludes its end. At a 15-minute cadence, 10:00 and 10:15 share the 10:00–10:30 precipitation record. The 10:30 observation belongs to the next interval. **Wet** means precipitation was measured sometime during that half-hour. **Zero** means the gauge measured zero throughout it. **Unknown** covers gaps, gap-filled values and unverified measurements.
 
 ```{r read-precipitation-context-intervals, eval=FALSE}
-precipitation_bounds <- as.POSIXct(meter_run$settings$period, tz = meter_tz)
+precipitation_bounds <- growth_view_bounds(meter_run$settings)
 print(tibble::lst(fluxnet_input_file, series = meter_run$settings$series_ids, precipitation_bounds, project_tz_entered))
 precipitation_intervals <- read_tower_weather(fluxnet_input_file, precipitation_bounds, meter_tz, project_utc_offset_minutes) %>%
   tower_precipitation_intervals()

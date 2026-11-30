@@ -36,7 +36,7 @@ flowchart TD
     settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
     reconcile --> qc["01c_ Review site-wide signals, flags, gaps and optional weather<br/>Save all reviewed point dendrometer series"]
-    qc --> reviewed["02a_ Choose study series, dates and package formats"]
+    qc --> reviewed["02a_ Choose series and package formats<br/>Use all dates or set a study period"]
     reviewed --> choose["02b_ Apply the series and dates and export the selected formats<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>One long table at observed times<br/>Displacement in µm and T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Wide table at observed times, mm"]
@@ -49,7 +49,7 @@ flowchart TD
     aproc --> zg
     aproc --> sc["04a_ Choose the close-up window<br/>04b_ Plot stem-cycle increments and compare counts and median magnitudes"]
     dproc --> sc
-    zg --> copies["04b_ Save results, settings and decisions by study period"]
+    zg --> copies["04b_ Save results, settings and decisions for the explicit common study period"]
     sc --> copies
     class env,zg,sc,copies output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
@@ -115,7 +115,7 @@ flowchart TD
     has -->|No| missing["Count and omit the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
     keep --> saved["Save reviewed readings and status for all site series"]
-    saved --> study["02a_ Choose series, a shared time frame and package formats"]
+    saved --> study["02a_ Choose series and package formats<br/>Keep the full record or enter dates"]
     class has decision
     class saved output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
@@ -130,7 +130,7 @@ By default, the saved readings have error flag 0. The full-record overview shows
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":180,"nodeSpacing":20,"rankSpacing":48,"padding":12,"curve":"linear"}}}%%
 flowchart TD
     accTitle: How 02b formats independent package inputs
-    qc["02b_ Read the reviewed 01c_ data<br/>and source manifests"] --> select["Apply selected series and inclusive date range<br/>from private 02a_edit_data_selection.Rmd"]
+    qc["02b_ Read the reviewed 01c_ data<br/>and source manifests"] --> select["Apply selected series and any date limits<br/>from private 02a_edit_data_selection.Rmd"]
     select --> packages["Prepare each selected package format independently"]
     packages --> tree["treenetproc<br/>Long table with observed local times as text<br/>Displacement in µm and T1 in °C"]
     packages --> analyst["dendRoAnalyst<br/>Wide table with R date-times in the RDS<br/>Displacement in mm"]
