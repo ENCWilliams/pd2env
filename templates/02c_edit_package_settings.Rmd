@@ -13,7 +13,7 @@ Edit and save the private copy of this file in the project root to make your cho
 
 Set `interpol` to control linear gap filling after treenetproc’s L2 cleaning. `NULL` uses the package cutoff of `2.1 * reso` minutes. On a 15-minute grid, that is 31.5 minutes, so one or two consecutive missing readings can be filled. A positive value sets a custom cutoff for internal gaps strictly shorter than that many minutes. Use `0` to turn off L2 gap filling. L1 alignment fills short gaps separately.
 
-In the optional `03a_treenetproc_optional.Rmd` notebook, `grow_seas_tol` sets the season thresholds as fractions of annual growth (`gro_yr`). At treenetproc’s default of `0.05`, `grow_seas()` reports the first day above 5% and the last day below 95%.
+In the optional season estimates at the end of `03a_`, `grow_seas_tol` sets the season thresholds as fractions of annual growth (`gro_yr`). At treenetproc’s default of `0.05`, `grow_seas()` reports the first day above 5% and the last day below 95%.
 
 ```{r treenetproc-settings}
 tol_jump <- 50

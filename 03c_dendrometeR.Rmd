@@ -11,8 +11,8 @@ Run `02b_` to export dendrometeR inputs for your chosen series and period. [Run 
 
 **How to run this stage in RStudio**
 
-- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. Choose **Run All** to inspect the detected phases in your current R session. Both save the package results for `04b_`.
-- For the [tower precipitation view](#precipitation-context), run `setup`, then run the chunks in that section in order using the saved observations and phases. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
+- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to calculate stem-cycle phases and statistics in a fresh R session and save an HTML report. For an interactive run, execute the chunks from `setup` through `plot` in order. The `save-results` chunk writes the inputs for `04b_`.
+- Knit skips the [optional weather analysis and package demonstrations](#optional-analyses) at the end. Run those chunks individually in RStudio when you need them.
 
 [dendrometeR package reference](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
 
@@ -22,7 +22,7 @@ Run `02b_` to export dendrometeR inputs for your chosen series and period. [Run 
 | Stem-cycle processing | `phase_def()` identifies phases and `cycle_stats()` summarizes cycles |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, save files and plot phase-3 increments |
 | Optional tower precipitation view | Project code links each saved phase observation to its enclosing tower half-hour |
-| Additional demonstrations | `daily_stats()`, `fill_plot()`, `phase_plot()` and `climate_seg()` |
+| Optional demonstrations | `daily_stats()`, `fill_plot()`, `phase_plot()` and `climate_seg()` |
 
 # Input preparation and gap review
 
@@ -119,11 +119,15 @@ The project plot shows dendrometeR’s phase-3 increments in micrometers at phas
 plot_growth_comparison(run)
 ```
 
-# Optional tower precipitation for saved observations {#precipitation-context}
+# Optional analyses and package demonstrations {#optional-analyses}
+
+**The main workflow ends at `plot`.** The results for `04b_` are already saved. Run the sections below manually to explore weather or other package capabilities.
+
+## Tower precipitation for saved observations {#precipitation-context}
 
 Run `setup`, then the chunks in this section in order. They read the standalone result saved by `03c_` and use its selection and clock. Knitting skips this section.
 
-## Load observations and native phases
+### Load observations and native phases
 
 ```{r load-precipitation-context-run, eval=FALSE}
 meter_path <- file.path(out_dir, "results.rds")
@@ -151,7 +155,7 @@ phase_points <- map(successful_ids, function(id) {
                                 observed_um = double(), phase = integer(), cycle = integer()))
 ```
 
-## Link observations to tower half-hours
+### Link observations to tower half-hours
 
 Each tower interval includes its start and excludes its end. At a 15-minute cadence, 10:00 and 10:15 share the 10:00–10:30 precipitation record. The 10:30 observation belongs to the next interval. **Wet** means precipitation was measured sometime during that half-hour. **Zero** means the gauge measured zero throughout it. **Unknown** covers gaps, gap-filled values and unverified measurements.
 
@@ -175,7 +179,7 @@ print(head(select(phase_observations, series_id, ts, phase, interval_start, prec
 
 Open `phase_observations` to inspect a tree's readings and phases. Its `interval_start` identifies a row in `precipitation_intervals`, which stores the tower bounds, quality code and measured millimeters once for the whole site. A blank link means the source has no enclosing interval. For an amount across several half-hours, sum the relevant measured rows in `precipitation_intervals` once each and check for missing coverage.
 
-## Save the optional view
+### Save the optional view
 
 Run this chunk to save both tables, the batch settings and the processing outcomes together. To reopen them in RStudio, run `setup`, use `precipitation_context <- read_rds(file.path(out_dir, "phase_precipitation_context.rds"))`, then inspect `precipitation_context$phase_observations` or `precipitation_context$precipitation_intervals`.
 
@@ -189,11 +193,11 @@ if (nrow(precipitation_intervals)) {
 }
 ```
 
-# Additional package demonstrations {#package-demonstrations}
+## Package demonstrations {#package-demonstrations}
 
 Every demonstration chunk has `eval=FALSE`: run chosen chunks manually after checking the inputs. They use separate `meter_demo_` objects and do not write pipeline outputs. Run the normal setup first in a fresh R session. Whole-notebook extraction with `source_rmd_chunks()` does not honor `eval=FALSE`; use individual demonstration chunks or explicitly selected chunk names.
 
-## Load saved project results and inputs
+### Load saved project results and inputs
 
 Use the first successful native result where one exists. Daily statistics can also use an accepted `02b_` input without successful phase detection. The displayed series comes from the saved run's selection and the current input-format status. The input reader still checks the current settings and checkpoint.
 
@@ -221,7 +225,7 @@ if (is.null(meter_demo_native)) {
 }
 ```
 
-## Input format and resolution
+### Input format and resolution
 
 `dendro.resolution()` reports the native input spacing; it does not regrid or interpolate. This demonstration preserves the `02b_` table's timestamp row names and measurement units.
 
@@ -234,7 +238,7 @@ if (!is.null(meter_demo_data)) {
 }
 ```
 
-## Daily statistics without phase detection
+### Daily statistics without phase detection
 
 `daily_stats()` returns daily minima, means, maxima, amplitude and extrema timing for one sensor. These describe daily stem-size variation; they do not reconstruct growth or replace stem-cycle increments. The temporary timezone setting preserves the project's local-clock interpretation without changing the rest of the R session.
 
@@ -248,7 +252,7 @@ if (!is.null(meter_demo_data)) {
 }
 ```
 
-## Native gap-filling review
+### Native gap-filling review
 
 For a successful saved run, `fill_plot()` overlays the original measurements and the package's prepared series. When filling was enabled, inspect how the estimates follow the observed signal on either side of each gap.
 
@@ -268,7 +272,7 @@ if (!is.null(meter_demo_native)) {
 }
 ```
 
-## All cycle phases and native phase plots
+### All cycle phases and native phase plots
 
 The processing route displays phase-3 increments, but `cycle_stats()` also retains contraction, expansion and full-cycle summaries, including durations and magnitudes. Read those native rows directly. `phase_plot()` displays the saved classification without rerunning detection.
 
@@ -282,7 +286,7 @@ if (!is.null(meter_demo_native)) {
 }
 ```
 
-## Climate segmentation using bundled paired examples
+### Climate segmentation using bundled paired examples
 
 For site precipitation, use the [half-hour precipitation view](#precipitation-context). Native `climate_seg()` requires environmental observations at every timestamp used by the cycles. Half-hourly tower precipitation leaves the intervening quarter-hours uncovered for native segmentation. This example uses the package's paired `dmED` and `envED` datasets. Mean, minimum, maximum and sum are available. The paired temperature example uses means.
 

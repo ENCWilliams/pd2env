@@ -98,7 +98,7 @@ The four sections of `03a_treenetproc.Rmd` keep the existing folder names below 
 | `03a_` cleaning section | `03b_L2_output/` | Automatically cleaned `<series_id>_L2.rds` files, the `l2_status.csv` report and one `<series_id>_L2_review_full.png` per series showing aligned and cleaned displacement with automatic cleaning flags. Year and month close-ups appear in the notebook. The optional native diagnostics open in RStudio. |
 | `03a_` corrections section | `03c_L2_corrected/` | Reviewed `<series_id>_L2corr.rds` files, `corrections_status.csv`, and a fixed `reviewed_batch.rds` with the batch settings, checkpoint, outcomes and fingerprints of successfully written files. Each successful series also has a `<series_id>_reviewed_history.png` figure with the report prefix and optional date suffix. |
 | `03a_` export section | `03d_dendro_output/` | The combined CSV and matching metadata for `05b_`, plus run metadata and flag summaries. The export uses the same successfully reviewed files as `04b_`. |
-| [Optional treenetproc notebook](../03a_treenetproc_optional.Rmd) | `03d_dendro_output/` | Annual season estimates, PNG summaries of growth and tree water deficit, and settings for each output when run. |
+| [Optional treenetproc analyses](../03a_treenetproc.Rmd#optional-analyses) | `03d_dendro_output/` | Annual season estimates, PNG summaries of growth and tree water deficit, and settings for each output when run. |
 
 The combined export is named `combined_dendro_data_<date>.csv`, with a matching `combined_dendro_data_<date>_metadata.csv`; `<date>` is the last local observation date, written as year_month_day. `growing_season_<date>.csv` uses the same suffix. These exports keep the processing grid selected by `reso`; the later merge's point selection does not overwrite them. [Export section](../03a_treenetproc.Rmd#season-timing-export-and-figures)
 
@@ -127,7 +127,7 @@ The optional [03c precipitation export](../03c_dendrometeR.Rmd#precipitation-con
 
 The standalone plots appear in the notebook or graphics device. Stage `04b_` saves the shared-scale growth figure, both full-period native comparisons and the stem-cycle close-up from the saved route results. Status files retain workflow blocks, native errors, warnings and cases with no returned output. [Native quantities and interpretation](growth_comparison.md)
 
-Package demonstrations in the optional treenetproc notebook and the `03b_` and `03c_` notebooks use separate in-session objects and do not replace these files or create new pipeline export folders. Their chunks are skipped during knitting. The optional dendRoAnalyst Shiny application, if started manually, uses the ignored `03_dendRoAnalyst_output/` directory for its own working files. Keep any manually saved demonstration results private.
+Package demonstrations at the end of each package notebook use separate in-session objects and do not replace these files or create new pipeline export folders. Their chunks are skipped during knitting. The optional dendRoAnalyst Shiny application, if started manually, uses the ignored `03_dendRoAnalyst_output/` directory for its own working files. Keep any manually saved demonstration results private.
 
 ## Environmental merge: `05b_`
 

@@ -11,8 +11,8 @@ Run `02b_` to export dendRoAnalyst inputs for your chosen series and period. [Ru
 
 **How to run this stage in RStudio**
 
-- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. Choose **Run All** to inspect the zero-growth and stem-cycle results in your current R session. Both save the package results for `04b_`.
-- For [tower weather by phase](#phase-weather), run `setup`, then run the chunks in that section in order using the saved phase results. Knitting skips that section and the [optional demonstrations](#package-demonstrations).
+- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. For an interactive run, execute the chunks from `setup` through `plot` in order. The `save-results` chunk writes the inputs for `04b_`.
+- Knit skips the [optional weather analysis and package demonstrations](#optional-analyses) at the end. Run those chunks individually in RStudio when you need them.
 
 [dendRoAnalyst package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
 
@@ -23,7 +23,7 @@ Run `02b_` to export dendRoAnalyst inputs for your chosen series and period. [Ru
 | Stem-cycle processing | `phase.sc()` identifies cycles and reports the magnitude of each phase |
 | Review, export and figures | Native objects are retained; project wrappers report outcomes, write files and plot the selected quantity |
 | Optional site weather | `dm_add_climate()` summarizes measured tower temperature for saved phases. Project code checks whether half-hour precipitation can be assigned to each phase. |
-| Additional demonstrations | Native gap plots, jump adjustment, daily statistics, stem cycles, drought indices, growth fits, wavelets and climate analyses |
+| Optional demonstrations | Native gap plots, jump adjustment, daily statistics, stem cycles, drought indices, growth fits, wavelets and climate analyses |
 
 # Input preparation and gap review
 
@@ -133,11 +133,15 @@ plot_growth_comparison(run)
 plot_growth_comparison(stem_run)
 ```
 
-# Optional tower weather for saved phases {#phase-weather}
+# Optional analyses and package demonstrations {#optional-analyses}
+
+**The main workflow ends at `plot`.** The results for `04b_` are already saved. Run the sections below manually to explore weather or other package capabilities.
+
+## Tower weather for saved phases {#phase-weather}
 
 In a fresh RStudio session, run `setup`, then the chunks in this section in order. They use the standalone results already on disk. The selection, project clock and source checkpoint must match the saved batch. Each available method has its own table. Knitting skips this section.
 
-## Load the saved phase objects
+### Load the saved phase objects
 
 ```{r load-weather-phases, eval=FALSE}
 analyst_dir <- here("03_dendRoAnalyst_output")
@@ -166,7 +170,7 @@ phase_sources <- imap_dfr(phase_runs, function(run, method) {
 print(select(phase_sources, -phases))
 ```
 
-## Read tower weather
+### Read tower weather
 
 Read the half-hours once for both methods. Use quality code `0` for tower air temperature, vapor pressure deficit (VPD, in hPa) and precipitation. Use `RH` as supplied in percent, keeping values from 0 to 100 and requiring quality code `0` if the file also provides `RH_QC`. Each variable can have its own gaps. Air temperature, VPD and relative humidity use the interval start on the project clock. Precipitation keeps both boundaries and the measured total in millimeters.
 
@@ -189,7 +193,7 @@ measured_precipitation <- tower_precipitation_intervals(tower_intervals) %>%
   select(interval_start, interval_end, precipitation_mm)
 ```
 
-## Summarize air temperature, VPD and relative humidity by phase
+### Summarize air temperature, VPD and relative humidity by phase
 
 `dm_add_climate()` averages each variable over half-hours whose start labels fall between the phase’s `Start` and `End`, **including both endpoints**. A label on a shared endpoint can contribute to both phases. Each mean has its own count of contributing half-hours. A count of zero gives a blank mean in the CSV. [Native climate summaries](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm_add_climate)
 
@@ -201,7 +205,7 @@ phase_windows <- phase_sources %>%
   mutate(phase_row = row_number(), phase_seconds = as.numeric(difftime(phase_end, phase_start, units = "secs")))
 ```
 
-## Assign precipitation to phase intervals
+### Assign precipitation to phase intervals
 
 For precipitation, count only the time shared by the tower interval and the phase. An interval ending exactly at a phase start has zero overlap with that phase. If a wet interval straddles a phase boundary, the gauge cannot tell how much fell on either side. A measured zero establishes dry conditions on both sides. A phase receives a total when `precipitation_coverage` is `complete` and `wet_boundary` is `FALSE`. Incomplete coverage and a measured wet boundary can both occur in the same phase.
 
@@ -235,7 +239,7 @@ print(count(phase_weather, method, precipitation_coverage, wet_boundary, name = 
 print(head(phase_weather))
 ```
 
-## Save the optional summaries
+### Save the optional summaries
 
 Inspect `phase_weather` in RStudio. Run this last chunk to save `phase_weather.csv` beside each available method's native result. Phase times carry the site UTC offset. Rows without a native phase retain the series outcome.
 
@@ -252,11 +256,11 @@ if (nrow(tower_intervals)) {
 }
 ```
 
-# Additional package demonstrations {#package-demonstrations}
+## Package demonstrations {#package-demonstrations}
 
 These sections demonstrate native capabilities without changing the route above. Every demonstration chunk has `eval=FALSE`: run chosen chunks manually, in order, after reviewing their requirements. They create separate `analyst_demo_` objects and do not write processing outputs. Run the normal setup first in a fresh R session. Whole-notebook extraction with `source_rmd_chunks()` does not honor `eval=FALSE`; use individual demonstration chunks or explicitly selected chunk names.
 
-## Load a saved project result
+### Load a saved project result
 
 Use the first successful saved series and display its identity and recorded settings. If no native result was saved, the project-result demonstrations are skipped; the explicitly labeled bundled climate examples remain separate.
 
@@ -271,7 +275,7 @@ if (is.null(analyst_demo_native)) {
 }
 ```
 
-## Gap inspection and optional interpolation
+### Gap inspection and optional interpolation
 
 The saved preparation object retains the package's gap information. The second chunk demonstrates native filling on a separate copy using the saved cadence. Review gap lengths and season coverage before running it. Its `assess=FALSE` avoids the package's artificial-gap assessment routine.
 
@@ -298,7 +302,7 @@ if (!is.null(analyst_demo_native)) {
 
 `network.interpolation()` can instead use a reference network. It needs independently reviewed reference series; this notebook does not construct a network by duplicating the target or inventing reference observations. Network selection and uncertainty assessment need a separate decision before a site demonstration.
 
-## Native jump adjustment
+### Native jump adjustment
 
 `jump.locator()` offers threshold-based and automatic changepoint detection. This optional automatic example uses the package defaults on a copy of the saved observations. Its adjustments are demonstrations, not approved site corrections, and are not fed back into the saved zero-growth result. `i.jump.locator()` offers interactive review.
 
@@ -313,7 +317,7 @@ if (!is.null(analyst_demo_native)) {
 }
 ```
 
-## Daily stem variation
+### Daily stem variation
 
 `daily.data()` returns native daily stem-size summaries, amplitudes and timing information. Daily amplitude describes the day's range; it is not a substitute for growth or a matched stem cycle.
 
@@ -328,7 +332,7 @@ if (!is.null(analyst_demo_native)) {
 }
 ```
 
-## Stem-cycle phases
+### Stem-cycle phases
 
 `phase.sc()` is the package's alternative to zero-growth processing. It identifies contraction, recovery and increment phases. The native tables and plot keep this method separate from `phase.zg()`; `04b_` already uses it for the stem-cycle comparison.
 
@@ -344,7 +348,7 @@ if (!is.null(analyst_demo_native)) {
 }
 ```
 
-## Water deficit, event burden and daily drought indices
+### Water deficit, event burden and daily drought indices
 
 The saved `phase.zg()` result already contains point-level `ZG_phase`, event-level `ZG_cycle` and daily `ZG_drought` outputs in version 2.0.0. Inspect those native tables without recalculating an index. ABr and daily drought indices use package-specific reference values and seasonal assumptions; they have not been calibrated or scientifically accepted for this site. An older saved object may lack newer fields.
 
@@ -357,7 +361,7 @@ if (!is.null(analyst_demo_native)) {
 }
 ```
 
-## Seasonal growth fitting and detrending
+### Seasonal growth fitting and detrending
 
 `dm.growth.fit()` supports GAM, Gompertz, logistic, Richards, LOESS and spline fits; `dm.growth.fit.double()` supports two-pulse fits. This example uses the native default fitting method and season definition. Review the season definition and completeness before running it. Timing estimates from a fitted curve are not equivalent to treenetproc's `grow_seas()` estimates. `dm.growth.evaluate()` can compare supported fits, and `dm_standardize()` offers direct seasonal standardization.
 
@@ -375,7 +379,7 @@ if (!is.null(analyst_demo_native)) {
 }
 ```
 
-## Wavelet power
+### Wavelet power
 
 `dm_wavelet()` describes variation across periods and time. This example stops on gaps and disables Monte Carlo significance calculations. It does not establish significant rhythms. `dm_wavelet_reconstruct()` can extract or remove selected period bands after an explicit band choice.
 
@@ -390,7 +394,7 @@ if (!is.null(analyst_demo_native)) {
 }
 ```
 
-## Climate joins using bundled paired examples
+### Climate joins using bundled paired examples
 
 For site observations, use [tower weather for saved phases](#phase-weather). The examples below use the package's paired `gf_nepa17` and `ktm_clim_hourly` datasets with their supplied clocks to illustrate additional climate analyses.
 
@@ -417,7 +421,7 @@ analyst_demo_phase_climate <- dendRoAnalyst::dm_add_climate(
 head(analyst_demo_phase_climate$ZG_cycle)
 ```
 
-## Event windows and climate relationships
+### Event windows and climate relationships
 
 `dm_event_climate()` extracts climate windows around phase events. `dm_event_times()` and `dm_epoch_extract()` support aligned before/after event summaries; their inference functions require a separate statistical design. `clim.twd()` supports adverse-climate-period analyses once meaningful climate thresholds have been chosen. No site thresholds or hypothesis tests are introduced here.
 
@@ -451,7 +455,7 @@ analyst_demo_coherence <- dendRoAnalyst::dm_wavelet_coherence(
 plot(analyst_demo_coherence)
 ```
 
-## Import tools and interactive application
+### Import tools and interactive application
 
 The independent `02b_` bundle supplies this route's measurements. For separate demonstrations, `read.dendrometer()` imports external files, `reso_dm()` checks resolution, and `dendro.truncate()` or `dendro.resample()` changes the selected record or its time spacing. Such changes are not applied to the pipeline here. The optional Shiny application requires its suggested packages and remains an interactive session that the user starts and stops.
 

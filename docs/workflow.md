@@ -161,7 +161,7 @@ flowchart TD
     apply --> batch["Save batch outcomes and successful reviewed files"]
     batch --> compare["04b_ Comparison<br/>Read reviewed annual growth, running maximum and tree water deficit"]
     batch --> export["03a_ Full-resolution export<br/>Combine the verified series for 05b_"]
-    batch --> summaries["Optional treenetproc notebook<br/>Annual season estimates and summary figures"]
+    batch --> summaries["Optional section of 03a_<br/>Annual season estimates and summary figures"]
     class needs decision
     class compare,export,summaries output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
