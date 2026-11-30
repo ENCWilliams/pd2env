@@ -58,7 +58,7 @@ After the site-wide `01c_` review, save your series, dates and package formats i
 | Final method comparisons | Review [04a comparison settings](templates/04a_edit_comparison_settings.Rmd), then run [04b Compare growth](04b_compare_growth.Rmd) on the saved `03_` results |
 | Environmental merge | Review [05a merge settings](templates/05a_edit_merge_settings.Rmd), then run [05b Merge environmental data](05b_merge_environmental_data.Rmd) to join reviewed `03a_` exports to FLUXNET |
 
-Each `03_` notebook also includes optional demonstrations (`eval=FALSE`) for manual use. Bundled examples are labeled and separate from site results. Demonstration execution remains unverified.
+The [optional treenetproc notebook](03a_treenetproc_optional.Rmd) provides season estimates, summary figures and package demonstrations. The `03b_` and `03c_` notebooks have optional demonstrations at the end. Bundled examples are labeled separately from site results.
 
 `renv::restore()` installs the tested versions of all three packages from the lockfile (treenetproc 0.1.4, dendRoAnalyst 2.0.0 and dendrometeR 1.1.1).
 

@@ -43,7 +43,7 @@ precleaned_checkpoint_checksums <- function(directory) {
   stats::setNames(unname(tools::md5sum(paths)), files)
 }
 
-read_package_input_settings <- function(packages) {
+read_package_input_settings <- function(packages, checkpoint_md5 = precleaned_checkpoint_checksums(precleaned_dir)) {
   settings <- readr::read_csv(file.path(package_input_dir, "input_settings.csv"),
     col_types = readr::cols(.default = readr::col_character()))
   current <- dplyr::bind_cols(
@@ -59,7 +59,7 @@ read_package_input_settings <- function(packages) {
   checksums <- readr::read_csv(file.path(package_input_dir, "checkpoint_checksums.csv"),
     col_types = readr::cols(.default = readr::col_character()))
   if (!identical(stats::setNames(checksums$md5, checksums$file),
-                 precleaned_checkpoint_checksums(precleaned_dir))) {
+                 checkpoint_md5)) {
     stop("The checkpoint changed; rerun 02b_ before processing.")
   }
   if ("dendrometeR" %in% packages &&
@@ -69,15 +69,19 @@ read_package_input_settings <- function(packages) {
   settings
 }
 
-treenetproc_stage_files <- function(directory, suffix) {
-  read_package_input_settings("treenetproc")
+treenetproc_input_series <- function() {
   coverage <- readr::read_csv(file.path(package_input_dir, "export_coverage.csv"),
     col_types = readr::cols(series_id = readr::col_character()))
   ids <- coverage |>
     dplyr::filter(selected_for_export, dendrometer_observations > 0 | temperature_observations > 0) |>
     dplyr::pull(series_id)
   if (!length(ids)) stop("No selected treenetproc inputs; review 02b_ export coverage.")
-  paths <- file.path(directory, paste0(ids, suffix))
+  ids
+}
+
+treenetproc_stage_files <- function(directory, suffix) {
+  read_package_input_settings("treenetproc")
+  paths <- file.path(directory, paste0(treenetproc_input_series(), suffix))
   if (any(!file.exists(paths))) {
     stop("Missing selected stage files; rerun the preceding treenetproc stage: ",
          paste(basename(paths[!file.exists(paths)]), collapse = ", "))

@@ -74,7 +74,7 @@ New downloads can change earlier reconciled or processed values. Review the reta
 
 Project-defined R names use lowercase. Precleaned data format version 3 records that `01b_` applied the flag selection before reconciliation. For an older precleaned data format or a series manifest missing `errflag_keep`, rerun `01b_`, `01c_` and `02b_`. Package input format version 7 writes the single long treenetproc table. Rerun `02b_` to replace older package inputs when the precleaned data are current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`. The shared mapping preserves package names and subfolders.
 
-`02b_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and precleaning status. The processing notebooks reject stale inputs. The cleaning, corrections and export sections of `03a_` use the series with current observations listed in `export_coverage.csv`. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
+`02b_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and precleaning status. The processing notebooks reject stale inputs. The cleaning and corrections sections of `03a_` use the series with current observations listed in `export_coverage.csv`. Its combined CSV uses the successful files recorded in the matching reviewed batch. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
 
 | Change | Rerun |
 |---|---|
@@ -88,7 +88,7 @@ Project-defined R names use lowercase. Precleaned data format version 3 records 
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02b_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04b_` if using the comparison. |
 | L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then rerun [automatic cleaning](../03a_treenetproc.Rmd#automatic-cleaning). Review the new L2 and recheck any manual corrections. Rerun `04b_` to compare the newly reviewed results. |
-| Season threshold (`grow_seas_tol`) in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then the export and season timing section to refresh the metadata and season estimates. |
+| Season threshold (`grow_seas_tol`) in `02c_edit_package_settings.Rmd` | In the [optional treenetproc notebook](../03a_treenetproc_optional.Rmd), run `setup` and `growing-season` to refresh the annual estimates and their settings. |
 | Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04b_` for the comparison. For `05b_`, also refresh the `03a_` combined export. |
 | `fill_dendroanalyst_gaps` or `fill_dendrometer_gaps` in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04b_` if comparing results. |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |

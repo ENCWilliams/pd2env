@@ -55,6 +55,7 @@ write_comparison_record <- function(directory, result_folders, saved_settings, r
     "03a_review" = "03b_L2_output/03a_review_settings_used.csv",
     "03a_corrections" = "03c_L2_corrected/03a_corrections_settings_used.csv",
     "03a_export" = "03d_dendro_output/03a_export_settings_used.csv",
+    "03a_season" = "03d_dendro_output/03a_season_settings_used.csv",
     "03a_figures" = "03d_dendro_output/03a_figures_settings_used.csv",
     "03b" = "03_dendRoAnalyst_output/03b_settings_used.csv", "03c" = "03_dendrometeR_output/03c_settings_used.csv",
     "05b_optional_merge" = "05_environmental_output/05b_settings_used.csv"
