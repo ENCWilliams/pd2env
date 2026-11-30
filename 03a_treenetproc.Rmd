@@ -14,7 +14,7 @@ This stage aligns `02b_` inputs, runs treenetproc’s automatic L2 cleaning, the
 **How to run this stage in RStudio**
 
 - **For a first review**, run from setup through [automatic cleaning](#automatic-cleaning), then [screen all series](#screen-all-series) to inspect what treenetproc changed. Run the [manual corrections section](#manual-corrections) to save the reviewed files for export.
-- **For the package comparison**, stop after `apply-corrections` and inspect [the reviewed history](#read-the-reviewed-history-across-years). `04b_` reads those reviewed files directly.
+- **For the package comparison**, stop after `apply-corrections` and inspect [the reviewed history](#read-the-reviewed-history-across-years). `04_` reads those reviewed files directly.
 - **After review**, choose **Knit** to rerun processing in a fresh R session, save the HTML report and write the combined CSV for the environmental merge. For an interactive export, run through `export`. Knit skips the [optional analyses and package demonstrations](#optional-analyses) at the end.
 - **To revisit saved results**, run `setup` and `treenetproc-settings`, then the file-loading chunks for the section you need. You can review those files without repeating alignment or cleaning.
 
@@ -488,7 +488,7 @@ print(corrections, n = Inf, width = Inf)
 
 After checking the reloaded rows, run `apply-corrections`. The native call receives search dates for `force` and endpoint pairs for `delete`. It applies `force` first.
 
-The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. This section also writes the batch, correction outcomes and fingerprints of the reviewed files for `04b_`. If an older L2 file lacks its input batch, rerun `03a_` from alignment. Check for a failed series in the status table before exporting.
+The registry and status table are project code. treenetproc’s `corr_dendro_L2()` applies the approved changes and draws the review plots. This section also writes the batch, correction outcomes and fingerprints of the reviewed files for `04_`. If an older L2 file lacks its input batch, rerun `03a_` from alignment. Check for a failed series in the status table before exporting.
 
 ```{r apply-corrections, fig.width=11, fig.height=10, message=FALSE, warning=FALSE}
 if (!file.exists(corrections_csv) ||
@@ -581,13 +581,13 @@ for (i in seq_len(nrow(history_files))) {
 }
 ```
 
-**The treenetproc inputs for `04b_` are ready here.** The comparison reads `reviewed_batch.rds` and the per-series L2 files listed as successful. Continue below for the combined CSV used by [05b](05b_merge_environmental_data.Rmd).
+**The treenetproc inputs for `04_` are ready here.** The comparison reads `reviewed_batch.rds` and the per-series L2 files listed as successful. Continue below for the combined CSV used by [05b](05b_merge_environmental_data.Rmd).
 
 # Export reviewed series for the environmental merge {#season-timing-export-and-figures}
 
 ## Read the reviewed batch
 
-Match the saved review to the current package inputs. The same file check used by `04b_` verifies each successful series against its recorded checksum. The table shows which series will be included and why a series failed.
+Match the saved review to the current package inputs. The same file check used by `04_` verifies each successful series against its recorded checksum. The table shows which series will be included and why a series failed.
 
 ```{r read-reviewed-export}
 review <- read_growth_source(file.path(l2_corr_dir, "reviewed_batch.rds"), "03a_ corrections")

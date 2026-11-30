@@ -1,5 +1,5 @@
 ---
-title: "Stage 04b: Compare zero-growth and stem-cycle outputs across treenetproc, dendrometeR and dendRoAnalyst"
+title: "Stage 04: Compare Zero-Growth and Stem-Cycle Outputs"
 output:
   html_document:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
@@ -9,7 +9,7 @@ Run `03a_`, `03b_` and `03c_` on the same series and period. This final stage co
 
 **How to run this stage in RStudio**
 
-Choose **Knit** to build the comparisons in a fresh R session and save an HTML report. Choose **Run All** if you want to explore the comparisons in your current R session. Both write the comparison tables and figures, then copy the results to a private folder for the study period. To save a different stem-cycle close-up after **Run All**, edit and save your private `04a_edit_comparison_settings.Rmd`, then rerun the window, plot and final copy chunks.
+Choose **Knit** to build the comparisons in a fresh R session and save an HTML report, or **Run All** to explore them in your current session. Both use the study period saved in Stage 02a, write the comparison tables and figures, and copy the results to a private folder for that period.
 
 To draw only the [growth since study start figure](#growth-since-start) from the existing package results, choose **Run All Chunks Above** at `compare-zero-growth`, then run that chunk. It saves `zero_growth/growth_since_start.png` in the comparison folder.
 
@@ -238,14 +238,16 @@ write_csv(twd_difference, file.path(out_dir, "zero_growth", "twd_difference.csv"
 write_csv(stem_statistics, file.path(out_dir, "stem_cycle", "increment_summary.csv"))
 ```
 
-## Save the native zero-growth figure and plot stem-cycle increments
+## Compare the saved growth values and stem-cycle increments
 
-The separate `zero_growth/growth_comparison.png` retains each package's native display and available coverage. The treenetproc row shows annual growth (`gro_yr`) in micrometers. The dendRoAnalyst row shows its running maximum (`GRO`) in millimeters. The stem-cycle figure plots each package's phase-3 magnitude at the increment's end time. Every selected series has a panel, and its processing status explains unavailable outputs. [Native output definitions](docs/growth_comparison.md)
+The pd2env figure `zero_growth/growth_comparison.png` shows treenetproc annual growth (`gro_yr`) in micrometers and the dendRoAnalyst running maximum (`GRO`) in millimeters. The packages' own plots appear in the following sections. [Native output definitions](docs/growth_comparison.md)
 
 ```{r save-native-zero-growth}
 ggplot2::ggsave(file.path(out_dir, "zero_growth", "growth_comparison.png"), plot_growth_comparison(zero_growth),
                width = 12, height = 6, dpi = 150)
 ```
+
+The full-period stem-cycle figure shows one column per tree and organ series, with a row for each package. Each point marks when a growth increment ended. Read across the shared time axis to see when each package detected growth. Point heights use each package’s own scale and units (millimeters for dendRoAnalyst and micrometers for dendrometeR). If a method failed, its panel identifies the failed step.
 
 ```{r compare-stem-cycle, fig.width=12, fig.height=6}
 p_stem <- plot_growth_comparison(stem_cycle)
@@ -254,45 +256,90 @@ ggplot2::ggsave(file.path(out_dir, "stem_cycle", "growth_comparison.png"), p_ste
                width = 12, height = 6, dpi = 150)
 ```
 
-## Choose the stem-cycle close-up
+Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` with the available output values. The status table gives each tree's outcome and the step where a package stopped.
 
-The close-up shows saved phase-3 increments by their end times. Set `stem_cycle_zoom_period` in your private [04a_edit_comparison_settings.Rmd](04a_edit_comparison_settings.Rmd). `NULL` shows up to seven days around the earliest increment, or the opening week if there are no increments. To choose a window, enter two inclusive local timestamps within `process_period`. Save the settings, then rerun this chunk and the plot below.
+## Native zero-growth plots
 
-```{r stem-cycle-window}
-load_local_settings(filename = "04a_edit_comparison_settings.Rmd")
-batch_bounds <- as.POSIXct(stem_cycle$settings$period, tz = project_tz)
-if (is.null(stem_cycle_zoom_period)) {
-  events <- stem_cycle$comparison |>
-    filter(kind == "point", is.finite(value), between(ts, batch_bounds[1], batch_bounds[2]))
-  first_event <- if (nrow(events)) min(events$ts) else batch_bounds[1]
-  first_day <- floor_date(with_tz(first_event, project_tz), "day")
-  zoom_start <- max(batch_bounds[1], min(first_day, batch_bounds[2] - days(7)))
-  zoom_bounds <- c(zoom_start, min(batch_bounds[2], zoom_start + days(7)))
-} else {
-  zoom_bounds <- as.POSIXct(stem_cycle_zoom_period, format = "%Y-%m-%d %H:%M:%S", tz = project_tz)
-  if (length(zoom_bounds) != 2L || anyNA(zoom_bounds) || zoom_bounds[1] >= zoom_bounds[2] ||
-      zoom_bounds[1] < batch_bounds[1] || zoom_bounds[2] > batch_bounds[2]) {
-    stop("Set stem_cycle_zoom_period to two increasing local timestamps inside process_period.")
+Open the [native zero-growth plots](04_growth_comparison/zero_growth/native_zero_growth.pdf) after running this chunk. For each tree, treenetproc's `plot_proc_L2()` uses the matching saved L1 and reviewed L2 files to show displacement, cleaning flags, tree water deficit and yearly growth. The dendRoAnalyst `gro_twd` plot shows its running maximum and draws water deficit below zero. The dendRoAnalyst axis labels convert millimeters to micrometers. Each native plot sets its own axis limits. Use the [paired growth figure](#growth-since-start) to compare increases from the same starting timestamp on identical axes. [treenetproc plot documentation](https://github.com/treenet/treenetproc/blob/master/man/plot_proc_L2.Rd) · [dendRoAnalyst vignette, section 7](https://cran.r-project.org/web/packages/dendRoAnalyst/vignettes/dendRoAnalyst_vignettes.html#zero-growth-approach-and-associated-functions)
+
+```{r native-zero-growth-plots}
+invisible(loadNamespace("dendRoAnalyst"))  # Register the plot methods for saved package objects.
+withr::with_pdf(file.path(out_dir, "zero_growth", "native_zero_growth.pdf"), {
+  for (id in selected_ids) {
+    draw_native_plot(paste(id, "treenetproc"), {
+      l2 <- native_plot_result(treenet, id, "treenetproc")$l2
+      l1_path <- file.path(l1_dir, paste0(id, "_L1.rds"))
+      if (!file.exists(l1_path)) stop("The saved aligned (L1) file is missing.")
+      l1 <- readRDS(l1_path)
+      check_growth_batch(attr(l1, "pd2env_batch"), batch, "03a_ alignment")
+      l1 <- filter(l1, series == id)
+      if (!identical(l1$ts, l2$ts)) stop("The saved L1 and reviewed L2 timestamps differ.")
+      treenetproc::plot_proc_L2(l1, l2, plot_period = "full", plot_export = FALSE, tz = project_tz)
+    })
+    draw_native_plot(paste(id, "dendRoAnalyst"), {
+      zg <- native_plot_result(analyst_zero, id, "dendRoAnalyst")$phases
+      print(plot(zg, type = "gro_twd") +
+              scale_y_continuous(labels = scales::label_number(scale = 1000)) +
+              labs(subtitle = paste(id, "· dendRoAnalyst"), y = "Displacement (µm)"))
+    })
   }
-}
-tibble::lst(stem_cycle_zoom_period, displayed_period = zoom_bounds, time_zone = project_tz)
+}, width = 10, height = 8)
 ```
 
-```{r compare-stem-cycle-zoom, fig.width=12, fig.height=6}
-p_stem_zoom <- plot_growth_comparison(stem_cycle, display_period = zoom_bounds) +
-  ggplot2::labs(title = "Stem-cycle increments by end time")
-print(p_stem_zoom)
-ggplot2::ggsave(file.path(out_dir, "stem_cycle", "stem_cycle_zoom.png"), p_stem_zoom,
-               width = 12, height = 6, dpi = 150)
-```
+## Native stem-cycle phase plots
 
-Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` with all available native output values. The zero-growth change figure uses paired observations. The native figures can also show the results of a method that succeeded when its counterpart failed.
+Open the [side-by-side native phase plots](04_growth_comparison/stem_cycle/native_stem_phases.pdf) after running this chunk. Each page shows one tree. The colored points show which readings each package labeled as contraction, expansion or increment. Both panels use the same colors, dates and vertical limits for that tree. The dendrometeR displacement values are converted to millimeters for display. When a package could not return a result, its panel shows the recorded reason. [dendRoAnalyst vignette, section 6](https://cran.r-project.org/web/packages/dendRoAnalyst/vignettes/dendRoAnalyst_vignettes.html#stem-cycle-approach-and-associated-functions) · [dendrometeR phase plot](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#phase_plot)
+
+```{r native-stem-phase-plots}
+invisible(loadNamespace("dendRoAnalyst"))
+phase_names <- c("Contraction", "Expansion", "Increment")
+phase_colors <- c("#0072B2", "#D55E00", "#009E73")
+left_panel <- grid::viewport(x = 0.25, width = 0.49, height = 0.94)
+
+withr::with_pdf(file.path(out_dir, "stem_cycle", "native_stem_phases.pdf"), {
+  for (id in selected_ids) {
+    sc <- analyst_stem$results[[paste(id, "dendRoAnalyst", sep = "/")]]$phases
+    dm <- meter$results[[paste(id, "dendrometeR", sep = "/")]]
+    # phase_plot() uses the rows of the saved regular grid as its time axis.
+    dates <- study_bounds
+    dm_mm <- NULL
+    if (!is.null(dm)) {
+      dm_mm <- dm$filled / 1000
+      dates <- range(as.POSIXct(rownames(dm_mm), format = "%Y-%m-%d %H:%M:%S", tz = project_tz))
+    }
+    displacement <- c(sc$SC_phase$dm, unlist(dm_mm, use.names = FALSE))
+    limits <- if (any(is.finite(displacement))) range(pretty(range(displacement, finite = TRUE)))
+
+    # The base-graphics plot starts the page on the right. The ggplot method fills the left half.
+    graphics::par(fig = c(0.51, 1, 0.12, 0.97), mar = c(4.5, 5, 3, 1), xaxs = "i", yaxs = "i")
+    draw_native_plot(paste(id, "dendrometeR"), {
+      dm <- native_plot_result(meter, id, "dendrometeR")
+      dendrometeR::phase_plot(dm_mm, dm$phases, colPhases = phase_colors,
+                             ylim = limits, ylab = "", pch = 16, cex = 0.45)
+      graphics::title(main = paste(id, "· dendrometeR"), ylab = "Displacement (mm)")
+    })
+    draw_native_plot(paste(id, "dendRoAnalyst"), {
+      sc <- native_plot_result(analyst_stem, id, "dendRoAnalyst")$phases
+      sc_plot <- plot(sc, type = "points", phNames = phase_names, cols = phase_colors,
+                      point_size = 0.5, show_tree = FALSE) +
+        coord_cartesian(xlim = dates, ylim = limits, expand = FALSE) +
+        scale_x_datetime(timezone = project_tz, breaks = scales::breaks_pretty(n = 4),
+                         labels = scales::label_date_short(tz = project_tz)) +
+        labs(title = paste(id, "· dendRoAnalyst"), x = "Site-local time", y = "Displacement (mm)") +
+        theme(legend.position = "none")
+      print(sc_plot, vp = left_panel, newpage = FALSE)
+    }, viewport = left_panel)
+    graphics::legend("bottom", legend = phase_names, col = phase_colors, pch = 16,
+                     horiz = TRUE, bty = "n", xpd = NA, inset = c(0, -0.20))
+  }
+}, width = 13, height = 5.5)
+```
 
 ## Save a private copy for this study period
 
 The final chunk copies the comparison figures and tables, the reviewed treenetproc files and exports, and both other packages’ result folders into `data/comparisons/`. The folder name starts with `report_prefix` (or `site_id` if the prefix is empty), followed by the study period and the run date when `add_date_suffix` is enabled. Full calendar years use the year or year range. Other periods use both dates. If the name is taken, the next copy adds `_2` immediately after the study period. The chunk prints the saved path.
 
-Open `settings_and_choices/settings.csv` in the copy to see the saved package settings, stage settings and comparison window alongside the configuration on disk. The accompanying files preserve private settings, defaults, recorded review decisions, correction rows and the code at copy time. Earlier runs provide only the choices their outputs recorded. The optional environmental merge has its own records.
+Open `settings_and_choices/settings.csv` in the copy to see the selected series, study period and saved package settings alongside the configuration on disk. The accompanying files preserve private settings, defaults, recorded review decisions, correction rows and the code at copy time. Earlier runs provide only the choices their outputs recorded. The optional environmental merge has its own records.
 
 ```{r save-comparison-copy}
 period_dates <- as.Date(study_bounds, tz = project_tz)
@@ -305,9 +352,8 @@ if (identical(format(period_dates, "%m-%d"), c("01-01", "12-31"))) {
 result_folders <- c(out_dir, l2_corr_dir, agg_dir, analyst_dir, meter_dir)
 saved_settings <- list(treenetproc = treenet$settings, dendroanalyst_zero_growth = analyst_zero$settings,
                        dendroanalyst_stem_cycle = analyst_stem$settings, dendrometer = meter$settings)
-display_settings <- tibble::lst(selected_ids, process_period = batch$period, stem_cycle_zoom_period,
-                                displayed_period = format(zoom_bounds, tz = project_tz, usetz = TRUE))
+comparison_selection <- tibble::lst(selected_ids, process_period = batch$period)
 copy_dir <- save_comparison_copy(result_folders, here("data", "comparisons"), period_label,
-                                 saved_settings, review, display_settings)
+                                 saved_settings, review, comparison_selection)
 cat("Saved comparison copy in ", copy_dir, "\n", sep = "")
 ```

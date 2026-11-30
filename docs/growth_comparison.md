@@ -1,6 +1,6 @@
 # Native growth outputs
 
-`04b_` compares the saved results of the three independent `03_` routes for one batch.
+`04_` compares the saved results of the three independent `03_` routes for one batch.
 
 - Zero-growth: treenetproc and dendRoAnalyst's `phase.zg()`.
 - Stem-cycle: dendrometeR and dendRoAnalyst's `phase.sc()`.
@@ -9,9 +9,9 @@ Read each figure by tree/organ series across columns and package across rows.
 
 ## Run
 
-After `01c_` saves the full site record, save `process_series`, one continuous `process_period` and all three package formats in the private `02a_edit_data_selection.Rmd`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02b_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04b_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
+After `01c_` saves the full site record, save `process_series`, one continuous `process_period` and all three package formats in the private `02a_edit_data_selection.Rmd`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02b_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
 
-Each route retains its native timestamps and available coverage. Stage `04b_` checks the saved site, time zone, selected series, period and checkpoint before writing either comparison. An incompatible or missing handoff names the producing stage to rerun.
+Each route retains its native timestamps and available coverage. Stage `04_` checks the saved site, time zone, selected series, period and checkpoint before writing either comparison. An incompatible or missing handoff names the producing stage to rerun.
 
 Review `02_package_inputs/format_status.csv` for package-specific input blocks. A blocked input stays in `processing_status.csv` with a `pd2env input formatting` message; it is not passed to the native function. Formatting failure for one series/package does not prevent other combinations from running. The native figures retain all selected series and available native values, with unavailable outputs annotated in their panels.
 
@@ -50,13 +50,13 @@ The treenetproc route passes the observed timestamps from its input directly to 
 
 Choose gap filling and phase settings in the private `02c_edit_package_settings.Rmd`. By default, `03b_` leaves gaps unfilled and uses both phase methods without smoothing. Stage `03c_` fills gaps and uses the native phase-detection and cycle-statistic defaults. When comparing increments, check the saved smoothing windows, peak and trough thresholds, and increment-onset rule. [Stage 02c starter](../templates/02c_edit_package_settings.Rmd)
 
-With dendrometeR 1.1.1, a project-local copy of `fill_gaps()` converts the sampling interval to numeric hours before calculating readings per day. `04b_` keeps each source’s settings, including the gap-filling function recorded by `03c_` for new runs. In `03a_`, treenetproc uses native L1 alignment and defaults to native L2 gap filling (`interpol = NULL`). The reviewed L2 flags identify filled readings. [CRAN error log](https://www.stats.ox.ac.uk/pub/bdr/donttest/dendrometeR.out)
+With dendrometeR 1.1.1, a project-local copy of `fill_gaps()` converts the sampling interval to numeric hours before calculating readings per day. `04_` keeps each source’s settings, including the gap-filling function recorded by `03c_` for new runs. In `03a_`, treenetproc uses native L1 alignment and defaults to native L2 gap filling (`interpol = NULL`). The reviewed L2 flags identify filled readings. [CRAN error log](https://www.stats.ox.ac.uk/pub/bdr/donttest/dendrometeR.out)
 
 In dendrometeR 1.1.1 under R 4.5.2, `phase_def()` can also raise a logical-coercion error when multiple candidate maxima reach an internal scalar condition. This occurred on regular, gap-free inputs and is recorded as `native_error`. Support for the affected inputs remains unresolved; retain the native error rather than changing detection parameters solely to avoid it or patching package code.
 
 ## Numerical comparisons
 
-Stage `04b_` reports three descriptive comparisons per tree/organ series. The growth and water-deficit tables use exact timestamp matches with finite processed displacement in both routes. Saved values can reflect each package’s cleaning and gap filling. Numerical differences describe agreement between the two methods.
+Stage `04_` reports three descriptive comparisons per tree/organ series. The growth and water-deficit tables use exact timestamp matches with finite processed displacement in both routes. Saved values can reflect each package’s cleaning and gap filling. Numerical differences describe agreement between the two methods.
 
 | Table | Quantities and direction |
 |---|---|
@@ -77,7 +77,9 @@ Each row records the two saved processing outcomes. A blank difference indicates
 | `growth.csv` | Native values with series, method, time, output, unit, kind, and quantity labels |
 | `comparison.csv`, `growth_comparison.png` | All available native values and a figure retaining every selected series |
 
-The stem-cycle folder also contains `stem_cycle_zoom.png`. It shows saved increments whose end times fall within `stem_cycle_zoom_period`, including both endpoints. A panel with a successful full-period result but no increment in the close-up is labeled accordingly. Changing the close-up redraws the figure from the same results.
+Open `stem_cycle/growth_comparison.png` to see when dendRoAnalyst and dendrometeR detected growth over the full study period. Each point marks the end of one increment. The two package rows share a time axis and show magnitude in their own units.
+
+Stage 04 also saves two PDFs made by the packages' plotting functions. In `zero_growth/native_zero_growth.pdf`, treenetproc shows its cleaning diagnostics, tree water deficit and annual growth. The dendRoAnalyst plot shows its running maximum and water deficit, with axis labels in micrometers. The native plots set their own limits. In `stem_cycle/native_stem_phases.pdf`, each tree has a page with the two native phase plots side by side. The same colors identify contraction, expansion and increment. The date and displacement limits match within each pair, and both vertical axes show millimeters. [Stage 04 native plots](../04_compare_growth.Rmd#native-zero-growth-plots)
 
 Reruns replace the batch outputs. Other series continue if one series/package fails. A phase method with no phase-3 increments contributes no events and receives a `no_output` annotation. Figures use the requested window even when a series has shorter observed coverage. `03b_` writes `03_dendRoAnalyst_output/results.rds` for zero-growth and `03_dendRoAnalyst_output/stem_cycle/results.rds` for stem cycles. `03c_` writes `03_dendrometeR_output/results.rds`. Each includes the native objects, displayed values and series outcomes.
 
@@ -85,7 +87,7 @@ Reruns replace the batch outputs. Other series continue if one series/package fa
 
 `05b_` joins treenetproc exports to FLUXNET. The optional [03b phase-weather section](../03b_dendRoAnalyst.Rmd#phase-weather) uses `read.climate()` and `dm_add_climate()` to summarize tower air temperature, vapor pressure deficit and relative humidity. It checks precipitation coverage across each phase and withholds totals when a wet half-hour crosses a boundary. The [03c precipitation view](../03c_dendrometeR.Rmd#precipitation-context) links each native observation to its enclosing half-hour and stores each measured amount once. Native `climate_seg()` requires environmental observations covering every required timestamp.
 
-The appended demonstrations in [03b](../03b_dendRoAnalyst.Rmd#package-demonstrations) and [03c](../03c_dendrometeR.Rmd#package-demonstrations) illustrate native climate APIs with paired package datasets. Extra daily statistics, growth fits, water-deficit indices and wavelet methods remain separate from the two `04b_` comparisons.
+The appended demonstrations in [03b](../03b_dendRoAnalyst.Rmd#package-demonstrations) and [03c](../03c_dendrometeR.Rmd#package-demonstrations) illustrate native climate APIs with paired package datasets. Extra daily statistics, growth fits, water-deficit indices and wavelet methods remain separate from the two `04_` comparisons.
 
 ## Validation
 

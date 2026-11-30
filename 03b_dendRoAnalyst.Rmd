@@ -7,11 +7,11 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Run `02b_` to export dendRoAnalyst inputs for your chosen series. With `process_period = NULL`, each series uses its full available record. To compare packages in `04b_`, set a common start and end timestamp in `02a_` before exporting. [Run order](README.md#choose-what-to-run-next)
+Run `02b_` to export dendRoAnalyst inputs for your chosen series. With `process_period = NULL`, each series uses its full available record. To compare packages in `04_`, set a common start and end timestamp in `02a_` before exporting. [Run order](README.md#choose-what-to-run-next)
 
 **How to run this stage in RStudio**
 
-- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. For an interactive run, execute the chunks from `setup` through `plot` in order. The `save-results` chunk writes the inputs for `04b_`.
+- After editing and saving your private `02c_edit_package_settings.Rmd`, choose **Knit** to run both methods in a fresh R session and save an HTML report. For an interactive run, execute the chunks from `setup` through `plot` in order. The `save-results` chunk writes the inputs for `04_`.
 - Knit skips the [optional weather analysis and package demonstrations](#optional-analyses) at the end. Run those chunks individually in RStudio when you need them.
 
 [dendRoAnalyst package reference](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html)
@@ -129,7 +129,7 @@ print(stem_run$status)
 
 # Export and figures
 
-The output folder holds the zero-growth result. Its `stem_cycle/` subfolder holds the stem-cycle result. In each folder, open `growth.csv` for the values and `processing_status.csv` for warnings and failures by series. Stage `04b_` reads the native results and settings from each `results.rds`.
+The output folder holds the zero-growth result. Its `stem_cycle/` subfolder holds the stem-cycle result. In each folder, open `growth.csv` for the values and `processing_status.csv` for warnings and failures by series. Stage `04_` reads the native results and settings from each `results.rds`.
 
 ```{r save-results}
 out_dir <- here("03_dendRoAnalyst_output")
@@ -154,7 +154,7 @@ plot_growth_comparison(stem_run)
 
 # Optional analyses and package demonstrations {#optional-analyses}
 
-**The main workflow ends at `plot`.** The results for `04b_` are already saved. Run the sections below manually to explore weather or other package capabilities.
+**The main workflow ends at `plot`.** The results for `04_` are already saved. Run the sections below manually to explore weather or other package capabilities.
 
 ## Tower weather for saved phases {#phase-weather}
 
@@ -353,7 +353,7 @@ if (!is.null(analyst_demo_native)) {
 
 ### Stem-cycle phases
 
-`phase.sc()` identifies contraction, recovery and increment phases. This example shows the unsmoothed result. Stage `04b_` uses the stem-cycle result saved with the smoothing choice from `02c_`.
+`phase.sc()` identifies contraction, recovery and increment phases. This example shows the unsmoothed result. Stage `04_` uses the stem-cycle result saved with the smoothing choice from `02c_`.
 
 ```{r demo-stem-cycles, eval=FALSE, fig.width=11, fig.height=7}
 if (!is.null(analyst_demo_native)) {

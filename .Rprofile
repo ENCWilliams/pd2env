@@ -4,7 +4,6 @@ local({
     "00a_edit_site_settings.Rmd" = "00a_edit_settings.Rmd",
     "02a_edit_data_selection.Rmd" = c("02a_edit_settings.Rmd", "02_edit_settings.Rmd"),
     "02c_edit_package_settings.Rmd" = "03_edit_settings.Rmd",
-    "04a_edit_comparison_settings.Rmd" = "04_edit_settings.Rmd",
     "05a_edit_merge_settings.Rmd" = "05_edit_settings.Rmd"
   )
   for (settings_file in names(previous_names)) {

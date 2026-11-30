@@ -23,7 +23,7 @@ source(here("helpers_precleaning.R"))
 
 ## Load the study selection and package formats
 
-The chunk below reads the choices saved in `02a_edit_data_selection.Rmd`. The default writes all three formats to `02_package_inputs/`. For the `04b_` comparison, keep all three.
+The chunk below reads the choices saved in `02a_edit_data_selection.Rmd`. The default writes all three formats to `02_package_inputs/`. For the `04_` comparison, keep all three.
 
 ```{r package-processing-settings}
 load_local_settings(filename = "02a_edit_data_selection.Rmd")
@@ -45,7 +45,7 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
 
 [Formats and loading examples](docs/precleaned_data.md#reading-the-exports)
 
-For a multi-year comparison, export one continuous period across the winter so each route receives the preceding growing season. The shorter stem-cycle view is chosen later in `04b_`.
+For a multi-year comparison, export one continuous period across the winter so each route receives the preceding growing season.
 
 ![Stage 02b applies the study selection once and formats the reviewed readings independently for each requested package.](docs/02b_package_input_split.png)
 

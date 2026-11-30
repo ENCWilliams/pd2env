@@ -187,7 +187,7 @@ read_growth_source <- function(path, stage) {
     stop("Run ", stage, " to produce a readable ", basename(path), ". ", conditionMessage(e), call. = FALSE)
   })
   if (!is.list(run) || !is.list(run$settings) || !length(run$settings$checkpoint_md5)) {
-    stop("Incomplete saved batch. Rerun ", stage, " before 04b_.", call. = FALSE)
+    stop("Incomplete saved batch. Rerun ", stage, " before 04_.", call. = FALSE)
   }
   run
 }
@@ -280,12 +280,15 @@ pair_growth_runs <- function(first, second, settings) {
 }
 
 # Give the copy its final name once the results and their settings record are complete.
-save_comparison_copy <- function(folders, parent_dir, period_label, saved_settings, review, display_settings) {
+save_comparison_copy <- function(folders, parent_dir, period_label, saved_settings, review, comparison_selection) {
   fs::dir_create(parent_dir)
   pending <- withr::local_tempdir(pattern = ".pending-", tmpdir = parent_dir)
   fs::dir_copy(folders, file.path(pending, basename(folders)))
+  # Previous runs may have left a close-up in the output folder. Omit it from this new copy.
+  old_close_up <- file.path(pending, "04_growth_comparison", "stem_cycle", "stem_cycle_zoom.png")
+  if (file.exists(old_close_up)) fs::file_delete(old_close_up)
   write_comparison_record(file.path(pending, "settings_and_choices"), folders, saved_settings,
-                          review, display_settings, envir = parent.frame())
+                          review, comparison_selection, envir = parent.frame())
 
   prefix <- if (nzchar(report_prefix)) report_prefix else paste0(fs::path_sanitize(site_id), "_")
   copy_dir <- report_path(period_label, dir = parent_dir, prefix = prefix)
@@ -309,14 +312,35 @@ save_growth_run <- function(run, directory, value_tables = c("growth", "comparis
   }
 }
 
-plot_growth_comparison <- function(run, display_period = NULL) {
+# Keep a missing native result or plotting error visible without losing the other package's plot.
+draw_native_plot <- function(title, code, viewport = NULL) {
+  tryCatch(force(code), error = function(e) {
+    note <- stringr::str_wrap(conditionMessage(e), width = 45)
+    message(title, ": ", conditionMessage(e))
+    if (is.null(viewport)) {
+      graphics::plot.new()
+      graphics::title(main = title)
+      graphics::text(0.5, 0.5, note)
+    } else {
+      grid::grid.text(paste(title, note, sep = "\n\n"), vp = viewport)
+    }
+  })
+}
+
+native_plot_result <- function(run, id, package) {
+  result <- run$results[[paste(id, package, sep = "/")]]
+  if (is.null(result)) {
+    status <- dplyr::filter(run$status, series_id == .env$id, package == .env$package)
+    stop(paste(c("No saved result.", stats::na.omit(c(status$step, status$message))), collapse = " "),
+         call. = FALSE)
+  }
+  result
+}
+
+plot_growth_comparison <- function(run) {
   x <- run$comparison
   tz <- run$settings$project_tz
   bounds <- growth_view_bounds(run$settings)
-  if (!is.null(display_period)) {
-    bounds <- display_period
-    x <- dplyr::filter(x, ts >= bounds[1], ts <= bounds[2])
-  }
   midpoint <- bounds[1] + as.numeric(difftime(bounds[2], bounds[1], units = "secs")) / 2
   packages <- sort(unique(run$status$package))
   panels <- run$status |>
@@ -325,18 +349,12 @@ plot_growth_comparison <- function(run, display_period = NULL) {
   x$series_id <- factor(x$series_id, levels = run$settings$series_ids)
   x$package <- factor(x$package, levels = packages)
   notes <- dplyr::filter(panels, outcome != "completed")
-  if (!is.null(display_period)) {
-    no_events <- dplyr::filter(panels, outcome == "completed") |>
-      dplyr::anti_join(dplyr::filter(x, is.finite(value)), by = c("series_id", "package"))
-    notes <- dplyr::bind_rows(notes, dplyr::mutate(no_events, outcome = "empty_window"))
-  }
   notes <- notes |>
     dplyr::mutate(label_y = ifelse(package %in% x$package[is.finite(x$value)], Inf, 0),
                   label = dplyr::case_when(
       outcome == "workflow_blocked" ~ paste("Blocked by pd2env", step, sep = "\n"),
       outcome == "native_error" ~ paste("Native function error", step, sep = "\n"),
       outcome == "no_output" ~ "No relevant native output",
-      outcome == "empty_window" ~ "No increment ends\nin this window",
       outcome == "workflow_error" & !is.na(step) ~ paste("Workflow error", step, sep = "\n"),
       TRUE ~ "pd2env workflow error"))
   quantity_labels <- stats::setNames(stringr::str_wrap(unname(run$quantities), width = 22), names(run$quantities))
@@ -357,8 +375,7 @@ plot_growth_comparison <- function(run, display_period = NULL) {
                                expand = ggplot2::expansion(mult = 0)) +
     ggplot2::labs(x = paste0("Time (", run$settings$project_tz, ")"),
       y = "Native package output (units in row labels)", colour = NULL,
-      subtitle = paste(format(bounds, if (is.null(display_period)) "%Y-%m-%d" else "%Y-%m-%d %H:%M:%S",
-                              tz = tz), collapse = " to "),
+      subtitle = paste(format(bounds, "%Y-%m-%d", tz = tz), collapse = " to "),
       caption = "Panel notes identify unavailable outputs. Full messages and warnings: processing_status.csv.") +
     ggplot2::theme_bw(base_size = 10) + ggplot2::theme(legend.position = "none",
       strip.text.y = ggplot2::element_text(angle = 0), axis.text.x = ggplot2::element_text(size = 7))

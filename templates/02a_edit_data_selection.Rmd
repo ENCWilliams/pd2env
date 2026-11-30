@@ -23,7 +23,7 @@ process_series <- NULL
 
 # What time frame do you want to use?
 
-Leave `process_period` at `NULL` to export the full reviewed record of each selected series and use it in any standalone package route. For a shorter period or the `04b_` comparison, enter a common start and end timestamp such as `c("2030-01-01 00:00:00", "2031-12-31 23:59:59")`. Both endpoints are included and use the project clock set in `00a_`.
+Leave `process_period` at `NULL` to export the full reviewed record of each selected series and use it in any standalone package route. For a shorter period or the `04_` comparison, enter a common start and end timestamp such as `c("2030-01-01 00:00:00", "2031-12-31 23:59:59")`. Both endpoints are included and use the project clock set in `00a_`.
 
 If you plan to use the default dendrometeR gap filling in `03c_`, choose a range that covers at most two consecutive calendar years. `fill_gaps()` is designed for short gaps within one growing season, which can cross January 1. [Package instructions](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
 
@@ -33,7 +33,7 @@ process_period <- NULL
 
 # Optional Settings with Defaults - User Can Edit
 
-Keep the package names you want `02b_` to export in `package_outputs`. The default includes all three formats. Keep all three for the `04b_` comparison.
+Keep the package names you want `02b_` to export in `package_outputs`. The default includes all three formats. Keep all three for the `04_` comparison.
 
 ```{r package-formats}
 package_outputs <- c("treenetproc", "dendRoAnalyst", "dendrometeR")

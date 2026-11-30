@@ -4,7 +4,7 @@
 !/01*.Rmd
 !/02b_*.Rmd
 !/03*.Rmd
-!/04b_*.Rmd
+!/04_compare_growth.Rmd
 !/05b_*.Rmd
 !/helpers_*.R
 !/.Rprofile
@@ -13,7 +13,6 @@
 !/templates/00a_edit_site_settings.Rmd
 !/templates/02a_edit_data_selection.Rmd
 !/templates/02c_edit_package_settings.Rmd
-!/templates/04a_edit_comparison_settings.Rmd
 !/templates/05a_edit_merge_settings.Rmd
 /00a_edit_site_settings.Rmd
 /02a_edit_data_selection.Rmd

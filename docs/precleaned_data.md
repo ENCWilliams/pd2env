@@ -63,7 +63,7 @@ dm[] <- lapply(dm, as.numeric)
 Reuse the same [package environment](../README.md#r-package-environment) for new measurements. Save the current run's settings, correction CSV and results together before refreshing outputs.
 
 1. Put the later original downloads and available supporting files under the same `raw_dendro_dir` set in `00a_edit_site_settings.Rmd`. Keep vendor filenames, file contents and earlier originals needed for the full history. Data and supporting files can occupy separate subfolders. `01a_` searches them recursively.
-2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings beside the plots in `03a_` and `04b_`, and `merge_period` in `05b_` if merging. After `01c_` finishes, review the study streams and dates in `02a_` to include new coverage.
+2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings beside the plots in `03a_` and `04_`, and `merge_period` in `05b_` if merging. After `01c_` finishes, review the study streams and dates in `02a_` to include new coverage.
 3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02b_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02b_` for package-input handoff.
 4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in the manual-corrections section of `03a_`; rerun its registry-reading chunk after editing. Complete the export section before `05b_` and confirm the selected dated export when several are present.
 
@@ -87,11 +87,11 @@ If an older `01c_` checkpoint was saved for a subset, run `01c_` once before exp
 | `process_series` or `process_period` in `02a_edit_data_selection.Rmd` | Save the new selection, then run `02b_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02b_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
-| treenetproc processing interval (`reso` in `02c_edit_package_settings.Rmd`) | Rerun `03a_` from alignment, then `04b_` if comparing results. For the environmental merge, rerun `03a_` through export and then `05b_`. |
-| L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then rerun [automatic cleaning](../03a_treenetproc.Rmd#automatic-cleaning). Review the new L2 and recheck any manual corrections. Rerun `04b_` to compare the newly reviewed results. |
+| treenetproc processing interval (`reso` in `02c_edit_package_settings.Rmd`) | Rerun `03a_` from alignment, then `04_` if comparing results. For the environmental merge, rerun `03a_` through export and then `05b_`. |
+| L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then rerun [automatic cleaning](../03a_treenetproc.Rmd#automatic-cleaning). Review the new L2 and recheck any manual corrections. Rerun `04_` to compare the newly reviewed results. |
 | Season threshold (`grow_seas_tol`) in `02c_edit_package_settings.Rmd` | In `03a_`, load the saved series with `setup`, `treenetproc-settings` and `read-reviewed-export`, then run `growing-season`. [Optional season estimates](../03a_treenetproc.Rmd#estimate-season-timing) |
-| Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04b_` for the comparison. For `05b_`, also refresh the `03a_` combined export. |
-| dendRoAnalyst or dendrometeR processing settings in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04b_` if comparing results. |
+| Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04_` for the comparison. For `05b_`, also refresh the `03a_` combined export. |
+| dendRoAnalyst or dendrometeR processing settings in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04_` if comparing results. |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
 | FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05b_` for a new reviewed merge. |
 | `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05b_`, using the current reviewed dendrometer export |

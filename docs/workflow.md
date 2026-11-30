@@ -1,6 +1,6 @@
 # Workflow diagrams
 
-The main workflow runs from raw TOMST point dendrometer downloads through the package comparisons in `04b_`. An export-only run can finish at `02b_`. The dashed branch in the appendix figures shows the optional `05b_` environmental merge. These diagrams describe the implemented code. Full integration and scientific validation remain open. [Run order](../README.md#choose-what-to-run-next) · [Generated files](output_folders.md)
+The main workflow runs from raw TOMST point dendrometer downloads through the package comparisons in `04_`. An export-only run can finish at `02b_`. The dashed branch in the appendix figures shows the optional `05b_` environmental merge. These diagrams describe the implemented code. Full integration and scientific validation remain open. [Run order](../README.md#choose-what-to-run-next) · [Generated files](output_folders.md)
 
 The linked PNGs were exported before the latest workflow edits. The Mermaid diagrams below show the current workflow. When the figures are regenerated for the report, insert them at their original size and keep their proportions. Each is 300 dpi and fits within 6.5 × 8.4 inches on a portrait US Letter page. With one-inch margins, this leaves at least 0.6 inch for a caption.
 
@@ -18,7 +18,7 @@ flowchart TD
     fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
     fmt --> meter["03c_ dendrometeR<br/>Stem cycles"]
     tree -.-> merge["05a_ Save merge settings<br/>05b_ Join reviewed points and FLUXNET"]
-    tree --> compare["04a_ Choose comparison display settings<br/>04b_ Compare zero growth and stem-cycle increments<br/>Save results by study period"]
+    tree --> compare["04_ Compare zero growth and stem-cycle increments<br/>Save results by study period"]
     analyst --> compare
     meter --> compare
     class compare,merge output
@@ -45,11 +45,11 @@ flowchart TD
     ainput --> aproc["03b_ Apply 02c_ gap and smoothing choices<br/>Run zero-growth and stem-cycle methods<br/>Optional drought indices and weather"]
     dinput --> dproc["03c_ Apply 02c_ gap and phase settings<br/>Detect stem cycles and calculate magnitudes<br/>Optional precipitation by observation"]
     tproc -.-> env["05a_ Choose spacing, columns and dates<br/>05b_ Join reviewed points to FLUXNET intervals"]
-    tproc --> zg["04b_ Zero growth<br/>Plot change from each series’ first paired maximum<br/>Compare period growth and tree water deficit"]
+    tproc --> zg["04_ Zero growth<br/>Plot change from each series’ first paired maximum<br/>Compare period growth and tree water deficit"]
     aproc --> zg
-    aproc --> sc["04a_ Choose the close-up window<br/>04b_ Plot stem-cycle increments and compare counts and median magnitudes"]
+    aproc --> sc["04_ Plot native phases and full-period increments<br/>Compare counts and median magnitudes"]
     dproc --> sc
-    zg --> copies["04b_ Save results, settings and decisions for the explicit common study period"]
+    zg --> copies["04_ Save results, settings and decisions for the explicit common study period"]
     sc --> copies
     class env,zg,sc,copies output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
@@ -58,7 +58,7 @@ flowchart TD
 
 [Download the detailed figure (PNG)](appendix_b_workflow.png)
 
-All three packages start with the same reviewed readings from `01c_`. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04b_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. Its shorter stem-cycle view uses the same saved increments. [Comparison quantities and outputs](growth_comparison.md)
+All three packages start with the same reviewed readings from `01c_`. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. The stem-cycle figure shows the end time of each increment over the study period. [Comparison quantities and outputs](growth_comparison.md)
 
 The same half-hourly FLUXNET file can supply supporting weather views. In `01c_`, precipitation provides context for raw signals, and optional daily means and a half-hour scatterplot compare tower air with sensor T1 before processing. In `03b_`, tower air temperature, vapor pressure deficit, relative humidity and precipitation can be summarized for saved phases. In `03c_`, each observation can be linked to its original precipitation interval. The optional native demonstrations at the end of the package notebooks use separate objects and run manually. Their execution and final site validation remain pending.
 
@@ -159,7 +159,7 @@ flowchart TD
     keep --> apply
     apply -->|Revise| draft
     apply --> batch["Save batch outcomes and successful reviewed files"]
-    batch --> compare["04b_ Comparison<br/>Read reviewed annual growth, running maximum and tree water deficit"]
+    batch --> compare["04_ Comparison<br/>Read reviewed annual growth, running maximum and tree water deficit"]
     batch --> export["03a_ Full-resolution export<br/>Combine the verified series for 05b_"]
     batch --> summaries["Optional section of 03a_<br/>Annual season estimates and summary figures"]
     class needs decision

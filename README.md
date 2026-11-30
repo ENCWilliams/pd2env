@@ -2,7 +2,7 @@
 
 pd2env is a configurable workflow for quality control and processing of TOMST point-dendrometer data and integration with co-located environmental observations.
 
-The main workflow ends in `04b_`, which compares saved zero-growth and stem-cycle results from three independent package routes. An optional `05b_` stage joins reviewed treenetproc data to environmental observations. Reproducible processing is a design aim. Full integration and scientific validation remain pending.
+The main workflow ends in `04_`, which compares saved zero-growth and stem-cycle results from three independent package routes. An optional `05b_` stage joins reviewed treenetproc data to environmental observations. Reproducible processing is a design aim. Full integration and scientific validation remain pending.
 
 ## Start here
 
@@ -48,14 +48,14 @@ Stages create their output folders automatically. See [generated folders and con
 
 ## Choose what to run next
 
-After the site-wide `01c_` review, save your series, dates and package formats in the private `02a_edit_data_selection.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary, and `04b_` includes a shorter stem-cycle view. Save package processing and review choices in `02c_edit_package_settings.Rmd`, comparison figure choices in `04a_edit_comparison_settings.Rmd` and merge choices in `05a_edit_merge_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
+After the site-wide `01c_` review, save your series, dates and package formats in the private `02a_edit_data_selection.Rmd`. Use one explicit period across the three routes for comparison. It can span consecutive growing seasons and the intervening winter. The [03a reviewed history](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows what happens at the year boundary. Save package processing and review choices in `02c_edit_package_settings.Rmd` and merge choices in `05a_edit_merge_settings.Rmd`. By default, `03b_` leaves gaps unfilled and `03c_` attempts to fill them before detecting stem cycles.
 
 | Route | Notebook and result |
 |---|---|
 | treenetproc | [03a](03a_treenetproc.Rmd): alignment, cleaning/review, manual corrections and export |
 | dendRoAnalyst | [03b](03b_dendRoAnalyst.Rmd) saves native zero-growth and stem-cycle results with optional [phase weather summaries](03b_dendRoAnalyst.Rmd#phase-weather) |
 | dendrometeR | [03c](03c_dendrometeR.Rmd) saves native stem-cycle results with an optional [half-hour precipitation view](03c_dendrometeR.Rmd#precipitation-context) |
-| Final method comparisons | Review [04a comparison settings](templates/04a_edit_comparison_settings.Rmd), then run [04b Compare growth](04b_compare_growth.Rmd) on the saved `03_` results |
+| Final method comparisons | Run [04 Compare growth](04_compare_growth.Rmd) on the saved `03_` results |
 | Environmental merge | Review [05a merge settings](templates/05a_edit_merge_settings.Rmd), then run [05b Merge environmental data](05b_merge_environmental_data.Rmd) to join reviewed `03a_` exports to FLUXNET |
 
 Each package notebook ends with an optional section that Knit skips. Choose [treenetproc season estimates and figures](03a_treenetproc.Rmd#optional-analyses), [dendRoAnalyst phase weather](03b_dendRoAnalyst.Rmd#optional-analyses), or [dendrometeR precipitation context](03c_dendrometeR.Rmd#optional-analyses). Each section also includes package demonstrations.
