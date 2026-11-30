@@ -108,6 +108,9 @@ The project saves the complete native objects and its display tables. These expo
 
 ```{r save-results}
 save_growth_run(run, out_dir)
+write_stage_settings(out_dir, "03c", run$settings[c("fill_gaps", "gap_filling_function")],
+                     list(fill_gaps = dendrometer_fill_gaps, phase_def = dendrometeR::phase_def,
+                          cycle_stats = dendrometeR::cycle_stats))
 ```
 
 The project plot shows dendrometeR’s phase-3 increments in micrometers at phase ends. Saved results include the input, phases, and cycle statistics. Check `processing_status.csv`.

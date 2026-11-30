@@ -675,6 +675,7 @@ for (sid in sort(unique(retained$series_id))) {
 
 series_manifest <- bind_rows(series_manifest)
 write_csv(series_manifest, file.path(full_series_dir, "series_manifest.csv"))
+write_stage_settings(out_dir, "01b")
 ```
 
 ## Results

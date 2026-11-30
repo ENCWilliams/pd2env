@@ -117,6 +117,7 @@ Sys.setenv(
   PD2ENV_PYTHON_OUTPUT_DIR = as.character(python_output_dir)
 )
 py_run_file(here("python", "combine_amf_dendro.py"))
+write_stage_settings(python_output_dir, "05b", tibble::lst(merge_reso, merge_period_iso, fluxnet_columns))
 ```
 
 ## Check the overlap

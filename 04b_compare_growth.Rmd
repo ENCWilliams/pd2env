@@ -9,13 +9,14 @@ Run `03a_`, `03b_` and `03c_` on the same series and period. This final stage co
 
 **How to run this stage in RStudio**
 
-Choose **Knit** to build the comparisons in a fresh R session and save an HTML report. Choose **Run All** if you want to explore the comparisons in your current R session. Both write the comparison tables and figures. To try a different stem-cycle close-up after **Run All**, edit and save your private `04a_edit_comparison_settings.Rmd`, then rerun the window and plot chunks.
+Choose **Knit** to build the comparisons in a fresh R session and save an HTML report. Choose **Run All** if you want to explore the comparisons in your current R session. Both write the comparison tables and figures, then copy the results to a private folder for the study period. To save a different stem-cycle close-up after **Run All**, edit and save your private `04a_edit_comparison_settings.Rmd`, then rerun the window, plot and final copy chunks.
 
 ```{r setup, message=FALSE}
 library(here)
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_growth_processing.R"))
+source(here("helpers_comparison_records.R"))
 ```
 
 ## Load the reviewed treenetproc batch
@@ -44,7 +45,8 @@ analyst_stem <- read_method_run(file.path(analyst_dir, "stem_cycle", "results.rd
 ```
 
 ```{r load-dendrometer}
-meter <- read_method_run(here("03_dendrometeR_output", "results.rds"),
+meter_dir <- here("03_dendrometeR_output")
+meter <- read_method_run(file.path(meter_dir, "results.rds"),
   "03c_", batch, growth_quantities["dendrometer"])
 ```
 
@@ -239,3 +241,27 @@ ggplot2::ggsave(file.path(out_dir, "stem_cycle", "stem_cycle_zoom.png"), p_stem_
 ```
 
 Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` with all available native output values. Panel annotations identify unavailable outputs; another method's failure does not hide successful results. These plots retain native values; an equivalent three-package cumulative-growth overlay remains unsupported.
+
+## Save a private copy for this study period
+
+The final chunk copies the comparison figures and tables, the reviewed treenetproc files and exports, and both other packages’ result folders into `data/comparisons/`. The folder name starts with `report_prefix` (or `site_id` if the prefix is empty), followed by the study period and the run date when `add_date_suffix` is enabled. Full calendar years use the year or year range. Other periods use both dates. If the name is taken, the next copy adds `_2` immediately after the study period. The chunk prints the saved path.
+
+Open `settings_and_choices/settings.csv` in the copy to see the saved package settings, stage settings and comparison window alongside the configuration on disk. The accompanying files preserve private settings, defaults, recorded review decisions, correction rows and the code at copy time. Earlier runs provide only the choices their outputs recorded. The optional environmental merge has its own records.
+
+```{r save-comparison-copy}
+period_dates <- as.Date(study_bounds, tz = project_tz)
+if (identical(format(period_dates, "%m-%d"), c("01-01", "12-31"))) {
+  period_label <- paste(unique(format(period_dates, "%Y")), collapse = "-")
+} else {
+  period_label <- paste(period_dates, collapse = "_to_")
+}
+
+result_folders <- c(out_dir, l2_corr_dir, agg_dir, analyst_dir, meter_dir)
+saved_settings <- list(treenetproc = treenet$settings, dendroanalyst_zero_growth = analyst_zero$settings,
+                       dendroanalyst_stem_cycle = analyst_stem$settings, dendrometer = meter$settings)
+display_settings <- tibble::lst(selected_ids, process_period = batch$period, stem_cycle_zoom_period,
+                                displayed_period = format(zoom_bounds, tz = project_tz, usetz = TRUE))
+copy_dir <- save_comparison_copy(result_folders, here("data", "comparisons"), period_label,
+                                 saved_settings, review, display_settings)
+cat("Saved comparison copy in ", copy_dir, "\n", sep = "")
+```

@@ -218,4 +218,5 @@ read_csv(file.path(precleaned_dir, "precleaning_status.csv"),
   mutate(across(c(dendrometer_observations, temperature_observations), ~ replace_na(.x, 0L))) %>%
   write_csv(file.path(package_input_dir, "export_coverage.csv"))
 cat("Package inputs written to", package_input_dir, "\n")
+write_stage_settings(package_input_dir, "02b", list(exported_formats = names(package_inputs)))
 ```

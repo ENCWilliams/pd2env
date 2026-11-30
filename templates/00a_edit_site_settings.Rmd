@@ -161,6 +161,8 @@ For files that use these naming settings, the defaults add today's date and leav
 
 Set `report_prefix` to add text at the start of a file name (e.g., "siteid_" to add the site id to the beginning of generated file names) or set `add_date_suffix` to `FALSE` to omit the date.
 
+The private comparison folder saved by `04b_` uses these settings too. If the prefix is empty, its name starts with `site_id`.
+
 ```{r report-and-figure-filenames}
 report_prefix   <- ""
 add_date_suffix <- TRUE

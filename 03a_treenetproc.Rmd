@@ -149,6 +149,7 @@ for (id in names(l1_list)) {
   write_rds(l1_list[[id]], file.path(l1_dir, paste0(id, "_L1.rds")), compress = "gz", version = 3)
 }
 print(paste("Wrote", length(l1_list), "L1 file(s) to", l1_dir))
+write_stage_settings(l1_dir, "03a_alignment", list(reso = reso), list(proc_L1 = treenetproc::proc_L1))
 ```
 
 ## Inspect L1
@@ -257,6 +258,8 @@ rebuild_l2 <- function() {
   print(l2_status, n = Inf, width = Inf)
   p <- report_path("l2_status.csv", dir = l2_dir)
   write_csv(l2_status, p)
+  write_stage_settings(l2_dir, "03a_cleaning", tibble::lst(tol_out, tol_jump, lowtemp, frost_thr, interpol),
+                       list(proc_dendro_L2 = treenetproc::proc_dendro_L2))
   cat("Wrote", basename(p), "to", l2_dir, "\n")
   cat("Wrote", length(l2_list), "L2 file(s) to", l2_dir, "\n")
   if (any(l2_status$status != "ok")) {
@@ -310,6 +313,7 @@ if (length(review_months)) {
               !is.null(review_year) && is.numeric(review_months) && all(review_months %in% 1:12))
 }
 review_selected <- !is.null(review_tree) && !is.null(review_year)
+write_stage_settings(l2_dir, "03a_review", list(review_selected = review_selected))
 ```
 
 ```{r review-data}
@@ -546,7 +550,9 @@ reviewed_files <- corr_status |>
   transmute(tree_id, file = paste0(tree_id, "_L2corr.rds"),
             md5 = unname(tools::md5sum(file.path(l2_corr_dir, file))))
 review_status <- left_join(corr_status, reviewed_files, by = "tree_id")
-write_rds(list(settings = review_settings, status = review_status), review_file, compress = "gz", version = 3)
+write_rds(list(settings = review_settings, status = review_status, corrections = corrections,
+               corrections_md5 = unname(loaded_registry_version)), review_file, compress = "gz", version = 3)
+write_stage_settings(l2_corr_dir, "03a_corrections", methods = list(corr_dendro_L2 = treenetproc::corr_dendro_L2))
 cat("Wrote", basename(p), "to", l2_corr_dir, "\n")
 cat("Wrote", sum(corr_status$status != "failed"), "corrected L2 file(s) to", l2_corr_dir, "\n")
 ```
@@ -718,6 +724,7 @@ print(paste("Data exported to:", combined_csv))
 
 growing_season_csv <- file.path(agg_dir, paste0("growing_season_", export_date, ".csv"))
 write_csv(growing_season, growing_season_csv)
+write_stage_settings(agg_dir, "03a_export", tibble::lst(grow_seas_tol), list(grow_seas = treenetproc::grow_seas))
 print(paste("Growing-season data exported to:", growing_season_csv))
 ```
 
@@ -917,6 +924,7 @@ if (!is.null(focus_doy_window)) {
   write_summary_plots(full_year_plot_data, doy_window = focus_doy_window,
                       suffix = "_focus")
 }
+write_stage_settings(agg_dir, "03a_figures", tibble::lst(plot_years, focus_doy_window))
 
 ```
 

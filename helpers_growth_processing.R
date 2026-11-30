@@ -268,6 +268,25 @@ pair_growth_runs <- function(first, second, settings) {
        comparison = dplyr::bind_rows(first$comparison, second$comparison))
 }
 
+# Give the copy its final name once the results and their settings record are complete.
+save_comparison_copy <- function(folders, parent_dir, period_label, saved_settings, review, display_settings) {
+  fs::dir_create(parent_dir)
+  pending <- withr::local_tempdir(pattern = ".pending-", tmpdir = parent_dir)
+  fs::dir_copy(folders, file.path(pending, basename(folders)))
+  write_comparison_record(file.path(pending, "settings_and_choices"), folders, saved_settings,
+                          review, display_settings, envir = parent.frame())
+
+  prefix <- if (nzchar(report_prefix)) report_prefix else paste0(fs::path_sanitize(site_id), "_")
+  copy_dir <- report_path(period_label, dir = parent_dir, prefix = prefix)
+  number <- 1L
+  while (file.exists(copy_dir)) {
+    number <- number + 1L
+    copy_dir <- report_path(paste0(period_label, "_", number), dir = parent_dir, prefix = prefix)
+  }
+  if (!file.rename(pending, copy_dir)) stop("Could not save comparison copy in ", copy_dir, call. = FALSE)
+  copy_dir
+}
+
 save_growth_run <- function(run, directory) {
   dir.create(directory, recursive = TRUE, showWarnings = FALSE)
   saveRDS(run, file.path(directory, "results.rds"))

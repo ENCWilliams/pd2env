@@ -27,6 +27,7 @@ source(here("helpers_setup.R"))
 Read site settings from your private `00a_edit_site_settings.Rmd` and study choices from `02a_edit_data_selection.Rmd`. Each public starter supplies defaults before the private values are loaded. For an older private copy, see where to carry over custom package, figure and merge selections. [Settings and R sessions](docs/project_setup.md#settings-and-r-sessions)
 
 ```{r local-settings}
+stage_setting_history <- new.env(parent = emptyenv())
 load_local_settings()
 load_local_settings(filename = "02a_edit_data_selection.Rmd")
 ```

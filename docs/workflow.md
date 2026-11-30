@@ -18,7 +18,7 @@ flowchart TD
     fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
     fmt --> meter["03c_ dendrometeR<br/>Stem cycles"]
     tree -.-> merge["05a_ Save merge settings<br/>05b_ Join reviewed points and FLUXNET"]
-    tree --> compare["04a_ Choose comparison display settings<br/>04b_ Compare zero growth and stem-cycle increments"]
+    tree --> compare["04a_ Choose comparison display settings<br/>04b_ Compare zero growth and stem-cycle increments<br/>Save results by study period"]
     analyst --> compare
     meter --> compare
     class compare,merge output
@@ -49,7 +49,9 @@ flowchart TD
     aproc --> zg
     aproc --> sc["04a_ Choose the close-up window<br/>04b_ Plot stem-cycle increments and compare counts and median magnitudes"]
     dproc --> sc
-    class env,zg,sc output
+    zg --> copies["04b_ Save results, settings and decisions by study period"]
+    sc --> copies
+    class env,zg,sc,copies output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
     classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
 ```

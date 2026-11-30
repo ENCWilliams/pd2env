@@ -120,6 +120,10 @@ The output folder holds the zero-growth result. Its `stem_cycle/` subfolder hold
 out_dir <- here("03_dendRoAnalyst_output")
 save_growth_run(run, out_dir)
 save_growth_run(stem_run, file.path(out_dir, "stem_cycle"))
+write_stage_settings(out_dir, "03b", list(fill_zero_growth_gaps = run$settings$fill_gaps,
+                                          fill_stem_cycle_gaps = stem_run$settings$fill_gaps),
+                     list(dm.na.interpolation = dendRoAnalyst::dm.na.interpolation,
+                          phase.zg = dendRoAnalyst::phase.zg, phase.sc = dendRoAnalyst::phase.sc))
 ```
 
 The figures show dendRoAnalyst’s `ZG_phase$GRO` and its phase-3 increments in millimeters. Review each method’s `processing_status.csv` alongside the corresponding figure.

@@ -557,6 +557,7 @@ write_csv(
   file.path(precleaned_dir, "precleaning_settings.csv")
 )
 saveRDS(list(process_series = selection$series_ids, process_period = process_period), processing_selection_file)
+write_stage_settings(precleaned_dir, "01c", list(selected_series = selected_manifest$series_id))
 cat("Saved", nrow(precleaned), "readings from", n_distinct(precleaned$series_id), "series for 02b_.\n")
 knitr::kable(preclean_status, col.names = c("Series", "File", "Raw rows", "Flags excluded", "No measurement",
                                            "Retained rows", "Status", "Message"))

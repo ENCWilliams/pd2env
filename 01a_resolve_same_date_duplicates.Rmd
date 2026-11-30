@@ -161,6 +161,7 @@ The scan copies the exports it can already select and saves the evidence. The ma
 
 ```{r write-provenance-results, comment=NA}
 output <- save_provenance_handoff(result, resolved_dir, out_dir)
+write_stage_settings(out_dir, "01a")
 ```
 
 ### Which decisions are open?
