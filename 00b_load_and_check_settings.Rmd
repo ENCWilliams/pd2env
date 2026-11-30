@@ -24,12 +24,11 @@ source(here("helpers_setup.R"))
 
 ## Load settings
 
-Read site settings from your private `00a_edit_site_settings.Rmd` and study choices from `02a_edit_data_selection.Rmd`. Each public starter supplies defaults before the private values are loaded. For an older private copy, see where to carry over custom package, figure and merge selections. [Settings and R sessions](docs/project_setup.md#settings-and-r-sessions)
+Read the site defaults from the public starter, then apply the settings saved in your private `00a_edit_site_settings.Rmd`. [Settings and R sessions](docs/project_setup.md#settings-and-r-sessions)
 
 ```{r local-settings}
 stage_setting_history <- new.env(parent = emptyenv())
 load_local_settings()
-load_local_settings(filename = "02a_edit_data_selection.Rmd")
 ```
 
 Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. Choose the package processing series and dates in `02a_edit_data_selection.Rmd` after the site-wide `01c_` review.
@@ -51,8 +50,6 @@ l2_dir <- here("03b_L2_output")
 l2_corr_dir <- here("03c_L2_corrected")
 agg_dir <- here("03d_dendro_output")
 python_output_dir <- here("05_environmental_output")
-
-processing_selection_file <- file.path(precleaned_dir, "processing_selection.rds")
 
 tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
             l2_corr_dir, agg_dir, python_output_dir)

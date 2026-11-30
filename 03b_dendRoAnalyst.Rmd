@@ -31,6 +31,7 @@ Run `02b_` to export dendRoAnalyst inputs for your chosen series and period. [Ru
 library(here)
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
+load_local_settings(filename = "02a_edit_data_selection.Rmd", envir = globalenv())
 source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```

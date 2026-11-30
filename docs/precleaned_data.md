@@ -1,6 +1,6 @@
 # Shared precleaned data
 
-`01c_` checks the files listed in `01b_`'s `series_manifest.csv`. After reviewing the site-wide traces and gaps, [choose the series and one shared time frame](../01c_qaqc_precleaning.Rmd#finish-qc-and-choose-the-study-data). `01c_` saves the selected series. `02b_` applies the dates when formatting package inputs.
+`01c_` reviews the files listed in the `01b_` series manifest and [saves the full histories of all reviewed series](../01c_qaqc_precleaning.Rmd#save-all-reviewed-series). Then choose the study series, dates and package formats in `02a_`. `02b_` applies those choices at export.
 
 ## Checkpoint
 
@@ -9,7 +9,6 @@
 | File | Contents |
 |---|---|
 | `precleaned_data.rds`, `precleaned_data.csv` | Long observations with typed R timestamps or explicit fixed-offset CSV timestamps |
-| `processing_selection.rds` | Record of the tree/organ series and inclusive processing dates loaded from `02a_edit_data_selection.Rmd` at the last `01c_` save. A `NULL` series choice includes every series listed by `01b_`. A `NULL` period includes all dates. |
 | `precleaning_settings.csv` | Format version, site, timezone, retained error flags and the record of zero handling |
 | `precleaning_status.csv` | Row counts and status by series, including empty or failed series |
 | `series_manifest.csv`, `deployment_manifest.csv` | Series identity and deployment metadata |
@@ -25,7 +24,7 @@ Report names use `report_prefix` and `add_date_suffix`. Data, manifest, checkpoi
 
 ## Package formatting
 
-After the site-wide `01c_` review, edit and save `process_series`, `process_period` and `package_outputs` in your private `02a_edit_data_selection.Rmd`. All three formats and the full record are selected by default. `02b_` reads the shared checkpoint once, then selects series, dates, and the measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. The original `01b_` files retain all series. `01c_` saves the full observed histories of the chosen series. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
+After the site-wide `01c_` review, edit and save `process_series`, `process_period` and `package_outputs` in your private `02a_edit_data_selection.Rmd`. The defaults include all reviewed series, all dates and all three formats. `02b_` reads the shared checkpoint once, then selects the series, dates and measurement columns before widening or gridding. Date bounds are inclusive local timestamps in `project_tz`. The workflow can create these exports using its shared R dependencies. Outputs go to the fixed `02_package_inputs/` folder, defined as `package_input_dir` in `00b_`.
 
 | Subfolder | Files | Shape and units |
 |---|---|---|
@@ -39,7 +38,7 @@ All clock labels use `project_tz` and include seconds. treenetproc keeps each se
 
 The dendRoAnalyst runner selects each series' observed measurements from the wide table before its native preparation step. Timestamps contributed only by another series cannot trigger its cadence check. Native preparation recreates missing raw-cadence slots; it does not fill them unless filling is enabled.
 
-Exports preserve measurement gaps within the selected period. The series manifest, status and coverage describe the series chosen in `01c_`. The deployment manifest still describes the site. `input_settings.csv` records the package selection plus `process_series`, `process_start`, and `process_end`. Missing selection values mean all series or dates. Use `export_coverage.csv` to review the counts and observed spans within the selected period. Its `selected_for_export` field identifies the chosen series. The copied precleaning status covers the full reviewed series.
+Exports preserve measurement gaps within the selected period. The copied manifests and precleaning status describe the site-wide record. `input_settings.csv` records the package selection plus `process_series`, `process_start` and `process_end`. Missing selection values mean all series or dates. In `export_coverage.csv`, `selected_for_export` identifies the chosen series and the counts and observed spans describe their readings within the selected period.
 
 ### Reading the exports
 
@@ -64,7 +63,7 @@ dm[] <- lapply(dm, as.numeric)
 Reuse the same [package environment](../README.md#r-package-environment) for new measurements. Save the current run's settings, correction CSV and results together before refreshing outputs.
 
 1. Put the later original downloads and available supporting files under the same `raw_dendro_dir` set in `00a_edit_site_settings.Rmd`. Keep vendor filenames, file contents and earlier originals needed for the full history. Data and supporting files can occupy separate subfolders. `01a_` searches them recursively.
-2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings beside the plots in `03a_` and `04b_`, and `merge_period` in `05b_` if merging. Revisit the study streams and dates at the end of `01c_` to include new coverage.
+2. Keep deployment dates and reviewed starts unchanged for ongoing deployments. Update the private [deployment CSV](deployment_metadata.md) when a point dendrometer is installed, moved, replaced or removed. Review the figure settings beside the plots in `03a_` and `04b_`, and `merge_period` in `05b_` if merging. After `01c_` finishes, review the study streams and dates in `02a_` to include new coverage.
 3. Start a fresh R session and run `01a_`, `01b_`, `01c_` and `02b_` in order, reviewing identity decisions, deployment assignments, flags, missing measurements and missing timestamps. Changed inputs can invalidate saved provenance approvals. Stop after `02b_` for package-input handoff.
 4. Rerun the chosen processing route for processed results. For reviewed treenetproc, inspect the rebuilt L2 and recheck correction dates, IDs and reasons before applying the CSV in the manual-corrections section of `03a_`; rerun its registry-reading chunk after editing. Complete the export section before `05b_` and confirm the selected dated export when several are present.
 
@@ -73,6 +72,8 @@ New downloads can change earlier reconciled or processed values. Review the reta
 ## Reruns
 
 Project-defined R names use lowercase. Precleaned data format version 3 records that `01b_` applied the flag selection before reconciliation. For an older precleaned data format or a series manifest missing `errflag_keep`, rerun `01b_`, `01c_` and `02b_`. Package input format version 7 writes the single long treenetproc table. Rerun `02b_` to replace older package inputs when the precleaned data are current. Native package names and fields such as dendRoAnalyst's `Time` retain their required spelling. Internal package-list keys are `treenetproc`, `dendroanalyst`, and `dendrometer`. The shared mapping preserves package names and subfolders.
+
+If an older `01c_` checkpoint was saved for a subset, run `01c_` once before expanding beyond that subset or choosing all series. Subsequent changes to the study selection start at `02b_`.
 
 `02b_` writes `input_settings.csv`, `checkpoint_checksums.csv`, coverage, and copies of both manifests and precleaning status. The processing notebooks reject stale inputs. The cleaning and corrections sections of `03a_` use the series with current observations listed in `export_coverage.csv`. Its combined CSV uses the successful files recorded in the matching reviewed batch. Rerun the chosen route in order after changing selection, and review any treenetproc correction registry for the new record.
 
@@ -83,7 +84,7 @@ Project-defined R names use lowercase. Precleaned data format version 3 records 
 | `project_tz` | `01b_` onward because deployment dates use the local clock |
 | Retained error flags (`errflag_keep`) | `01b_` onward |
 | `package_outputs` in `02a_edit_data_selection.Rmd` | `02b_` |
-| `process_series` or `process_period` in `02a_edit_data_selection.Rmd` | Save the settings, then rerun `01c_` with the [new series and time frame](../01c_qaqc_precleaning.Rmd#finish-qc-and-choose-the-study-data), then `02b_` and the chosen processing routes. |
+| `process_series` or `process_period` in `02a_edit_data_selection.Rmd` | Save the new selection, then run `02b_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02b_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
 | `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04b_` if using the comparison. |

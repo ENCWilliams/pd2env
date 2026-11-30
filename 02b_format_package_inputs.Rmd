@@ -9,7 +9,7 @@ output:
 
 **How to run this stage in RStudio**
 
-After saving the chosen series in `01c_`, edit and save the package formats in your private [02a_edit_data_selection.Rmd](02a_edit_data_selection.Rmd). Choose **Knit** to export the inputs in a fresh R session and save an HTML report. Choose **Run All** to inspect the formatted data in your current R session. Either option writes the selected formats, coverage table and format status to `02_package_inputs/`.
+After `01c_` finishes, edit and save the series, dates and package formats in your private [02a_edit_data_selection.Rmd](02a_edit_data_selection.Rmd). Choose **Knit** to export the inputs in a fresh R session and save an HTML report. Choose **Run All** to inspect the formatted data in your current R session. Either option writes the selected formats, coverage table and format status to `02_package_inputs/`. When only the study selection changes, start again here.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -21,9 +21,9 @@ source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_precleaning.R"))
 ```
 
-## Choose package formats
+## Load the study selection and package formats
 
-Set `package_outputs` in `02a_edit_data_selection.Rmd`. The default writes all three formats to `02_package_inputs/`. For the `04b_` comparison, keep all three. The chunk below reloads your saved settings.
+The chunk below reads the choices saved in `02a_edit_data_selection.Rmd`. The default writes all three formats to `02_package_inputs/`. For the `04b_` comparison, keep all three.
 
 ```{r package-processing-settings}
 load_local_settings(filename = "02a_edit_data_selection.Rmd")
@@ -37,7 +37,7 @@ tibble::lst(precleaned_dir, package_input_dir, site_id, errflag_keep,
 
 ## Format the selected inputs
 
-`02b_` reads the full histories of the series saved by `01c_` and keeps the readings within the date range you chose. The start and end are inclusive and use the fixed project time zone set in `00a_`. If `process_period` is left as `NULL` in `02a_edit_data_selection.Rmd`, `02b_` uses the full recorded history of each chosen series. It then writes correctly formatted input files for each selected package.
+`02b_` reads the site-wide histories saved by `01c_`, selects the requested series, and keeps readings within the chosen dates. Both endpoints are inclusive and use the fixed project time zone set in `00a_`. If `process_period` is `NULL`, `02b_` uses each selected series’ full recorded history.
 
 - **treenetproc.** `pivot_longer()` puts all selected series into one table with three columns. `ts` gives the observed date and time as text on the project clock, without an offset. `series` identifies each displacement channel, such as `tree_01t`, and its T1 channel, such as `tree_01t_temp`. `value` holds displacement in micrometers or T1 in °C. This gives treenetproc the temperature channel it uses for frost screening. In `03a_`, `proc_L1()` builds the grid at `reso` and interpolates eligible short gaps. [L1 alignment](03a_treenetproc.Rmd#align-to-l1)
 - **dendRoAnalyst.** `pivot_wider()` puts each displacement series in its own column, with one row per observed timestamp across the selected series. The first column is `Time`. `02b_` converts displacement to millimeters for the package’s phase calculations. The RDS keeps `Time` as R date-times (`POSIXct`) that identify the original instants. The CSV writes `Time` as project-local clock text. In `03b_`, `dm.na.interpolation()` adds missing timestamps for each series and leaves their values missing by default (`fill = FALSE`, the package default). [dendRoAnalyst gap setting](03b_dendRoAnalyst.Rmd#choose-whether-dendroanalyst-fills-gaps)
@@ -138,9 +138,25 @@ format_package_inputs <- function(precleaned, tz,
 input_settings <- precleaning_settings(site_id, project_tz, errflag_keep)
 input_selection <- package_input_selection(process_series, process_period, project_tz)
 precleaned <- read_precleaned_checkpoint(precleaned_dir, input_settings)
+# An older checkpoint may contain only the series chosen during its 01c_ run.
+legacy_selection_file <- file.path(precleaned_dir, "processing_selection.rds")
+legacy_ids <- if (is.null(input_selection$series_ids) && file.exists(legacy_selection_file)) {
+  readRDS(legacy_selection_file)$process_series
+}
+if (!is.null(legacy_ids)) {
+  site_manifest_path <- here("01b_full_series", "series_manifest.csv")
+  if (!file.exists(site_manifest_path)) {
+    stop("This older 01c_ checkpoint used an explicit series list. Restore the 01b_ series manifest to check site-wide coverage, or choose specific series in 02a_.")
+  }
+  site_ids <- read_csv(site_manifest_path, col_types = cols_only(series_id = col_character()))$series_id
+  if (!all(site_ids %in% legacy_ids)) {
+    stop("This older 01c_ checkpoint contains only a subset of the site. Run 01c_ once to save all reviewed series, then rerun 02b_.")
+  }
+}
 unknown_series <- setdiff(input_selection$series_ids, unique(precleaned$series_id))
 if (length(unknown_series)) {
-  stop("process_series has no checkpoint observations: ", paste(unknown_series, collapse = ", "))
+  stop("No reviewed readings for: ", paste(unknown_series, collapse = ", "),
+       ". Check the IDs and 01c_ status. If an older checkpoint saved a subset, run 01c_ once to save the full site.")
 }
 if (!is.null(input_selection$series_ids)) {
   precleaned <- filter(precleaned, series_id %in% input_selection$series_ids)

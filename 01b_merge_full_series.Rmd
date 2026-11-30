@@ -235,7 +235,7 @@ file_info %>%
 
 ## Filter by sensor deployment and download date
 
-Match the reviewed sensor SN for each file to its earliest usable deployment at this site. This starts at local midnight on `effective_start`, which includes the installation wait and any later `use_from` date. Then drop readings whose UTC date is later than the date of that particular download. A reading on either boundary date can pass. The project start has already been applied. If a sensor was redeployed, assignment to the individual deployments still happens after reconciliation. Choose the study period later, after [reviewing coverage in `01c_`](01c_qaqc_precleaning.Rmd#choose-the-package-processing-period).
+Match the reviewed sensor SN for each file to its earliest usable deployment at this site. This starts at local midnight on `effective_start`, which includes the installation wait and any later `use_from` date. Then drop readings whose UTC date is later than the date of that particular download. A reading on either boundary date can pass. The project start has already been applied. If a sensor was redeployed, assignment to the individual deployments still happens after reconciliation. Choose the study period in `02a_` after [reviewing coverage in `01c_`](01c_qaqc_precleaning.Rmd#missing-timestamps-at-the-instrument-cadence).
 
 ```{r filter-deployment-download-dates}
 sensor_starts <- summarise(deployments, first_usable = min(effective_start), .by = sensor_sn)

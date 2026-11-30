@@ -3,11 +3,19 @@ title: "Stage 02a: Edit Data Selection"
 output: html_document
 ---
 
-Edit and save your private project-root copy of this file after reviewing the site-wide results in `01c_`. Editing and saving is sufficient. The stages load these choices when you run them.
+After `01c_` finishes, edit and save your private project-root copy of this file. Run `02b_` to export the selected readings. To change the series, dates or formats later, save this file and start again at `02b_`.
 
 # Which series do you want to move forward with?
 
-Copy the series list printed at the end of `01c_` into `process_series` and leave only the IDs you want. For example, `c("tree_01t", "tree_02bu")` selects two series. The default `NULL` includes every series from `01b_`.
+Copy the vector printed at the end of `01c_` into `process_series` and keep the IDs you want. For example, `c("tree_01t", "tree_02bu")` selects two series. The default `NULL` includes every series with reviewed readings. To display the eligible IDs again, paste this into the RStudio Console.
+
+```r
+readr::read_csv(here::here("01c_precleaned", "precleaning_status.csv"), show_col_types = FALSE) |>
+  dplyr::filter(rows_precleaned > 0) |>
+  dplyr::pull(series_id) |>
+  sort() |>
+  dput()
+```
 
 ```{r processing-series}
 process_series <- NULL

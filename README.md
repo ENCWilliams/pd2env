@@ -39,7 +39,7 @@ RStudio supplies Pandoc for HTML reports. Windows source builds may need Rtools4
 |---|---|
 | [01a Resolve downloads](01a_resolve_same_date_duplicates.Rmd) | Review sensor identity and select downloads |
 | [01b Merge histories](01b_merge_full_series.Rmd) | Reconcile readings and assign deployments |
-| [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Review site-wide signals, flags and gaps, then choose the series and dates for processing |
+| [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Review site-wide signals, flags and gaps and save the full histories of all reviewed series |
 | [02a Edit data selection](templates/02a_edit_data_selection.Rmd) | Save the series, dates and formats in your private copy |
 | [02b Format package inputs](02b_format_package_inputs.Rmd) | Export independent inputs for the selected packages |
 | [02c Edit package settings](templates/02c_edit_package_settings.Rmd) | Save processing and review choices before running the package notebooks |

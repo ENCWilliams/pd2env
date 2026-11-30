@@ -2,7 +2,7 @@
 
 A deployment links one point dendrometer to one tree and organ for a dated interval. Each run uses one site. In `00a_edit_site_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Load and check settings](../00b_load_and_check_settings.Rmd)
 
-Keep this CSV as a running record of all deployments at the site, including trees outside the current study. Add or close deployment rows as instruments are installed, moved, replaced or removed. Choose study streams separately with `process_series` at the end of `01c_`.
+Keep this CSV as a running record of all deployments at the site, including trees outside the current study. Add or close deployment rows as instruments are installed, moved, replaced or removed. Choose study streams with `process_series` in `02a_`.
 
 ## CSV contract
 
@@ -56,9 +56,9 @@ Capitalization, spaces, hyphens and underscores are ignored when recognizing the
 
 ### Choose streams for a run
 
-`01a_`–`01c_` reconcile and preclean the available site streams. After the site-wide `01c_` review, set `process_series` in your private `02a_edit_data_selection.Rmd` to the series IDs needed for the current run, for example `c("tree_01t", "tree_07t")`, or leave it `NULL` to export every retained series. `01c_` saves readings for the selected series. `02b_` applies the shared date range. The deployment CSV and `01b_` files retain the site-wide record. [Package-input selection](precleaned_data.md#package-formatting)
+`01a_`–`01c_` reconcile and preclean the available site streams. After `01c_` saves the site-wide record, set `process_series` in your private `02a_edit_data_selection.Rmd` to the series IDs needed for the study, for example `c("tree_01t", "tree_07t")`, or leave it `NULL` to export every reviewed series. `02b_` applies that selection and the shared date range. [Package-input selection](precleaned_data.md#package-formatting)
 
-After adding deployments, rerun `00b_` through `01c_` to prepare their available readings, then `02b_` and the chosen processing route. After changing `process_series`, save the selection in the final `01c_` chunk and rerun `02b_` onward.
+After adding deployments, rerun `00b_` through `01c_` to prepare their available readings, then review `02a_` and run `02b_` and the chosen processing route. When only the study selection changes, save `02a_` and rerun `02b_` onward.
 
 ## TOMST download layout
 

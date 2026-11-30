@@ -12,7 +12,7 @@ flowchart TD
     accTitle: Appendix A. From TOMST downloads to package comparisons
     raw["Raw TOMST downloads<br/>and site deployment records"] --> setup["00a_ Configure the site<br/>00b_ Validate settings and deployments"]
     setup --> verify["01a_ Verify and select downloads"]
-    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review all series and choose the series and dates to use"]
+    verify --> prep["01b_ Reconcile readings and assign deployments<br/>01c_ Review and save all site series"]
     prep --> fmt["02a_ Save the study choices<br/>02b_ Export inputs for each package<br/>02c_ Save package settings"]
     fmt --> tree["03a_ treenetproc<br/>Reviewed growth"]
     fmt --> analyst["03b_ dendRoAnalyst<br/>Zero growth and stem cycles"]
@@ -35,9 +35,9 @@ flowchart TD
     accTitle: Appendix B. Data and decisions at each stage
     settings["00a_ Set site options<br/>00b_ Check settings and deployment overlaps by sensor and by tree/organ"] --> verify["01a_ Verify downloads<br/>Resolve file choices and save the manifest"]
     verify --> reconcile["01b_ Reconcile readings in UTC<br/>Drop unresolved measurement ties and report loss by deployment"]
-    reconcile --> qc["01c_ Review site-wide signals, flags and gaps<br/>Optional tower precipitation and temperature review"]
-    qc --> reviewed["02a_ Save series, dates and package formats<br/>Finish 01c_ to save the selected series"]
-    reviewed --> choose["02b_ Apply dates and export the selected formats<br/>Review coverage and export status"]
+    reconcile --> qc["01c_ Review site-wide signals, flags, gaps and optional weather<br/>Save all reviewed point dendrometer series"]
+    qc --> reviewed["02a_ Choose study series, dates and package formats"]
+    reviewed --> choose["02b_ Apply the series and dates and export the selected formats<br/>Review coverage and export status"]
     choose --> tinput["treenetproc input<br/>One long table at observed times<br/>Displacement in µm and T1 in °C"]
     choose --> ainput["dendRoAnalyst input<br/>Wide table at observed times, mm"]
     choose --> dinput["dendrometeR input<br/>Wide instrument grid, µm"]
@@ -106,16 +106,16 @@ The final optional section of `01b_` compares duplicates and gaps in each downlo
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":220,"nodeSpacing":18,"rankSpacing":16,"padding":12,"curve":"linear"}}}%%
 flowchart TD
-    accTitle: How 01c chooses which readings to save
+    accTitle: Site-wide review and saved readings
     raw["01c_ Review point dendrometer metadata<br/>One row per stream with the percentage unexpected in each field"]
     raw --> signal["Review sensor ranges, TOMST span limits, annual coverage and gap counts<br/>Inspect one full-record raw trace per tree and organ"]
     precipitation["Optional tower precipitation<br/>Read the full observed span plus one day at each end"] -.-> context["Show the precipitation strip between the displacement and sensor T1 traces on the same date axis"]
     context -.-> signal
-    signal --> study["In private 02a_edit_data_selection.Rmd<br/>Choose series and one shared time frame"]
-    study --> has{"Displacement or T1 present?"}
+    signal --> has{"Displacement or T1 present?"}
     has -->|No| missing["Count and omit the row with both values missing"]
     has -->|Yes| keep["Keep its observed time and values<br/>Zero is valid"]
-    keep --> saved["Save full histories and status for selected series<br/>02b_ applies the shared date range"]
+    keep --> saved["Save reviewed readings and status for all site series"]
+    saved --> study["02a_ Choose series, a shared time frame and package formats"]
     class has decision
     class saved output
     classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25

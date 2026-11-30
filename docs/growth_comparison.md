@@ -9,7 +9,7 @@ Read each figure by tree/organ series across columns and package across rows.
 
 ## Run
 
-Save `process_series`, one continuous `process_period` and all three package formats in the private `02a_edit_data_selection.Rmd`, then run the final save chunk of `01c_`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02b_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04b_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
+After `01c_` saves the full site record, save `process_series`, one continuous `process_period` and all three package formats in the private `02a_edit_data_selection.Rmd`. For a multi-year demonstration, choose two growing seasons and the intervening winter where site-wide QC supports that coverage. Run `02b_`, finish the `03a_` corrections section, save both methods in `03b_` and the result in `03c_`, then run `04b_`. Review each method's assumptions before enabling gap filling and consult `processing_status.csv` for each outcome. [Run order](../README.md#start-here)
 
 Each route retains its native timestamps and available coverage. Stage `04b_` checks the saved site, time zone, selected series, period and checkpoint before writing either comparison. An incompatible or missing handoff names the producing stage to rerun.
 

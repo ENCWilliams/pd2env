@@ -1,5 +1,5 @@
 ---
-title: "Stage 01c: Review Site-Wide Data Quality and Select Study Series"
+title: "Stage 01c: Review Site-Wide Data Quality and Save Reviewed Readings"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:
@@ -32,12 +32,11 @@ output:
 }
 </style>
 
-Review the traces and coverage tables, then choose which trunk and branch series to send to `02b_` and the date range to use.
+Review the traces and coverage tables for all tree and organ series at the site. The final chunk saves their full reviewed histories.
 
 # Set up the QC review in RStudio
 
-- **First review.** Run through the site-wide gap table, then [answer the two questions](#finish-qc-and-choose-the-study-data) and run the final save chunk.
-- **Full run.** **Run All** displays the review in RStudio. **Knit** produces an HTML report. Both use the series and dates saved in your private `02a_edit_data_selection.Rmd`. Its starter defaults include all series and dates.
+Choose **Run All** to inspect the results in RStudio or **Knit** to save an HTML report. Both save the reviewed readings. After this stage finishes, choose the study series, dates and package formats in your private `02a_edit_data_selection.Rmd`.
 
 ```{r setup, message=FALSE, warning=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -502,39 +501,15 @@ timestamp_gaps$summary %>%
   knitr::kable(digits = 2, col.names = c("Series", "Gaps", "Missing slots", "Missing (%)", "Longest gap (slots)"))
 ```
 
-# Choose the data for `02b_` {#finish-qc-and-choose-the-study-data}
+# Save the reviewed readings {#save-all-reviewed-series}
 
-## Which series do you want to move forward with?
-
-Copy the list below into `process_series` in your private [02a_edit_data_selection.Rmd](02a_edit_data_selection.Rmd) and leave only the IDs you want. Use `NULL` for every series.
-
-```{r show-available-series, echo=FALSE, comment=NA}
-dput(series_ids)
-```
-
-## What time frame do you want to use? {#choose-the-package-processing-period}
-
-Set `process_period` in the same private file. Both endpoints are included and apply to every chosen series in the project clock (`r project_tz_entered`). Use explicit dates for the three-package comparison, or `NULL` to export all dates. Save the file, then run this chunk to load your answers.
-
-```{r choose-processing-selection}
-load_local_settings(filename = "02a_edit_data_selection.Rmd")
-tibble::lst(process_series, process_period)
-```
-
-Run the chunk below to save the chosen series. `02b_` exports their readings within your date range. To change either answer later, edit the private settings file and rerun `01c_` and `02b_`.
+Save readings from every series listed by `01b_` across its full record. The status table shows how many readings each series contributed.
 
 ```{r save-reviewed-readings}
-selection <- package_input_selection(process_series, process_period, project_tz)
-unknown_ids <- setdiff(selection$series_ids, series_manifest$series_id)
-if (length(unknown_ids)) stop("Unknown series ID(s): ", paste(unknown_ids, collapse = ", "))
-selected_manifest <- series_manifest
-if (!is.null(selection$series_ids)) {
-  selected_manifest <- filter(series_manifest, series_id %in% selection$series_ids)
-}
-preclean_results <- map(seq_len(nrow(selected_manifest)), function(i) {
+preclean_results <- map(seq_len(nrow(series_manifest)), function(i) {
   preclean_series_file(
-    file = file.path(full_series_dir, selected_manifest$file[i]),
-    identity = slice(selected_manifest, i), tz = project_tz
+    file = file.path(full_series_dir, series_manifest$file[i]),
+    identity = slice(series_manifest, i), tz = project_tz
   )
 })
 precleaned <- bind_rows(empty_precleaned_data(project_tz),
@@ -543,22 +518,30 @@ precleaned <- bind_rows(empty_precleaned_data(project_tz),
 preclean_status <- bind_rows(empty_precleaning_status(),
                             map(preclean_results, "status"))
 
-if (nrow(precleaned) == 0L) stop("No observations remain for the selected series. Check the series and rerun 01c_.")
+if (nrow(precleaned) == 0L) stop("No reviewed readings remain. Inspect preclean_status and the series files from 01b_.")
 dir.create(precleaned_dir, showWarnings = FALSE, recursive = TRUE)
 saveRDS(precleaned, file.path(precleaned_dir, "precleaned_data.rds"))
 precleaned %>%
   mutate(ts = format_project_iso8601(ts, project_tz)) %>%
   write_csv(file.path(precleaned_dir, "precleaned_data.csv"))
 write_csv(preclean_status, file.path(precleaned_dir, "precleaning_status.csv"))
-write_csv(selected_manifest, file.path(precleaned_dir, "series_manifest.csv"))
+write_csv(series_manifest, file.path(precleaned_dir, "series_manifest.csv"))
 write_csv(deployments, file.path(precleaned_dir, "deployment_manifest.csv"))
 write_csv(
   precleaning_settings(site_id, project_tz, errflag_keep),
   file.path(precleaned_dir, "precleaning_settings.csv")
 )
-saveRDS(list(process_series = selection$series_ids, process_period = process_period), processing_selection_file)
-write_stage_settings(precleaned_dir, "01c", list(selected_series = selected_manifest$series_id))
+write_stage_settings(precleaned_dir, "01c", list(reviewed_series = series_manifest$series_id))
+# Earlier versions saved a study selection alongside the checkpoint.
+legacy_selection_file <- file.path(precleaned_dir, "processing_selection.rds")
+if (file.exists(legacy_selection_file)) file.remove(legacy_selection_file)
 cat("Saved", nrow(precleaned), "readings from", n_distinct(precleaned$series_id), "series for 02b_.\n")
 knitr::kable(preclean_status, col.names = c("Series", "File", "Raw rows", "Flags excluded", "No measurement",
                                            "Retained rows", "Status", "Message"))
+```
+
+The vector below lists the series with saved readings. Use it in [02a Edit Data Selection](02a_edit_data_selection.Rmd) to choose series for export, then run `02b_`. Later changes to those choices start at `02b_`.
+
+```{r show-available-series, echo=FALSE, comment=NA}
+dput(sort(unique(precleaned$series_id)))
 ```
