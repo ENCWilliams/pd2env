@@ -92,7 +92,7 @@ The merged tables retain both interval boundaries and leave gaps empty. Input an
 
 Rerun `03a_` after changing `reso`, or start at `01b_` after changing `project_tz`. Changing only `merge_reso`, the interval anchor or merge selection requires rerunning `05b_`.
 
-R passes the saved settings to the project’s Python script. The script matches the environmental interval to each dendrometer timestamp and writes the tables listed above.
+Each time this chunk runs, R sets the current merge options in the active Python session. This also works when a weather review has already started Python. The script matches the environmental interval to each dendrometer timestamp and writes the tables listed above.
 
 ```{r run-python-merge}
 # The Python entry point resolves paths from the project root.
@@ -102,7 +102,8 @@ if (!is.character(site_id) || length(site_id) != 1L || is.na(site_id) ||
   stop("Set site_id in 00a_edit_site_settings.Rmd before running 05b_.")
 }
 
-Sys.setenv(
+python_os <- reticulate::import("os", convert = FALSE)
+python_os$environ$update(
   PD2ENV_SITE_ID = trimws(site_id),
   PD2ENV_PROJECT_TZ = project_tz,
   PD2ENV_UTC_OFFSET_MINUTES = as.character(project_utc_offset_minutes),
