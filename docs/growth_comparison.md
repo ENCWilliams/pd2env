@@ -5,7 +5,7 @@
 - Zero-growth: treenetproc and dendRoAnalyst's `phase.zg()`.
 - Stem-cycle: dendrometeR and dendRoAnalyst's `phase.sc()`.
 
-Read each figure by tree/organ series across columns and native quantity across rows.
+Read each figure by tree/organ series across columns and package across rows.
 
 ## Run
 
@@ -13,7 +13,7 @@ Save `process_series`, one continuous `process_period` and all three package for
 
 Each route retains its native timestamps and available coverage. Stage `04b_` checks the saved site, time zone, selected series, period and checkpoint before writing either comparison. An incompatible or missing handoff names the producing stage to rerun.
 
-Review `02_package_inputs/format_status.csv` for package-specific input blocks. A blocked input stays in `processing_status.csv` with a `pd2env input formatting` message; it is not passed to the native function. Formatting failure for one series/package does not prevent other combinations from running. Figures retain all selected series and available native values, with unavailable outputs annotated in their panels.
+Review `02_package_inputs/format_status.csv` for package-specific input blocks. A blocked input stays in `processing_status.csv` with a `pd2env input formatting` message; it is not passed to the native function. Formatting failure for one series/package does not prevent other combinations from running. The native figures retain all selected series and available native values, with unavailable outputs annotated in their panels.
 
 ## Processing outcomes
 
@@ -40,9 +40,11 @@ An input block is not evidence that a native function rejected the data. Declare
 
 Across January 1, treenetproc carries the running maximum forward while starting a new annual growth total. DendRoAnalyst's zero-growth line retains its input baseline throughout the period. Follow cleaned displacement, running maximum, annual growth and tree water deficit for a single series in the [reviewed treenetproc history](../03a_treenetproc.Rmd#read-the-reviewed-history-across-years).
 
-The zero-growth pair shows growth lines. The stem-cycle pair shows per-phase increments; native results also retain contraction and recovery phases, durations, and magnitudes. Cycle detection and boundaries can differ, so events are not matched one-to-one. Separate rows retain native units and baselines. An equivalent three-package cumulative-growth overlay remains unsupported. [dendRoAnalyst manual](https://cran.r-universe.dev/dendRoAnalyst/doc/manual.html) · [dendrometeR manual](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
+The report figure, `zero_growth/growth_since_start.png`, compares treenetproc’s saved `max` and dendRoAnalyst’s `GRO` on one micrometer scale. For each tree or organ, pd2env subtracts each package’s own running maximum at the first shared timestamp with usable readings and finite maxima. The curves carry across January 1. Their endpoints give the estimates in `growth_change.csv` when at least two times are paired. The separate native zero-growth figure retains each package’s units, baseline and available coverage.
 
-The treenetproc curve comes directly from `gro_yr` in the reviewed L2 for each successful series in `reviewed_batch.rds`. That record lists the file written by the correction pass and its checksum. An unchanged L2 is valid when the review required no correction. A failed correction produces a panel note, even when an older file for the series still exists. For files produced before the batch record was introduced, run `03a_` from alignment through corrections.
+The stem-cycle pair shows per-phase increments. Native results also retain contraction and recovery phases, durations and magnitudes. Cycle detection and boundaries can differ, so events are not matched one-to-one. An equivalent three-package cumulative-growth overlay remains unsupported. [dendRoAnalyst manual](https://cran.r-universe.dev/dendRoAnalyst/doc/manual.html) · [dendrometeR manual](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
+
+Both treenetproc curves use the reviewed L2 for each successful series in `reviewed_batch.rds`. That record lists the file written by the correction pass and its checksum. An unchanged L2 is valid when the review required no correction. A failed correction produces a panel note, even when an older file for the series still exists. For files produced before the batch record was introduced, run `03a_` from alignment through corrections.
 
 The treenetproc route passes the observed timestamps from its input directly to native L1 alignment on the `reso` grid. For newly processed inputs, `01b_` has already removed observations outside the configured raw cadence. Missing readings can still leave gaps. The other comparison adapters retain their configured raw-grid checks.
 

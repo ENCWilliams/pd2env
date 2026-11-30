@@ -11,17 +11,20 @@ Run `03a_`, `03b_` and `03c_` on the same series and period. This final stage co
 
 Choose **Knit** to build the comparisons in a fresh R session and save an HTML report. Choose **Run All** if you want to explore the comparisons in your current R session. Both write the comparison tables and figures, then copy the results to a private folder for the study period. To save a different stem-cycle close-up after **Run All**, edit and save your private `04a_edit_comparison_settings.Rmd`, then rerun the window, plot and final copy chunks.
 
+To draw only the [growth since study start figure](#growth-since-start) from the existing package results, choose **Run All Chunks Above** at `compare-zero-growth`, then run that chunk. It saves `zero_growth/growth_since_start.png` in the comparison folder.
+
 ```{r setup, message=FALSE}
 library(here)
 source(here("helpers_setup.R"))
 source_rmd_chunks(here("00b_load_and_check_settings.Rmd"), envir = globalenv())
 source(here("helpers_growth_processing.R"))
 source(here("helpers_comparison_records.R"))
+out_dir <- here("04_growth_comparison")
 ```
 
 ## Load the reviewed treenetproc batch
 
-The corrections section of `03a_` records which L2 files it successfully wrote. Each successful file supplies its native `gro_yr` values, including the effect of any approved corrections. A failed correction stays visible in the status table.
+The corrections section of `03a_` records which L2 files it successfully wrote. Each successful file supplies the native running maximum (`max`), annual growth (`gro_yr`) and tree water deficit (`twd`), including the effect of any approved corrections. A failed correction stays visible in the status table.
 
 ```{r load-reviewed-treenetproc}
 review <- read_growth_source(file.path(l2_corr_dir, "reviewed_batch.rds"), "03a_ corrections")
@@ -85,22 +88,27 @@ match_zero_points <- function(id) {
   zg <- analyst_zero$results[[paste(id, "dendRoAnalyst", sep = "/")]]$phases$ZG_phase
   if (is.null(l2) || is.null(zg)) return(NULL)
 
-  tree <- l2 |> filter(series == id, is.finite(value))
-  tree <- tibble(ts = tree$ts, tree_max_um = tree[["max"]] %||% NA_real_,
+  tree <- l2 |> filter(series == id)
+  tree <- tibble(ts = tree$ts, tree_has_reading = is.finite(tree$value),
+                 tree_max_um = tree[["max"]] %||% NA_real_,
                  tree_twd_um = tree[["twd"]] %||% NA_real_)
-  analyst <- zg |> filter(is.finite(dm))
-  analyst <- tibble(ts = analyst$TIME, analyst_max_um = 1000 * (analyst[["GRO"]] %||% NA_real_),
-                    analyst_twd_um = 1000 * (analyst[["TWD"]] %||% NA_real_))
+  analyst <- tibble(ts = zg$TIME, analyst_has_reading = is.finite(zg$dm),
+                    analyst_max_um = 1000 * (zg[["GRO"]] %||% NA_real_),
+                    analyst_twd_um = 1000 * (zg[["TWD"]] %||% NA_real_))
   inner_join(tree, analyst, by = "ts", relationship = "one-to-one") |>
     filter(between(ts, study_bounds[1], study_bounds[2])) |>
-    mutate(series_id = id, .before = 1) |>
-    arrange(ts)
+    arrange(ts) |>
+    # Mark breaks on the shared grid before removing missing readings.
+    mutate(series_id = id, segment = consecutive_id(tree_has_reading & analyst_has_reading &
+                                                      is.finite(tree_max_um) & is.finite(analyst_max_um))) |>
+    filter(tree_has_reading, analyst_has_reading) |>
+    select(series_id, ts, tree_max_um, tree_twd_um, analyst_max_um, analyst_twd_um, segment)
 }
 
 matched_points <- map(selected_ids, match_zero_points) |>
   list_rbind(ptype = tibble(series_id = character(), ts = as.POSIXct(character(), tz = project_tz),
                             tree_max_um = double(), tree_twd_um = double(),
-                            analyst_max_um = double(), analyst_twd_um = double()))
+                            analyst_max_um = double(), analyst_twd_um = double(), segment = integer()))
 ```
 
 ## Compare growth over the shared period
@@ -108,11 +116,16 @@ matched_points <- map(selected_ids, match_zero_points) |>
 Use the first and last matched times with finite running maxima from both packages. Growth is the increase in each package's own running maximum between those endpoints, including across January 1. A positive difference means treenetproc estimated more growth. The table shows the actual dates compared and requires at least two matched times to calculate growth.
 
 ```{r compare-period-growth}
-growth_change <- matched_points |>
+paired_growth <- matched_points |>
   filter(is.finite(tree_max_um), is.finite(analyst_max_um)) |>
+  mutate(treenetproc = tree_max_um - first(tree_max_um),
+         dendroanalyst = analyst_max_um - first(analyst_max_um), .by = series_id) |>
+  select(series_id, ts, segment, treenetproc, dendroanalyst)
+
+growth_change <- paired_growth |>
   summarise(paired_times = n(), start = first(ts), end = last(ts),
-            treenetproc_growth_um = if (n() >= 2) last(tree_max_um) - first(tree_max_um) else NA_real_,
-            dendroanalyst_growth_um = if (n() >= 2) last(analyst_max_um) - first(analyst_max_um) else NA_real_,
+            treenetproc_growth_um = if (n() >= 2) last(treenetproc) else NA_real_,
+            dendroanalyst_growth_um = if (n() >= 2) last(dendroanalyst) else NA_real_,
             .by = series_id)
 growth_change <- zero_outcomes |>
   left_join(growth_change, by = "series_id") |>
@@ -120,6 +133,45 @@ growth_change <- zero_outcomes |>
          across(c(start, end), ~ format_project_iso8601(.x, project_tz)),
          difference_um = treenetproc_growth_um - dendroanalyst_growth_um)
 print(growth_change, n = Inf, width = Inf)
+```
+
+## Plot growth since study start {#growth-since-start}
+
+For each series, both rows start at zero at the first timestamp with usable readings and running maxima from both packages. Each line shows the increase from that package's own starting maximum, on the same micrometer scale for every panel. A line continues across January 1 wherever paired readings are available. Missing values on the shared grid break the line, and a dot marks an isolated pair. With at least two pairs, each final value equals the corresponding estimate in the table above.
+
+```{r compare-zero-growth, fig.width=12, fig.height=6}
+growth_lines <- paired_growth |>
+  add_count(series_id, segment, name = "segment_points") |>
+  pivot_longer(c(treenetproc, dendroanalyst), names_to = "package", values_to = "increase_um") |>
+  mutate(series_id = factor(series_id, levels = selected_ids))
+
+growth_panels <- zero_growth$status |>
+  left_join(select(growth_change, series_id, paired_times), by = "series_id") |>
+  mutate(series_id = factor(series_id, levels = selected_ids), package = tolower(package),
+         note = case_when(
+           outcome != "completed" ~ str_wrap(coalesce(step, outcome), width = 18),
+           paired_times == 0 ~ "No paired maxima",
+           paired_times == 1 ~ "One paired time"))
+
+p_zero <- ggplot(growth_panels) +
+  expand_limits(y = 0) +
+  geom_line(data = filter(growth_lines, segment_points > 1),
+            aes(ts, increase_um, colour = package, group = segment), linewidth = 0.6) +
+  geom_point(data = filter(growth_lines, segment_points == 1),
+             aes(ts, increase_um, colour = package), size = 1) +
+  geom_text(data = filter(growth_panels, !is.na(note)), aes(label = note),
+            x = mean(study_bounds), y = Inf, vjust = 1.4, size = 2.6) +
+  facet_grid(package ~ series_id, scales = "fixed", drop = FALSE,
+             labeller = labeller(package = c(dendroanalyst = "dendRoAnalyst", treenetproc = "treenetproc"))) +
+  scale_x_datetime(timezone = project_tz, limits = study_bounds, breaks = scales::breaks_pretty(n = 4),
+                   labels = scales::label_date_short(tz = project_tz), expand = expansion(mult = 0)) +
+  labs(x = paste0("Time (", project_tz_entered, ")"), y = "Increase in running maximum since study start (µm)",
+       caption = "Each series starts at its first shared observation with two finite running maxima.") +
+  theme_bw(base_size = 10) +
+  theme(legend.position = "none", strip.text.y = element_text(angle = 0), axis.text.x = element_text(size = 7))
+print(p_zero)
+ggsave(file.path(out_dir, "zero_growth", "growth_since_start.png"), p_zero,
+       width = 12, height = 6, dpi = 150, create.dir = TRUE)
 ```
 
 ## Compare tree water deficit at shared timestamps
@@ -178,7 +230,6 @@ print(stem_statistics, n = Inf, width = Inf)
 Each pair keeps its source settings, native objects, values and outcomes. Both pairs are loaded and checked before writing either comparison.
 
 ```{r save-comparisons}
-out_dir <- here("04_growth_comparison")
 save_growth_run(zero_growth, file.path(out_dir, "zero_growth"))
 save_growth_run(stem_cycle, file.path(out_dir, "stem_cycle"))
 write_csv(growth_change, file.path(out_dir, "zero_growth", "growth_change.csv"))
@@ -186,18 +237,12 @@ write_csv(twd_difference, file.path(out_dir, "zero_growth", "twd_difference.csv"
 write_csv(stem_statistics, file.path(out_dir, "stem_cycle", "increment_summary.csv"))
 ```
 
-## Read the comparison plots
+## Save the native zero-growth figure and plot stem-cycle increments
 
-The project draws both figures using values returned by the packages. A line follows reported growth over time. A point marks the magnitude at the end of a reported increment.
+The separate `zero_growth/growth_comparison.png` retains each package's native display and available coverage. The treenetproc row shows annual growth (`gro_yr`) in micrometers. The dendRoAnalyst row shows its running maximum (`GRO`) in millimeters. The stem-cycle figure plots each package's phase-3 magnitude at the increment's end time. Every selected series has a panel, and its processing status explains unavailable outputs. [Native output definitions](docs/growth_comparison.md)
 
-Read each row in its native units and baseline. Every selected series stays visible, including workflow blocks, native errors, and absent events. Warnings and complete error messages are saved with the outcomes. The zero-growth plot shows growth lines; the stem-cycle plot shows native phase-3 increment magnitudes. Cycle boundaries can differ between packages. [Native output definitions](docs/growth_comparison.md)
-
-Across a January boundary, treenetproc begins a new `gro_yr` line for that calendar year. The dendRoAnalyst `GRO` line retains its running maximum across the processed record. Both full-period comparisons use the shared `process_period`.
-
-```{r compare-zero-growth, fig.width=12, fig.height=6}
-p_zero <- plot_growth_comparison(zero_growth)
-p_zero
-ggplot2::ggsave(file.path(out_dir, "zero_growth", "growth_comparison.png"), p_zero,
+```{r save-native-zero-growth}
+ggplot2::ggsave(file.path(out_dir, "zero_growth", "growth_comparison.png"), plot_growth_comparison(zero_growth),
                width = 12, height = 6, dpi = 150)
 ```
 
@@ -240,7 +285,7 @@ ggplot2::ggsave(file.path(out_dir, "stem_cycle", "stem_cycle_zoom.png"), p_stem_
                width = 12, height = 6, dpi = 150)
 ```
 
-Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` with all available native output values. Panel annotations identify unavailable outputs; another method's failure does not hide successful results. These plots retain native values; an equivalent three-package cumulative-growth overlay remains unsupported.
+Each subfolder contains `processing_status.csv`, native `results.rds`, and `comparison.csv` with all available native output values. The zero-growth change figure uses paired observations. The native figures can also show the results of a method that succeeded when its counterpart failed.
 
 ## Save a private copy for this study period
 

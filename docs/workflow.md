@@ -45,7 +45,7 @@ flowchart TD
     ainput --> aproc["03b_ Leave gaps unfilled by default<br/>Run phase.zg and phase.sc independently<br/>Optional weather by phase"]
     dinput --> dproc["03c_ Fill gaps by default (numeric hours fix for 1.1.1)<br/>Run phase_def and cycle_stats<br/>Optional precipitation by observation"]
     tproc -.-> env["05a_ Choose spacing, columns and dates<br/>05b_ Join reviewed points to FLUXNET intervals"]
-    tproc --> zg["04b_ Zero growth<br/>Plot growth and compare period growth and tree water deficit"]
+    tproc --> zg["04b_ Zero growth<br/>Plot change from each series’ first paired maximum<br/>Compare period growth and tree water deficit"]
     aproc --> zg
     aproc --> sc["04a_ Choose the close-up window<br/>04b_ Plot stem-cycle increments and compare counts and median magnitudes"]
     dproc --> sc
