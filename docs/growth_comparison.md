@@ -5,7 +5,7 @@
 - Zero-growth: treenetproc and dendRoAnalyst's `phase.zg()`.
 - Stem-cycle: dendrometeR and dendRoAnalyst's `phase.sc()`.
 
-Read each figure by tree/organ series across columns and package across rows.
+The stacked figures show tree/organ series across columns and packages across rows. The zero-growth overlays show both packages together for one series at a time.
 
 ## Run
 
@@ -41,6 +41,8 @@ An input block is not evidence that a native function rejected the data. Declare
 Across January 1, treenetproc carries the running maximum forward while starting a new annual growth total. DendRoAnalyst's zero-growth line retains its input baseline throughout the period. Follow cleaned displacement, running maximum, annual growth and tree water deficit for a single series in the [reviewed treenetproc history](../03a_treenetproc.Rmd#read-the-reviewed-history-across-years).
 
 The report figure, `zero_growth/growth_since_start.png`, compares treenetproc’s saved `max` and dendRoAnalyst’s `GRO` on one micrometer scale. For each tree or organ, pd2env subtracts each package’s own running maximum at the first shared timestamp with usable readings and finite maxima. The curves carry across January 1. Their endpoints give the estimates in `growth_change.csv` when at least two times are paired. The separate native zero-growth figure retains each package’s units, baseline and available coverage.
+
+The [zero-growth overlays](../04_compare_growth.Rmd#zero-growth-overlays) put the same estimates on one panel per series. Purple ticks mark paired timestamps where the two packages differ, even when their final growth estimates agree. Stage 04 saves a PNG per series and a multipage PDF under `zero_growth/overlays/`.
 
 The stem-cycle pair shows per-phase increments. Native results also retain contraction and recovery phases, durations and magnitudes. Cycle detection and boundaries can differ, so events are not matched one-to-one. An equivalent three-package cumulative-growth overlay remains unsupported. [dendRoAnalyst manual](https://cran.r-universe.dev/dendRoAnalyst/doc/manual.html) · [dendrometeR manual](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html)
 
@@ -78,6 +80,8 @@ Each row records the two saved processing outcomes. A blank difference indicates
 | `comparison.csv`, `growth_comparison.png` | All available native values and a figure retaining every selected series |
 
 Open `stem_cycle/growth_comparison.png` to see when dendRoAnalyst and dendrometeR detected growth over the full study period. Each point marks the end of one increment. The two package rows share a time axis and show magnitude in their own units.
+
+In the [stem-cycle overlays](../04_compare_growth.Rmd#stem-cycle-overlays), both packages share a panel. The count plot steps up at each native increment end. Its lower strip marks timestamps where exactly one package labeled an increment in purple and missing phase labels in gray. The magnitude plot places each finite increment at its own end time in micrometers. Counts and medians use the same events as `increment_summary.csv`. The PNGs and combined PDF are in `stem_cycle/overlays/`.
 
 Stage 04 also saves two PDFs made by the packages' plotting functions. In `zero_growth/native_zero_growth.pdf`, treenetproc shows its cleaning diagnostics, tree water deficit and annual growth. The dendRoAnalyst plot shows its running maximum and water deficit, with axis labels in micrometers. The native plots set their own limits. In `stem_cycle/native_stem_phases.pdf`, each tree has a page with the two native phase plots side by side. The same colors identify contraction, expansion and increment. The date and displacement limits match within each pair, and both vertical axes show millimeters. [Stage 04 native plots](../04_compare_growth.Rmd#native-zero-growth-plots)
 

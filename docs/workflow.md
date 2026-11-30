@@ -45,9 +45,9 @@ flowchart TD
     ainput --> aproc["03b_ Apply 02c_ settings<br/>Spline gap filling on by default, smoothing off<br/>Run zero-growth and stem-cycle methods<br/>Optional drought indices and weather"]
     dinput --> dproc["03c_ Apply 02c_ gap and phase settings<br/>Detect stem cycles and calculate magnitudes<br/>Optional precipitation by observation"]
     tproc -.-> env["05a_ Choose spacing, columns and dates<br/>05b_ Join reviewed points to FLUXNET intervals"]
-    tproc --> zg["04_ Zero growth<br/>Plot change from each series’ first paired maximum<br/>Compare period growth and tree water deficit"]
+    tproc --> zg["04_ Zero growth<br/>Overlay growth since the first paired reading and mark differences<br/>Compare period growth and tree water deficit"]
     aproc --> zg
-    aproc --> sc["04_ Plot native phases and full-period increments<br/>Compare counts and median magnitudes"]
+    aproc --> sc["04_ Plot native phases and stem-cycle increments<br/>Overlay event counts and magnitudes<br/>Mark times with different increment labels"]
     dproc --> sc
     zg --> copies["04_ Save results, settings and decisions for the explicit common study period"]
     sc --> copies

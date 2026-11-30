@@ -11,7 +11,9 @@ Run `03a_`, `03b_` and `03c_` on the same series and period. This final stage co
 
 Choose **Knit** to build the comparisons in a fresh R session and save an HTML report, or **Run All** to explore them in your current session. Both use the study period saved in Stage 02a, write the comparison tables and figures, and copy the results to a private folder for that period.
 
-To draw only the [growth since study start figure](#growth-since-start) from the existing package results, choose **Run All Chunks Above** at `compare-zero-growth`, then run that chunk. It saves `zero_growth/growth_since_start.png` in the comparison folder.
+To redraw the zero-growth figures from the saved results, choose **Run All Chunks Above** at `overlay-zero-growth`, then run that chunk. The [stacked figure](#growth-since-start) is saved as `zero_growth/growth_since_start.png`. The [overlays](#zero-growth-overlays) are saved as one PNG per selected series and one combined PDF.
+
+For the [stem-cycle count and magnitude overlays](#stem-cycle-overlays), use **Run All Chunks Above** at `plot-stem-increments`, then run that chunk. It writes two PNGs per comparable series and one combined PDF.
 
 ```{r setup, message=FALSE}
 library(here)
@@ -123,6 +125,11 @@ paired_growth <- matched_points |>
          dendroanalyst = analyst_max_um - first(analyst_max_um), .by = series_id) |>
   select(series_id, ts, segment, treenetproc, dendroanalyst)
 
+growth_lines <- paired_growth |>
+  add_count(series_id, segment, name = "segment_points") |>
+  pivot_longer(c(treenetproc, dendroanalyst), names_to = "package", values_to = "increase_um") |>
+  mutate(series_id = factor(series_id, levels = selected_ids))
+
 growth_change <- paired_growth |>
   summarise(paired_times = n(), start = first(ts), end = last(ts),
             treenetproc_growth_um = if (n() >= 2) last(treenetproc) else NA_real_,
@@ -141,11 +148,6 @@ print(growth_change, n = Inf, width = Inf)
 For each series, both rows start at zero at the first timestamp with usable readings and running maxima from both packages. Each line shows the increase from that package's own starting maximum, on the same micrometer scale for every panel. A line continues across January 1 wherever paired readings are available. Missing values on the shared grid break the line, and a dot marks an isolated pair. With at least two pairs, each final value equals the corresponding estimate in the table above.
 
 ```{r compare-zero-growth, fig.width=12, fig.height=6}
-growth_lines <- paired_growth |>
-  add_count(series_id, segment, name = "segment_points") |>
-  pivot_longer(c(treenetproc, dendroanalyst), names_to = "package", values_to = "increase_um") |>
-  mutate(series_id = factor(series_id, levels = selected_ids))
-
 growth_panels <- zero_growth$status |>
   left_join(select(growth_change, series_id, paired_times), by = "series_id") |>
   mutate(series_id = factor(series_id, levels = selected_ids), package = tolower(package),
@@ -173,6 +175,70 @@ p_zero <- ggplot(growth_panels) +
 print(p_zero)
 ggsave(file.path(out_dir, "zero_growth", "growth_since_start.png"), p_zero,
        width = 12, height = 6, dpi = 150, create.dir = TRUE)
+```
+
+## Overlay zero-growth estimates for each series {#zero-growth-overlays}
+
+Each plot shows the same paired growth estimates as the stacked figure. The solid blue and dashed orange lines share one set of axes, so both colors remain visible where the estimates agree. Purple ticks along the bottom mark individual paired timestamps where the estimates differ. The comparison ignores only floating-point roundoff when converting millimeters to micrometers.
+
+```{r overlay-zero-growth, fig.width=8, fig.height=4.5}
+overlay_dir <- file.path(out_dir, "zero_growth", "overlays")
+dir.create(overlay_dir, recursive = TRUE, showWarnings = FALSE)
+package_names <- c(treenetproc = "treenetproc", dendroanalyst = "dendRoAnalyst")
+
+overlay_plots <- list()
+for (id in selected_ids) {
+  points <- filter(paired_growth, series_id == id)
+  differences <- filter(points, !near(treenetproc, dendroanalyst))
+  lines <- growth_lines |>
+    filter(series_id == id) |>
+    mutate(package = factor(package, levels = names(package_names)))
+
+  caption <- if (nrow(points) == 0) {
+    outcomes <- filter(zero_growth$status, series_id == id)
+    paste("No paired growth estimates.", paste(outcomes$package, outcomes$outcome, collapse = " / "))
+  } else if (nrow(differences) == 0) {
+    paste0("Estimates agree at all paired timestamps (n = ", scales::comma(nrow(points)), ").")
+  } else {
+    paste("Purple ticks mark different estimates at", scales::comma(nrow(differences)),
+          "of", scales::comma(nrow(points)), "paired timestamps.")
+  }
+
+  overlay <- ggplot(lines, aes(ts, increase_um, colour = package, linetype = package,
+                               group = interaction(package, segment))) +
+    geom_line(data = filter(lines, segment_points > 1), linewidth = 0.85) +
+    geom_point(data = filter(lines, segment_points == 1), aes(shape = package),
+               size = 2.3, show.legend = FALSE) +
+    geom_rug(data = differences, aes(x = ts), inherit.aes = FALSE, sides = "b",
+             colour = "#784483", linewidth = 0.28, length = grid::unit(0.035, "npc")) +
+    scale_colour_manual(NULL, values = c(treenetproc = "#006BA4", dendroanalyst = "#C44E12"),
+                        breaks = names(package_names), labels = package_names, drop = FALSE) +
+    scale_linetype_manual(NULL, values = c(treenetproc = "solid", dendroanalyst = "22"),
+                          breaks = names(package_names), labels = package_names, drop = FALSE) +
+    scale_shape_manual(values = c(treenetproc = 1, dendroanalyst = 3), guide = "none") +
+    scale_x_datetime(timezone = project_tz, limits = study_bounds, breaks = scales::breaks_pretty(n = 6),
+                     labels = scales::label_date_short(tz = project_tz)) +
+    scale_y_continuous(limits = ~ range(c(0, .x[is.finite(.x)])), labels = scales::label_comma()) +
+    labs(title = paste("Zero-growth estimates for", id),
+         subtitle = paste(site_id, paste(format(study_bounds, "%Y-%m-%d", tz = project_tz), collapse = " to "), sep = "  |  "),
+         x = paste0("Time (", project_tz_entered, ")"), y = "Increase in running maximum (micrometers)",
+         caption = caption) +
+    theme_bw(base_size = 11) +
+    theme(legend.position = "top", legend.justification = "left", legend.key.width = grid::unit(1.25, "cm"),
+          panel.grid.minor = element_blank(), plot.caption = element_text(hjust = 0))
+  overlay_plots[[id]] <- overlay
+  print(overlay)
+  ggsave(file.path(overlay_dir, paste0(id, "_zero_growth.png")), overlay,
+         width = 8, height = 4.5, dpi = 300, bg = "white")
+}
+
+withr::with_pdf(file.path(overlay_dir, "zero_growth_overlays.pdf"),
+                walk(overlay_plots, print), width = 8, height = 4.5, useDingbats = FALSE)
+
+# Keep the generated PNGs in this folder in step with the current series selection.
+old_pngs <- setdiff(list.files(overlay_dir, pattern = "_zero_growth[.]png$"),
+                    paste0(selected_ids, "_zero_growth.png"))
+fs::file_delete(file.path(overlay_dir, old_pngs))
 ```
 
 ## Compare tree water deficit at shared timestamps
@@ -206,10 +272,12 @@ stem_windows <- map(selected_ids, function(id) {
          end = min(study_bounds[2], last(analyst_times), last(meter_times)))
 }) |> list_rbind() |> filter(start < end)
 
-stem_events <- stem_cycle$comparison |>
+stem_increments <- stem_cycle$comparison |>
   inner_join(stem_windows, by = "series_id") |>
   filter(between(ts, start, end)) |>
-  mutate(magnitude_um = if_else(unit == "mm", 1000 * value, value)) |>
+  mutate(magnitude_um = if_else(unit == "mm", 1000 * value, value))
+
+stem_events <- stem_increments |>
   summarise(count = n(), median_um = median(magnitude_um[is.finite(magnitude_um)]),
             .by = c(series_id, package))
 
@@ -224,6 +292,112 @@ stem_statistics <- stem_cycle$status |>
   mutate(count_difference = dendroanalyst_count - dendrometer_count,
          median_difference_um = dendroanalyst_median_um - dendrometer_median_um)
 print(stem_statistics, n = Inf, width = Inf)
+```
+
+## Overlay stem-cycle counts and magnitudes {#stem-cycle-overlays}
+
+The count rises by one at the end of each increment detected by that package within the shared observation window. The strip compares the two phase labels at each recording time. Purple marks times when exactly one package called the reading an increment. Gray marks times when either label was unavailable. Unmarked times have two labels that agree about increment status, including when both packages identified another phase.
+
+```{r match-stem-phase-labels}
+# Use the saved recording grid so timestamps with missing phase labels stay visible.
+stem_phase_marks <- map(stem_windows$series_id, function(id) {
+  dm <- meter$results[[paste(id, "dendrometeR", sep = "/")]]
+  sc <- analyst_stem$results[[paste(id, "dendRoAnalyst", sep = "/")]]$phases$SC_phase
+  window <- filter(stem_windows, series_id == id)
+  stamps <- rownames(dm$observed)
+  tibble(ts = as.POSIXct(stamps, format = "%Y-%m-%d %H:%M:%S", tz = project_tz),
+         meter_phase = dm$phases[[id]][match(stamps, rownames(dm$phases))]) |>
+    filter(between(ts, window$start, window$end)) |>
+    left_join(transmute(sc, ts = TIME, analyst_phase = Phases), by = "ts", relationship = "one-to-one") |>
+    transmute(ts, series_id = id, mark = case_when(
+      !(meter_phase %in% 1:3 & analyst_phase %in% 1:3) ~ "Unassigned",
+      xor(meter_phase == 3L, analyst_phase == 3L) ~ "Disagree")) |>
+    filter(!is.na(mark))
+}) |> list_rbind(ptype = tibble(ts = as.POSIXct(character(), tz = project_tz),
+                                series_id = character(), mark = character()))
+```
+
+The companion plot places one point at the end of each increment, with both packages on a common micrometer scale. The two plots use the same events and window as the count and median table above. A successful series with no increments has a count of zero. Only finite magnitudes appear as points. Series without a shared window and two native results keep their processing outcomes in the table.
+
+```{r plot-stem-increments, fig.width=8, fig.height=4.75}
+stem_plot_dir <- file.path(out_dir, "stem_cycle", "overlays")
+dir.create(stem_plot_dir, recursive = TRUE, showWarnings = FALSE)
+stem_colours <- c(dendrometeR = "#006BA4", dendRoAnalyst = "#C44E12")
+stem_packages <- names(stem_colours)
+stem_plots <- list()
+
+for (id in stem_windows$series_id) {
+  window <- filter(stem_windows, series_id == id)
+  events <- filter(stem_increments, series_id == id)
+  marks <- filter(stem_phase_marks, series_id == id)
+  summary_row <- filter(stem_statistics, series_id == id)
+  bounds <- c(window$start, window$end)
+
+  # Include both window boundaries so zero events and the final plateau are visible.
+  boundaries <- expand_grid(package = stem_packages, ts = bounds) |> mutate(n = 0L)
+  counts <- count(events, package, ts) |>
+    bind_rows(boundaries) |>
+    summarise(n = sum(n), .by = c(package, ts)) |>
+    arrange(ts) |>
+    mutate(total = cumsum(n), .by = package) |>
+    mutate(package = factor(package, levels = stem_packages))
+
+  common <- ggplot() +
+    scale_x_datetime(limits = bounds, timezone = project_tz, breaks = scales::breaks_pretty(n = 6),
+                     labels = scales::label_date_short(tz = project_tz)) +
+    labs(subtitle = paste(site_id, paste(format(bounds, "%Y-%m-%d", tz = project_tz), collapse = " to "), sep = "  |  "),
+         x = paste0("Time (", project_tz_entered, ")")) +
+    theme_bw(base_size = 11) +
+    theme(legend.position = "top", legend.justification = "left", legend.key.width = grid::unit(1.2, "cm"),
+          panel.grid.minor = element_blank(), plot.caption = element_text(hjust = 0))
+
+  totals <- c(summary_row$dendrometer_count, summary_row$dendroanalyst_count)
+  count_labels <- paste0(stem_packages, " (", scales::comma(totals), ")")
+  count_plot <- common +
+    geom_step(data = counts, aes(ts, total, colour = package, linetype = package), linewidth = 0.8) +
+    geom_rug(data = filter(marks, mark == "Unassigned"), aes(x = ts), colour = "grey55",
+             sides = "b", length = grid::unit(0.045, "npc"), linewidth = 0.3) +
+    geom_rug(data = filter(marks, mark == "Disagree"), aes(x = ts), colour = "#784483",
+             sides = "b", length = grid::unit(0.045, "npc"), linewidth = 0.3) +
+    scale_colour_manual(NULL, values = stem_colours, breaks = stem_packages, labels = count_labels) +
+    scale_linetype_manual(NULL, values = c(dendrometeR = "solid", dendRoAnalyst = "22"),
+                          breaks = stem_packages, labels = count_labels) +
+    scale_y_continuous(breaks = ~ unique(round(scales::breaks_pretty()(.x))),
+                       expand = expansion(mult = c(0.10, 0.05), add = c(0.1, 0.1))) +
+    labs(title = paste("Stem-cycle increment count for", id), y = "Cumulative number of increments",
+         caption = "Purple marks disagreement about increment status. Gray marks an unavailable phase label.")
+
+  medians <- c(summary_row$dendrometer_median_um, summary_row$dendroanalyst_median_um)
+  magnitude_labels <- paste0(stem_packages, if_else(is.finite(medians),
+    paste0(" (median ", format(signif(medians, 4), trim = TRUE), " \u00b5m)"), " (no median)"))
+  magnitude_plot <- common +
+    geom_point(data = filter(events, is.finite(magnitude_um)), aes(ts, magnitude_um, colour = package, shape = package),
+               size = 2, alpha = 0.8, show.legend = TRUE) +
+    scale_colour_manual(NULL, values = stem_colours, limits = stem_packages, labels = magnitude_labels) +
+    scale_shape_manual(NULL, values = c(dendrometeR = 2, dendRoAnalyst = 16), limits = stem_packages,
+                       labels = magnitude_labels) +
+    expand_limits(y = 0) +
+    labs(title = paste("Stem-cycle increment magnitude for", id), y = "Increment magnitude (micrometers)",
+         caption = "Each point marks the end of one increment detected by that package.")
+
+  stem_plots[[paste0(id, "_increment_count")]] <- count_plot
+  stem_plots[[paste0(id, "_increment_magnitude")]] <- magnitude_plot
+}
+
+iwalk(stem_plots, function(plot, name) {
+  print(plot)
+  ggsave(file.path(stem_plot_dir, paste0(name, ".png")), plot, width = 8, height = 4.75, dpi = 300, bg = "white")
+})
+withr::with_pdf(file.path(stem_plot_dir, "stem_cycle_overlays.pdf"), {
+  if (length(stem_plots)) {
+    walk(stem_plots, print)
+  } else {
+    grid::grid.text("No paired stem-cycle results for this period. See increment_summary.csv.")
+  }
+}, width = 8, height = 4.75, useDingbats = FALSE)
+old_stem_pngs <- setdiff(list.files(stem_plot_dir, pattern = "_increment_(count|magnitude)[.]png$"),
+                         paste0(names(stem_plots), ".png"))
+fs::file_delete(file.path(stem_plot_dir, old_stem_pngs))
 ```
 
 ## Save the comparison tables
