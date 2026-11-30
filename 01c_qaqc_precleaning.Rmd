@@ -1,5 +1,5 @@
 ---
-title: "Stage 01c: Raw QA/QC and Shared Precleaning"
+title: "Stage 01c: Review Site-Wide Data Quality and Select Study Series"
 author: "Emma Williams"
 date: "`r Sys.Date()`"
 output:
