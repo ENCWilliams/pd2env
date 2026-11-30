@@ -114,12 +114,12 @@ print(stem_run$status)
 
 # Export and figures
 
-The output folder holds the zero-growth result. Its `stem_cycle/` subfolder holds the stem-cycle result. Each includes native objects, values, settings and the status of every selected series for `04b_`.
+The output folder holds the zero-growth result. Its `stem_cycle/` subfolder holds the stem-cycle result. In each folder, open `growth.csv` for the values and `processing_status.csv` for warnings and failures by series. Stage `04b_` reads the native results and settings from each `results.rds`.
 
 ```{r save-results}
 out_dir <- here("03_dendRoAnalyst_output")
-save_growth_run(run, out_dir)
-save_growth_run(stem_run, file.path(out_dir, "stem_cycle"))
+save_growth_run(run, out_dir, value_tables = "growth")
+save_growth_run(stem_run, file.path(out_dir, "stem_cycle"), value_tables = "growth")
 write_stage_settings(out_dir, "03b", list(fill_zero_growth_gaps = run$settings$fill_gaps,
                                           fill_stem_cycle_gaps = stem_run$settings$fill_gaps),
                      list(dm.na.interpolation = dendRoAnalyst::dm.na.interpolation,

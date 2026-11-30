@@ -104,10 +104,10 @@ print(run$status)
 
 # Export and figures
 
-The project saves the complete native objects and its display tables. These exports remain independent of the treenetproc input to `05b_`.
+Open `growth.csv` for the reported increments and `processing_status.csv` for the outcome of each series, including the function that raised an error. Stage `04b_` reads the saved native results, settings and outcomes from `results.rds`.
 
 ```{r save-results}
-save_growth_run(run, out_dir)
+save_growth_run(run, out_dir, value_tables = "growth")
 write_stage_settings(out_dir, "03c", run$settings[c("fill_gaps", "gap_filling_function")],
                      list(fill_gaps = dendrometer_fill_gaps, phase_def = dendrometeR::phase_def,
                           cycle_stats = dendrometeR::cycle_stats))

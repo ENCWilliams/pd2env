@@ -287,11 +287,11 @@ save_comparison_copy <- function(folders, parent_dir, period_label, saved_settin
   copy_dir
 }
 
-save_growth_run <- function(run, directory) {
+save_growth_run <- function(run, directory, value_tables = c("growth", "comparison")) {
   dir.create(directory, recursive = TRUE, showWarnings = FALSE)
   saveRDS(run, file.path(directory, "results.rds"))
   readr::write_csv(run$status, file.path(directory, "processing_status.csv"))
-  for (name in c("growth", "comparison")) {
+  for (name in value_tables) {
     x <- run[[name]]
     if (nrow(x)) x$ts <- format_project_iso8601(x$ts, run$settings$project_tz)
     readr::write_csv(x, file.path(directory, paste0(name, ".csv")))
