@@ -87,11 +87,11 @@ If an older `01c_` checkpoint was saved for a subset, run `01c_` once before exp
 | `process_series` or `process_period` in `02a_edit_data_selection.Rmd` | Save the new selection, then run `02b_` and the chosen processing routes. |
 | `project_start_date` | `01b_` onward. Repeat site-wide QC for the new span. |
 | Instrument recording interval (`expected_raw_sampling_interval_minutes`) | `01b_` for deployment completeness, `01c_` for the site-wide gap table and `02b_` for the dendrometeR grid. If `reso` still follows this setting, also rerun treenetproc processing. |
-| `reso` | Rerun `03a_` onward for the reviewed treenetproc route and `04b_` if using the comparison. |
+| treenetproc processing interval (`reso` in `02c_edit_package_settings.Rmd`) | Rerun `03a_` from alignment, then `04b_` if comparing results. For the environmental merge, rerun `03a_` through export and then `05b_`. |
 | L2 cleaning settings in `02c_edit_package_settings.Rmd` | Run `treenetproc-settings`, then rerun [automatic cleaning](../03a_treenetproc.Rmd#automatic-cleaning). Review the new L2 and recheck any manual corrections. Rerun `04b_` to compare the newly reviewed results. |
 | Season threshold (`grow_seas_tol`) in `02c_edit_package_settings.Rmd` | In `03a_`, load the saved series with `setup`, `treenetproc-settings` and `read-reviewed-export`, then run `growing-season`. [Optional season estimates](../03a_treenetproc.Rmd#estimate-season-timing) |
 | Correction CSV | Reload the registry and rerun corrections in `03a_`, then rerun `04b_` for the comparison. For `05b_`, also refresh the `03a_` combined export. |
-| `fill_dendroanalyst_gaps` or `fill_dendrometer_gaps` in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04b_` if comparing results. |
+| dendRoAnalyst or dendrometeR processing settings in `02c_edit_package_settings.Rmd` | Rerun the package notebook whose setting changed, then `04b_` if comparing results. |
 | Figure selections or presentation only | Reload current inputs and rerun the affected plot chunks |
 | FLUXNET input file | Reload settings and weather for the optional `01c_` view. Rerun `05b_` for a new reviewed merge. |
 | `merge_reso`, interval anchor, `fluxnet_columns` or `merge_period` only | `05b_`, using the current reviewed dendrometer export |

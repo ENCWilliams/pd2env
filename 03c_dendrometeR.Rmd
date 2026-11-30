@@ -37,18 +37,23 @@ source(here("helpers_dendrometer.R"))
 out_dir <- here("03_dendrometeR_output")
 ```
 
-## Load the gap-filling setting {#choose-whether-dendrometer-fills-gaps}
+## Load the dendrometeR settings {#choose-whether-dendrometer-fills-gaps}
 
-This chunk loads the saved gap-filling choice for stem-cycle processing. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
+This chunk loads the choices for filling gaps, detecting stem-cycle phases and calculating their magnitudes. [Stage 02c settings](02c_edit_package_settings.Rmd)
 
 ```{r dendrometer-gap-setting}
-load_local_settings(settings = c("fill_dendrometer_gaps"), filename = "02c_edit_package_settings.Rmd")
+meter_choices <- c("meter_gap_hz", "meter_gap_seasonal", "meter_shape_sensitivity",
+                   "meter_minmax_dist", "meter_minmax_sd", "meter_radial_increase",
+                   "meter_cycle_smooth_readings")
+load_local_settings(settings = c("fill_dendrometer_gaps", meter_choices),
+                    filename = "02c_edit_package_settings.Rmd")
 ```
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
             project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
             process_series, process_period, fill_dendrometer_gaps)
+mget(meter_choices)
 ```
 
 # Stem-cycle processing
@@ -68,9 +73,15 @@ process_dendrometer <- function(x, id, fill_gaps) {
     stop_growth_workflow("Input does not meet dendrometeR's format requirements.", "dendrometeR format")
   }
   if (anyNA(dm) && !fill_gaps) stop_growth_workflow("Missing readings on the dendrometeR grid. Review the gaps and the 03c_ filling choice.", "gap review")
-  filled <- if (anyNA(dm)) call_growth_native(dendrometer_fill_gaps(dm)) else dm
-  phases <- call_growth_native(dendrometeR::phase_def(filled))
-  statistics <- call_growth_native(dendrometeR::cycle_stats(filled, phases))
+  filled <- dm
+  if (anyNA(dm)) {
+    filled <- call_growth_native(dendrometer_fill_gaps(dm, Hz = meter_gap_hz, season = meter_gap_seasonal))
+  }
+  phases <- call_growth_native(dendrometeR::phase_def(
+    filled, shapeSensitivity = meter_shape_sensitivity, minmaxDist = meter_minmax_dist,
+    minmaxSD = meter_minmax_sd, radialIncrease = meter_radial_increase))
+  statistics <- call_growth_native(dendrometeR::cycle_stats(
+    filled, phases, smooth.param = meter_cycle_smooth_readings))
   increments <- dplyr::filter(statistics$cycleStats, phase == 3)
   curve <- tibble::tibble(ts = as.POSIXct(increments$end), value = increments$magnitude,
     output = "phase_3_magnitude", unit = "um", kind = "point",
@@ -88,6 +99,7 @@ The project runs those commands for each selected series and saves the native re
 run <- run_growth_tracks(list(dendrometer = process_dendrometer),
                          fill_gaps = fill_dendrometer_gaps,
                          quantities = growth_quantities["dendrometer"])
+run$settings <- c(run$settings, mget(meter_choices))
 run$settings$gap_filling_function <- if (identical(dendrometer_fill_gaps, dendrometeR::fill_gaps)) {
   "dendrometeR::fill_gaps"
 } else {
@@ -109,7 +121,7 @@ Open `growth.csv` for the reported increments and `processing_status.csv` for th
 
 ```{r save-results}
 save_growth_run(run, out_dir, value_tables = "growth")
-write_stage_settings(out_dir, "03c", run$settings[c("fill_gaps", "gap_filling_function")],
+write_stage_settings(out_dir, "03c", run$settings[c("fill_gaps", "gap_filling_function", meter_choices)],
                      list(fill_gaps = dendrometer_fill_gaps, phase_def = dendrometeR::phase_def,
                           cycle_stats = dendrometeR::cycle_stats))
 ```

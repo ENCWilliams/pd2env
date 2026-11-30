@@ -34,7 +34,7 @@ load_local_settings()
 Check that the site label, raw download folder, clock and recording interval describe your instruments and data. The clock is shown as entered in `00a_`. Choose the package processing series and dates in `02a_edit_data_selection.Rmd` after the site-wide `01c_` review.
 
 ```{r settings-used-here}
-tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes, reso,
+tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_minutes,
             fluxnet_input_file, fluxnet_interval_anchor, focus_doy_window, errflag_keep)
 ```
 
@@ -59,7 +59,7 @@ tibble::lst(precleaned_dir, package_input_dir, l1_dir, l2_dir,
 
 Setup accepts a signed offset in hours (`"UTC-8"`) or hours and minutes (`"UTC+05:45"`) and converts it to minutes. For example, `"UTC+05:45"` gives 345 minutes, so the expected TOMST timezone code is 23 (345 divided by 15). Whole-hour offsets use R’s built-in zones. For a fractional offset, setup adds the zone to a temporary copy of the timezone database for this R session.
 
-Setup also checks the point dendrometer recording interval, positive whole-minute processing grid, FLUXNET interval choice, seasonal plot window and error flags. The separate merge grid is checked in `05b_`. If a check stops here, correct the named value in `00a_` before running stages that use it.
+Setup also checks the point dendrometer recording interval, FLUXNET interval anchor, seasonal plot window and error flags. If a check stops here, correct the named site setting in `00a_`. Stage `03a_` checks the treenetproc processing interval selected in `02c_`, and `05b_` checks the merge spacing selected in `05a_`.
 
 If you supply `fluxnet_input_file`, setup warns when the path points to a folder or a missing file. A stage that reads weather stops on that path. Use `NULL` to skip optional weather review.
 
@@ -73,7 +73,7 @@ project_utc_offset_minutes <- fixed_timezone_offset_minutes(project_tz)
 project_tz <- project_timezone_name(project_tz, project_utc_offset_minutes)
 logger_tz_code <- project_utc_offset_minutes / 15  # QC label in quarter-hours
 validate_expected_raw_sampling_interval(expected_raw_sampling_interval_minutes)
-validate_time_alignment(reso, fluxnet_interval_anchor)
+validate_fluxnet_anchor(fluxnet_interval_anchor)
 
 if (!is.null(fluxnet_input_file)) {
   tryCatch(validate_fluxnet_input_file(fluxnet_input_file),

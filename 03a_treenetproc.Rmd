@@ -49,11 +49,13 @@ source(here("helpers_dendro_review.R"))
 
 # Settings for this run
 
-Review the study selection and alignment interval, then check the loaded cleaning and season settings. A `NULL` series selection uses all exported series. Edit package options in your private [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd).
+Review the study selection, instrument recording interval and treenetproc processing interval. A `NULL` processing interval uses the instrument interval from `00a_`. A `NULL` series selection uses all exported series. Edit package options in your private [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd).
 
 ```{r treenetproc-settings}
 load_local_settings(filename = "02c_edit_package_settings.Rmd")
-tibble::lst(site_id, process_series, process_period, project_tz = project_tz_entered, reso,
+reso <- treenetproc_resolution(reso, expected_raw_sampling_interval_minutes)
+tibble::lst(site_id, process_series, process_period, project_tz = project_tz_entered,
+            expected_raw_sampling_interval_minutes, reso,
             tol_jump, tol_out, lowtemp, frost_thr, interpol, grow_seas_tol)
 ```
 
@@ -216,7 +218,7 @@ A timestamp can count in several flag columns. For example, a reading removed as
 rebuild_l2 <- function() {
   process_to_l2 <- function(l1_path, id) {
     cat("\n=== ", id, " ===\n", sep = "")
-    dendro_l1 <- read_stage_rds(l1_path)   # asserts ts is still in project_tz
+    dendro_l1 <- read_stage_rds(l1_path, reso)
 
     tryCatch({
       l2 <- proc_dendro_L2(
@@ -288,7 +290,7 @@ To review previously saved data in a fresh session, run `setup` and `l2-director
 
 ```{r screening-overview, fig.width=10, fig.height=4, fig.keep="high"}
 for (id in l2_tree_ids) {
-  screening_data <- read_dendro_review(id, l1_dir, l2_dir)
+  screening_data <- read_dendro_review(id, l1_dir, l2_dir, reso)
   overview <- plot_l2_overview(screening_data$readings, id, project_tz)
   ggsave(file.path(l2_dir, paste0(id, "_L2_review_full.png")), plot = overview,
          device = ragg::agg_png, width = 10, height = 4, dpi = 150)
@@ -322,7 +324,7 @@ if (!is.null(review_tree)) {
   stopifnot("review_tree must be one available series ID." =
               is.character(review_tree) && length(review_tree) == 1L &&
               review_tree %in% l2_tree_ids)
-  review_data <- read_dendro_review(review_tree, l1_dir, l2_dir)
+  review_data <- read_dendro_review(review_tree, l1_dir, l2_dir, reso)
 }
 ```
 
@@ -500,7 +502,7 @@ review_settings <- growth_batch_settings(correction_tree_ids, process_period,
                                          precleaned_checkpoint_checksums(precleaned_dir))
 review_settings$versions <- c(treenetproc = as.character(packageVersion("treenetproc")))
 apply_corrections <- function(id) {
-  l2  <- read_stage_rds(file.path(l2_dir, paste0(id, "_L2.rds")))
+  l2  <- read_stage_rds(file.path(l2_dir, paste0(id, "_L2.rds")), reso)
   check_growth_batch(attr(l2, "pd2env_batch"), review_settings, "03a_ from alignment")
   rows <- corrections %>% filter(series == id)
 
@@ -521,7 +523,7 @@ apply_corrections <- function(id) {
       nrow(del), " delete\n\n", sep = "")
 
   tryCatch({
-    l1 <- read_stage_rds(file.path(l1_dir, paste0(id, "_L1.rds")))
+    l1 <- read_stage_rds(file.path(l1_dir, paste0(id, "_L1.rds")), reso)
     check_growth_batch(attr(l1, "pd2env_batch"), review_settings, "03a_ from alignment")
     l2c <- corr_dendro_L2(
       dendro_L1   = l1,
@@ -571,7 +573,7 @@ history_batch <- read_growth_source(file.path(l2_corr_dir, "reviewed_batch.rds")
 history_files <- reviewed_l2_files(history_batch, l2_corr_dir)
 for (i in seq_len(nrow(history_files))) {
   id <- history_files$tree_id[i]
-  history_plot <- plot_reviewed_history(read_stage_rds(history_files$path[i]), id,
+  history_plot <- plot_reviewed_history(read_stage_rds(history_files$path[i], reso), id,
                                        history_batch$settings$project_tz)
   history_path <- report_path(paste0(id, "_reviewed_history.png"), dir = l2_corr_dir)
   ggsave(history_path, history_plot, device = ragg::agg_png, width = 10, height = 7, dpi = 150)
@@ -597,7 +599,7 @@ export_files <- reviewed_l2_files(review, l2_corr_dir)
 print(select(review$status, tree_id, status, message), n = Inf)
 if (!nrow(export_files)) stop("No series passed the 03a_ correction review.")
 
-combined_data <- map_dfr(export_files$path, read_stage_rds) %>%
+combined_data <- map_dfr(export_files$path, function(path) read_stage_rds(path, reso)) %>%
   as_tibble() %>%
   rename(tree_id = series) %>%
   select(tree_id, ts, value, max, twd, gro_yr, frost, flags)
@@ -916,8 +918,8 @@ Use the first reviewed L2 file from the current `02b_` selection and its matchin
 
 ```{r demo-saved-series, eval=FALSE}
 treenet_demo_id <- export_files$tree_id[1]
-treenet_demo_l2 <- read_stage_rds(export_files$path[1])
-treenet_demo_l1 <- read_stage_rds(file.path(l1_dir, paste0(treenet_demo_id, "_L1.rds")))
+treenet_demo_l2 <- read_stage_rds(export_files$path[1], reso)
+treenet_demo_l1 <- read_stage_rds(file.path(l1_dir, paste0(treenet_demo_id, "_L1.rds")), reso)
 tibble::lst(series_id = treenet_demo_id, project_tz = project_tz_entered, reso,
             grow_seas_tol, corrections_csv)
 ```

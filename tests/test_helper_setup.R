@@ -34,13 +34,16 @@ check_setup_loading <- function() {
   source_rmd_chunks("templates/00a_edit_site_settings.Rmd", envir = target)
   source_rmd_chunks("00b_load_and_check_settings.Rmd", envir = target,
                     chunks = c("validate-project-settings", "deployment-metadata"))
+  source_rmd_chunks("templates/02c_edit_package_settings.Rmd", envir = target,
+                    chunks = "treenetproc-processing-interval")
   unset <- c("site_id", "raw_dendro_dir", "deployment_metadata_file",
              "fluxnet_input_file", "deployments")
   stopifnot(target$expected_raw_sampling_interval_minutes == 15,
             all(vapply(mget(unset, envir = target), is.null, logical(1))),
             identical(target$project_tz, "UTC"),
             target$project_utc_offset_minutes == 0L,
-            target$reso == target$expected_raw_sampling_interval_minutes,
+            treenetproc_resolution(target$reso, target$expected_raw_sampling_interval_minutes) ==
+              target$expected_raw_sampling_interval_minutes,
             identical(target$errflag_keep, 0),
             !exists("read_stage_rds", envir = target, inherits = FALSE))
 

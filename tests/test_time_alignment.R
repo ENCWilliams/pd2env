@@ -12,9 +12,9 @@ stopifnot(
   fixed_timezone_offset_minutes("UTC") == 0L
 )
 expect_error(fixed_timezone_offset_minutes("America/New_York"), "fixed zone")
-expect_error(validate_time_alignment(30, "middle"), "fluxnet_interval_anchor")
-validate_time_alignment(30, "start")
-validate_time_alignment(60, "end")
+expect_error(validate_fluxnet_anchor("middle"), "fluxnet_interval_anchor")
+validate_fluxnet_anchor("start")
+validate_fluxnet_anchor("end")
 
 instants <- as.POSIXct(c("2025-06-02 07:30:00", "2025-06-02 08:00:00"), tz = "UTC")
 stopifnot(identical(format_project_iso8601(instants, "Etc/GMT+8"),

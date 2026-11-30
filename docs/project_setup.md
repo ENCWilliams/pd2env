@@ -12,6 +12,8 @@ The private settings files keep site paths and study choices outside normal code
 
 If you used custom values in an older private `00a_`, carry them into the relevant private settings files before running those stages. Save study series, dates and package formats in `02a_edit_data_selection.Rmd`. Set package processing and review choices in `02c_edit_package_settings.Rmd`, the comparison close-up in `04a_edit_comparison_settings.Rmd`, and merge spacing, columns and dates in `05a_edit_merge_settings.Rmd`. If your older `00a_` enabled `fill_package_gaps`, review the separate gap-filling settings in `02c_edit_package_settings.Rmd`. `03b_` starts with filling off and `03c_` starts with filling on. Each stage reloads and displays its relevant private settings.
 
+For the treenetproc processing interval, an older private `00a_` value still applies if the private `02c_` has no `reso` entry. Move a custom interval to `02c_` to keep it, or set `reso <- NULL` there to follow the instrument’s recording interval.
+
 If a newly named private file is missing, startup copies the matching older private file when available. This preserves site settings from `00a_edit_settings.Rmd`, study choices from `02a_edit_settings.Rmd` or `02_edit_settings.Rmd`, package options from `03_edit_settings.Rmd`, comparison settings from `04_edit_settings.Rmd` and merge settings from `05_edit_settings.Rmd`. Edit the files under their new names after startup.
 
 ## Package environment

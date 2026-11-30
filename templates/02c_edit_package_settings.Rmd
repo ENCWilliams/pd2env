@@ -7,6 +7,16 @@ Edit and save the private copy of this file in the project root to make your cho
 
 # Optional Settings with Defaults - User Can Edit
 
+## treenetproc processing interval
+
+Leave `reso` at `NULL` to use the instrument’s recording interval from `00a_`. Enter a positive whole number of minutes to choose a different grid. For example, with 15-minute recordings, `reso <- 30` makes Stage `03a_` align displacement and sensor T1 on a 30-minute grid. Raw QA/QC still uses 15 minutes. [treenetproc alignment](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
+
+When called directly, treenetproc defaults to a 10-minute grid. During L1 alignment, it linearly interpolates gaps shorter than `2.1 * reso` minutes. After changing `reso`, rerun `03a_` from alignment and refresh any comparison or merge that uses the new results. The optional merge has its own point spacing, `merge_reso`, in `05a_`.
+
+```{r treenetproc-processing-interval}
+reso <- NULL
+```
+
 ## treenetproc cleaning and season timing
 
 `tol_jump` and `tol_out` are the jump and outlier multipliers. `lowtemp` sets the frost temperature threshold in °C using sensor T1. `frost_thr` scales the outlier threshold during frost.
@@ -47,18 +57,61 @@ review_months <- integer()
 
 The package default of `FALSE` leaves missing readings on the time grid. `03b_` passes this grid to both phase methods. Zero-growth labeling can resume after a gap. Unsmoothed stem-cycle labels can stay missing for the rest of the series.
 
-Set `fill_dendroanalyst_gaps` to `TRUE` to use spline interpolation before the zero-growth and stem-cycle calculations. Review gap lengths in `01c_`, especially across winter or a long outage. The spline can attempt to fill long gaps, but estimated peaks or troughs can change the running maximum, phase boundaries or increment magnitudes. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
+Set `fill_dendroanalyst_gaps` to `TRUE` to estimate missing readings before both phase methods. Choose `"spline"` for cubic spline interpolation (the package default) or `"seasonal"` to use the daily pattern. Review long gaps in `01c_` because estimated peaks and troughs can affect phase boundaries and growth increments. [dendRoAnalyst interpolation](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#dm.na.interpolation)
 
 ```{r dendroanalyst-gap-setting}
 fill_dendroanalyst_gaps <- FALSE
+analyst_gap_method <- "spline"
+```
+
+## dendRoAnalyst phase smoothing
+
+Leave either window at `NULL` to use the observed or gap-filled signal directly. To reduce short-lived phase changes, enter a smoothing window from 1 to 24 hours for that method. Zero growth uses median and mean smoothing, while stem cycles use a smoothing spline. [Zero-growth phases](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#phase.zg) · [Stem-cycle phases](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#phase.sc)
+
+```{r dendroanalyst-smoothing}
+analyst_zg_smoothing_hours <- NULL
+analyst_sc_smoothing_hours <- NULL
+```
+
+## dendRoAnalyst daily drought indices
+
+By default, the zero-growth result includes daily drought indices. Set `analyst_drought_indices` to `FALSE` to skip that table. For sites with different daylight hours or growing seasons, edit the pre-dawn and midday hour pairs and the months used to estimate reference maximum daily shrinkage. The package uses the 99th percentile of eligible daily shrinkage values by default. [Daily drought indices](https://cran.r-project.org/web/packages/dendRoAnalyst/refman/dendRoAnalyst.html#phase.zg)
+
+```{r dendroanalyst-drought-indices}
+analyst_drought_indices <- TRUE
+analyst_predawn_hours <- c(0, 6)
+analyst_midday_hours <- c(10, 16)
+analyst_season_months <- c(5:10)
+analyst_mds_probability <- 0.99
 ```
 
 ## dendrometeR gap filling
 
-With the default `TRUE`, `03c_` uses `fill_gaps()` with the package defaults `Hz = 0.01` and `season = FALSE`. For dendrometeR 1.1.1, a project-local copy converts the sampling interval to numeric hours. Use `FALSE` to skip series with internal gaps. Gap-free series go directly to phase detection.
+With the default `TRUE`, `03c_` uses `fill_gaps()` for series with missing readings. A higher `meter_gap_hz` allows a rougher fitted curve. Set `meter_gap_seasonal` to `TRUE` to also consider models with a daily cycle. For dendrometeR 1.1.1, a project-local copy converts the sampling interval to numeric hours. Set `fill_dendrometer_gaps` to `FALSE` to skip series with internal gaps. Gap-free series go directly to phase detection.
 
 The method is intended for short gaps within a growing season. It has no per-gap cutoff. Across a long outage, estimated peaks and troughs can change the timing and magnitude of growth increments. Check gap lengths in `01c_` and results or errors in `03c_`’s `processing_status.csv`. [dendrometeR gap filling](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#fill_gaps)
 
 ```{r dendrometer-gap-setting}
 fill_dendrometer_gaps <- TRUE
+meter_gap_hz <- 0.01
+meter_gap_seasonal <- FALSE
+```
+
+## dendrometeR stem-cycle phases and statistics
+
+In `phase_def()`, `meter_shape_sensitivity` sets the fraction of a day searched for peaks and troughs. `meter_minmax_dist` specifies their minimum separation as a fraction of a day. `meter_minmax_sd` helps filter unusually small displacement changes between neighboring extrema. The default cutoff is two standard deviations below the mean absolute change between extrema. [Stem-cycle phase detection](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#phase_def)
+
+Choose when a stem-radius increment starts. The default `"max"` requires readings to stay above the previous peak. Use `"min"` for the first crossing or `"mid"` for the midpoint between the two onset times.
+
+```{r dendrometer-phase-settings}
+meter_shape_sensitivity <- 0.6
+meter_minmax_dist <- 0.2
+meter_minmax_sd <- 2
+meter_radial_increase <- "max"
+```
+
+For cycle statistics, `1` uses the unsmoothed readings. A larger whole number sets the rolling mean window in readings before the package calculates phase magnitudes. Phase assignments come from the preceding step. [Cycle statistics](https://cran.r-project.org/web/packages/dendrometeR/refman/dendrometeR.html#cycle_stats)
+
+```{r dendrometer-cycle-statistics}
+meter_cycle_smooth_readings <- 1
 ```

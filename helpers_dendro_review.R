@@ -1,5 +1,5 @@
 # Load matching native records for the overview and treenetproc diagnostics.
-read_dendro_review <- function(id, l1_dir, l2_dir) {
+read_dendro_review <- function(id, l1_dir, l2_dir, reso) {
   l1_path <- file.path(l1_dir, paste0(id, "_L1.rds"))
   l2_path <- file.path(l2_dir, paste0(id, "_L2.rds"))
   if (!file.exists(l1_path)) stop("No saved L1 for ", id, ". Run alignment first.")
@@ -8,8 +8,8 @@ read_dendro_review <- function(id, l1_dir, l2_dir) {
     warning("L1 is newer than saved L2 for ", id, ". Reprocess if L1 changed.")
   }
 
-  l1 <- read_stage_rds(l1_path) |> dplyr::filter(series == id)
-  l2 <- read_stage_rds(l2_path)
+  l1 <- read_stage_rds(l1_path, reso) |> dplyr::filter(series == id)
+  l2 <- read_stage_rds(l2_path, reso)
   if (!identical(unique(as.character(l2$series)), as.character(id)) ||
       !identical(l1$ts, l2$ts) || is.unsorted(l2$ts) || anyDuplicated(l2$ts)) {
     stop("Expected matching, ordered L1 and L2 timestamps for ", id, ". Check the saved stages.")

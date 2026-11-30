@@ -123,6 +123,8 @@ As stages run, they write `<stage>_settings_used.csv` beside their outputs. Thes
 
 For full-record runs, the `03b_` and `03c_` results keep `settings$period` as `NULL` and save the earliest and latest exported timestamps across the selected series in `settings$input_span`. Plots and optional weather summaries use that span.
 
+Each new `03b_` method result records its gap-filling choice, interpolation method and smoothing window. The zero-growth result also records the daily drought-index settings. New `03c_` results record the gap model, peak and trough thresholds, increment-onset rule and cycle-statistic smoothing window.
+
 The optional [03b weather export](../03b_dendRoAnalyst.Rmd#phase-weather) writes `phase_weather.csv` in each available dendRoAnalyst method folder. It records phase boundaries, means and contributing half-hour counts for tower air temperature (°C), vapor pressure deficit (hPa) and relative humidity (%), plus precipitation totals (`precipitation_mm`), coverage (`precipitation_coverage`) and wet boundaries. Rerun the optional section to refresh these files after changing the saved phases or tower data.
 
 The optional [03c precipitation export](../03c_dendrometeR.Rmd#precipitation-context) writes `phase_precipitation_context.rds` in `03_dendrometeR_output/`. It holds the batch settings, series outcomes, timestamped phase observations and a separate table of tower half-hours. Use `interval_start` to look up a measured amount. Rerun the section after changing the saved phases or weather input.

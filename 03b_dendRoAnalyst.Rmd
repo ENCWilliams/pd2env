@@ -36,18 +36,25 @@ source(here("helpers_precleaning.R"))
 source(here("helpers_growth_processing.R"))
 ```
 
-## Load the gap-filling setting {#choose-whether-dendroanalyst-fills-gaps}
+## Load the dendRoAnalyst settings {#choose-whether-dendroanalyst-fills-gaps}
 
-This chunk loads the saved gap-filling choice for both methods. [02c_edit_package_settings.Rmd](02c_edit_package_settings.Rmd)
+Both methods use the saved gap-filling choices. Each has its own smoothing window. The daily drought settings apply to the zero-growth result. [Stage 02c settings](02c_edit_package_settings.Rmd)
 
 ```{r dendroanalyst-gap-setting}
-load_local_settings(settings = c("fill_dendroanalyst_gaps"), filename = "02c_edit_package_settings.Rmd")
+zero_growth_choices <- c("analyst_zg_smoothing_hours", "analyst_drought_indices",
+                         "analyst_predawn_hours", "analyst_midday_hours",
+                         "analyst_season_months", "analyst_mds_probability")
+load_local_settings(settings = c("fill_dendroanalyst_gaps", "analyst_gap_method",
+                                 zero_growth_choices, "analyst_sc_smoothing_hours"),
+                    filename = "02c_edit_package_settings.Rmd")
 ```
 
 ```{r settings-used-here}
 tibble::lst(site_id, precleaned_dir, package_input_dir, errflag_keep,
             project_tz = project_tz_entered, expected_raw_sampling_interval_minutes,
-            process_series, process_period, fill_dendroanalyst_gaps)
+            process_series, process_period, fill_dendroanalyst_gaps, analyst_gap_method,
+            analyst_sc_smoothing_hours)
+mget(zero_growth_choices)
 ```
 
 # Zero-growth and stem-cycle processing
@@ -63,14 +70,19 @@ process_dendroanalyst <- function(x, id, fill_gaps,
   observed <- data.frame(Time = x$ts)
   observed[[id]] <- x$value
   prepared <- call_growth_native(dendRoAnalyst::dm.na.interpolation(observed,
-    resolution = expected_raw_sampling_interval_minutes, fill = fill_gaps))
+    resolution = expected_raw_sampling_interval_minutes, fill = fill_gaps, method = analyst_gap_method))
   if (approach == "zero_growth") {
-    phases <- call_growth_native(dendRoAnalyst::phase.zg(prepared$data, TreeNum = 1))
+    phases <- call_growth_native(dendRoAnalyst::phase.zg(
+      prepared$data, TreeNum = 1, smoothing = analyst_zg_smoothing_hours,
+      drought_indices = analyst_drought_indices, predawn_hours = analyst_predawn_hours,
+      midday_hours = analyst_midday_hours, season_months = analyst_season_months,
+      mds_probability = analyst_mds_probability))
     curve <- tibble::tibble(ts = phases$ZG_phase$TIME,
       value = phases$ZG_phase$GRO, output = "GRO", unit = "mm", kind = "line",
       quantity = growth_quantities[["dendroanalyst_zero_growth"]])
   } else {
-    phases <- call_growth_native(dendRoAnalyst::phase.sc(prepared$data, TreeNum = 1, smoothing = NULL))
+    phases <- call_growth_native(dendRoAnalyst::phase.sc(
+      prepared$data, TreeNum = 1, smoothing = analyst_sc_smoothing_hours))
     increments <- dplyr::filter(phases$SC_cycle, Phases == 3)
     curve <- tibble::tibble(ts = increments$End, value = increments$Magnitude,
       output = "SC_phase_3_magnitude", unit = "mm", kind = "point",
@@ -90,6 +102,7 @@ The project runs the package commands for each selected series and saves the nat
 run <- run_growth_tracks(list(dendroanalyst = process_dendroanalyst),
                          fill_gaps = fill_dendroanalyst_gaps,
                          quantities = growth_quantities["dendroanalyst_zero_growth"])
+run$settings <- c(run$settings, list(analyst_gap_method = analyst_gap_method), mget(zero_growth_choices))
 ```
 
 Run the native stem-cycle method on the same selection. The comparison uses the magnitude and end time of each phase-3 increment.
@@ -102,6 +115,7 @@ stem_run <- run_growth_tracks(
   fill_gaps = fill_dendroanalyst_gaps,
   quantities = growth_quantities["dendroanalyst_stem_cycle"]
 )
+stem_run$settings <- c(stem_run$settings, tibble::lst(analyst_gap_method, analyst_sc_smoothing_hours))
 ```
 
 # Review processing outcomes
@@ -121,8 +135,12 @@ The output folder holds the zero-growth result. Its `stem_cycle/` subfolder hold
 out_dir <- here("03_dendRoAnalyst_output")
 save_growth_run(run, out_dir, value_tables = "growth")
 save_growth_run(stem_run, file.path(out_dir, "stem_cycle"), value_tables = "growth")
-write_stage_settings(out_dir, "03b", list(fill_zero_growth_gaps = run$settings$fill_gaps,
-                                          fill_stem_cycle_gaps = stem_run$settings$fill_gaps),
+write_stage_settings(out_dir, "03b",
+                     c(list(fill_zero_growth_gaps = run$settings$fill_gaps,
+                            zero_growth_gap_method = run$settings$analyst_gap_method,
+                            fill_stem_cycle_gaps = stem_run$settings$fill_gaps,
+                            stem_cycle_gap_method = stem_run$settings$analyst_gap_method),
+                       run$settings[zero_growth_choices], stem_run$settings["analyst_sc_smoothing_hours"]),
                      list(dm.na.interpolation = dendRoAnalyst::dm.na.interpolation,
                           phase.zg = dendRoAnalyst::phase.zg, phase.sc = dendRoAnalyst::phase.sc))
 ```
@@ -278,7 +296,7 @@ if (is.null(analyst_demo_native)) {
 
 ### Gap inspection and optional interpolation
 
-The saved preparation object retains the package's gap information. The second chunk demonstrates native filling on a separate copy using the saved cadence. Review gap lengths and season coverage before running it. Its `assess=FALSE` avoids the package's artificial-gap assessment routine.
+The saved preparation object retains the package's gap information. The second chunk demonstrates the package's default spline filling on a separate copy using the saved cadence. Review gap lengths and season coverage before running it. Its `assess=FALSE` skips the package's artificial-gap assessment routine.
 
 ```{r demo-gap-review, eval=FALSE, fig.width=11, fig.height=7}
 if (!is.null(analyst_demo_native)) {
@@ -335,7 +353,7 @@ if (!is.null(analyst_demo_native)) {
 
 ### Stem-cycle phases
 
-`phase.sc()` is the package's alternative to zero-growth processing. It identifies contraction, recovery and increment phases. The native tables and plot keep this method separate from `phase.zg()`; `04b_` already uses it for the stem-cycle comparison.
+`phase.sc()` identifies contraction, recovery and increment phases. This example shows the unsmoothed result. Stage `04b_` uses the stem-cycle result saved with the smoothing choice from `02c_`.
 
 ```{r demo-stem-cycles, eval=FALSE, fig.width=11, fig.height=7}
 if (!is.null(analyst_demo_native)) {
@@ -351,13 +369,13 @@ if (!is.null(analyst_demo_native)) {
 
 ### Water deficit, event burden and daily drought indices
 
-The saved `phase.zg()` result already contains point-level `ZG_phase`, event-level `ZG_cycle` and daily `ZG_drought` outputs in version 2.0.0. Inspect those native tables without recalculating an index. ABr and daily drought indices use package-specific reference values and seasonal assumptions; they have not been calibrated or scientifically accepted for this site. An older saved object may lack newer fields.
+The saved `phase.zg()` result contains point-level `ZG_phase` and event-level `ZG_cycle` tables. When daily drought indices are enabled, version 2.0.0 also returns `ZG_drought`. Inspect the saved tables directly. ABr and daily drought indices use package-specific reference values and seasonal assumptions that still require site review.
 
 ```{r demo-water-deficit, eval=FALSE, fig.width=11, fig.height=7}
 if (!is.null(analyst_demo_native)) {
   print(head(analyst_demo_native$phases$ZG_phase))
   print(head(analyst_demo_native$phases$ZG_cycle))
-  print(head(analyst_demo_native$phases$ZG_drought))
+  if (!is.null(analyst_demo_native$phases$ZG_drought)) print(head(analyst_demo_native$phases$ZG_drought))
   print(plot(analyst_demo_native$phases, type = "twd"))
 }
 ```

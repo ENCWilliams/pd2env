@@ -134,19 +134,14 @@ The starter values below are defaults or automatic choices. Edit them directly i
 
 Generated outputs use fixed folders defined in `00b_` or the relevant stage. The folder descriptions below show where results will be saved; their locations are not editable settings in this notebook. [Generated folders and contents](../docs/output_folders.md)
 
-## Adjust recording intervals and FLUXNET alignment
+## Set the recording interval and FLUXNET alignment
 
 `expected_raw_sampling_interval_minutes` is the time between point dendrometer readings. Set it to the interval used by your instrument. In `01b_`, this setting determines which timestamps are kept and how coverage and gaps are counted. The grid starts at site-local midnight. The 15-minute default keeps whole-minute readings at minutes `00`, `15`, `30` and `45` of each hour.
 
-`reso` sets treenetproc's processing grid spacing in minutes. Its default follows `expected_raw_sampling_interval_minutes`, so the starter's 15-minute recordings are processed at 15 minutes. This preserves their cadence through cleaning and the saved `03a_` export. To deliberately use another processing grid, replace the setting below with a positive whole number of minutes.
-
-treenetproc itself has a 10-minute default and can build grids at other intervals, such as 15, 30 or 60 minutes. The later environmental merge has its own `merge_reso` setting in `05b_`; it selects existing points without changing the processing grid or averaging values. [Package resolution argument](https://github.com/treenet/treenetproc/blob/master/R/proc_L1.r)
-
-A finer processing grid does not add measured information. During L1 alignment, treenetproc uses linear interpolation for gaps smaller than `2.1 * reso`, so changing `reso` also changes that gap limit. This alignment is separate from optional L2 gap filling. Rerun `03a_` after changing the processing grid, and rerun `04b_` if using the comparison. [Alignment implementation](https://github.com/treenet/treenetproc/blob/master/R/functions_L1.R)
+The treenetproc processing grid follows this recording interval by default. To process on a different grid, set `reso` in the private `02c_edit_package_settings.Rmd`.
 
 ```{r recording-and-alignment-intervals}
 expected_raw_sampling_interval_minutes <- 15
-reso <- expected_raw_sampling_interval_minutes
 ```
 
 The FLUXNET interval anchor pairs a point dendrometer reading with the start or end of a tower interval. `00b_` checks this choice, `03a_` records it in the export metadata and `05b_` uses it for the merge. The provisional default is `"start"`.
@@ -232,7 +227,7 @@ Each notebook from `00b_` through `05b_` also has a `code_folding` setting at th
 - **`01c_qaqc_precleaning.Rmd`** saves reviewed readings from all site series and shows the IDs available for export.
 - **`02b_format_package_inputs.Rmd`** uses the series, dates and package formats saved in your private `02a_edit_data_selection.Rmd`.
 - **`03a_treenetproc.Rmd`** — Use private `02c_edit_package_settings.Rmd`. `tol_jump`, `tol_out`, `lowtemp`, `frost_thr` and `interpol` control L2 cleaning. `grow_seas_tol` sets the threshold for season timing. `plot_l1_diagnostics` controls alignment plots, `review_tree`, `review_year` and `review_months` select cleaning close-ups, and `plot_years` selects the years shown in the optional section at the end of `03a_`.
-- **`03b_dendRoAnalyst.Rmd`** — Use `fill_dendroanalyst_gaps` in private `02c_edit_package_settings.Rmd`. This enables spline interpolation before the zero-growth and stem-cycle calculations. The default is `FALSE`.
-- **`03c_dendrometeR.Rmd`** — `fill_dendrometer_gaps` in private `02c_edit_package_settings.Rmd` defaults to `TRUE`. Gapped series go through `fill_gaps()` with native defaults before stem-cycle phase detection.
+- **`03b_dendRoAnalyst.Rmd`** — In private `02c_edit_package_settings.Rmd`, choose whether and how to fill gaps, smoothing for each phase method, and settings for daily drought indices. Gap filling and phase smoothing default to off.
+- **`03c_dendrometeR.Rmd`** — In private `02c_edit_package_settings.Rmd`, choose gap filling, thresholds for detecting peaks and troughs, the onset of stem-radius increments and smoothing for cycle statistics. Gap filling defaults to on.
 - **`04b_compare_growth.Rmd`** — `stem_cycle_zoom_period` in private `04a_edit_comparison_settings.Rmd` selects the dates shown in the stem-cycle close-up.
 - **`05b_merge_environmental_data.Rmd`** — Use private `05a_edit_merge_settings.Rmd`. `merge_reso` sets the spacing between dendrometer points in minutes, `fluxnet_columns` selects the tower columns to keep, and `merge_period` selects the dates to merge.

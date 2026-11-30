@@ -48,11 +48,16 @@ project_timezone_name <- function(setting, minutes) {
   register_fixed_timezone(minutes)
 }
 
-validate_time_alignment <- function(reso, anchor) {
+treenetproc_resolution <- function(reso, recording_interval) {
+  if (is.null(reso)) return(recording_interval)
   if (!is.numeric(reso) || length(reso) != 1L || is.na(reso) ||
       !is.finite(reso) || reso <= 0 || reso != floor(reso)) {
-    stop("reso must be one positive whole number of minutes.", call. = FALSE)
+    stop("In 02c_edit_package_settings.Rmd, set reso to NULL or one positive whole number of minutes.", call. = FALSE)
   }
+  reso
+}
+
+validate_fluxnet_anchor <- function(anchor) {
   if (!is.character(anchor) || length(anchor) != 1L || is.na(anchor) ||
       !anchor %in% c("start", "end")) {
     stop("fluxnet_interval_anchor must be 'start' or 'end'.", call. = FALSE)

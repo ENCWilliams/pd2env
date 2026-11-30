@@ -29,13 +29,18 @@ load_local_settings <- function(settings = NULL, envir = parent.frame(),
   local_settings <- new.env(parent = envir)
   source_rmd_chunks(here::here("templates", filename),
                     envir = local_settings)
+  history <- get0("stage_setting_history", envir = envir)
+  # Older private files kept reso in 00a. An explicit 02c choice takes precedence.
+  if (filename == "02c_edit_package_settings.Rmd" && !is.null(history$legacy_site_reso)) {
+    local_settings$reso <- history$legacy_site_reso
+  }
   source_rmd_chunks(path, envir = local_settings)
   values <- as.list(local_settings)
   if (!is.null(settings)) {
     values <- values[intersect(settings, names(values))]
   }
-  history <- get0("stage_setting_history", envir = envir)
   if (!is.null(history)) {
+    if (filename == "00a_edit_site_settings.Rmd") history$legacy_site_reso <- local_settings$reso
     history$loads <- append(history$loads, list(setting_rows(filename, values)))
   }
   list2env(values, envir = envir)
@@ -71,7 +76,7 @@ write_stage_settings <- function(directory, stage, resolved = list(), methods = 
 }
 
 # Reject saved treenetproc data with a different timezone or cadence.
-read_stage_rds <- function(path) {
+read_stage_rds <- function(path, reso) {
   x <- readRDS(path)
   if (!("ts" %in% names(x))) {
     stop("read_stage_rds(): no 'ts' column in ", basename(path))

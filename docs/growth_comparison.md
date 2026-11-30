@@ -34,8 +34,8 @@ An input block is not evidence that a native function rejected the data. Declare
 | Track | Native commands | Quantity shown |
 |---|---|---|
 | treenetproc | `proc_L1()`, `proc_dendro_L2()` | `gro_yr`, cumulative growth within the calendar year, in micrometers |
-| dendRoAnalyst, zero-growth | `dm.na.interpolation()`, `phase.zg()` without smoothing | `ZG_phase$GRO`, a running-maximum line on the selected input's baseline, in millimeters |
-| dendRoAnalyst, stem-cycle | `dm.na.interpolation()`, `phase.sc()` without smoothing | Phase-3 `SC_cycle$Magnitude` at `End`, per-phase increments in millimeters |
+| dendRoAnalyst, zero-growth | `dm.na.interpolation()`, `phase.zg()` with optional smoothing | `ZG_phase$GRO`, a running-maximum line on the selected input's baseline, in millimeters |
+| dendRoAnalyst, stem-cycle | `dm.na.interpolation()`, `phase.sc()` with optional smoothing | Phase-3 `SC_cycle$Magnitude` at `End`, per-phase increments in millimeters |
 | dendrometeR | Optional `fill_gaps()`, then `phase_def()` and `cycle_stats()` | Phase-3 `magnitude`, per-phase stem-radius increments in micrometers |
 
 Across January 1, treenetproc carries the running maximum forward while starting a new annual growth total. DendRoAnalyst's zero-growth line retains its input baseline throughout the period. Follow cleaned displacement, running maximum, annual growth and tree water deficit for a single series in the [reviewed treenetproc history](../03a_treenetproc.Rmd#read-the-reviewed-history-across-years).
@@ -48,7 +48,9 @@ Both treenetproc curves use the reviewed L2 for each successful series in `revie
 
 The treenetproc route passes the observed timestamps from its input directly to native L1 alignment on the `reso` grid. For newly processed inputs, `01b_` has already removed observations outside the configured raw cadence. Missing readings can still leave gaps. The other comparison adapters retain their configured raw-grid checks.
 
-Choose gap filling for `03b_` and `03c_` in the private `02c_edit_package_settings.Rmd`. `03b_` defaults to `FALSE`. `03c_` defaults to `TRUE`. With dendrometeR 1.1.1, a project-local copy of `fill_gaps()` converts the sampling interval to numeric hours before calculating readings per day. `04b_` keeps each source’s settings, including the gap-filling function recorded by `03c_` for new runs. In `03a_`, treenetproc uses native L1 alignment and defaults to native L2 gap filling (`interpol = NULL`). The reviewed L2 flags identify filled readings. [CRAN error log](https://www.stats.ox.ac.uk/pub/bdr/donttest/dendrometeR.out)
+Choose gap filling and phase settings in the private `02c_edit_package_settings.Rmd`. By default, `03b_` leaves gaps unfilled and uses both phase methods without smoothing. Stage `03c_` fills gaps and uses the native phase-detection and cycle-statistic defaults. When comparing increments, check the saved smoothing windows, peak and trough thresholds, and increment-onset rule. [Stage 02c starter](../templates/02c_edit_package_settings.Rmd)
+
+With dendrometeR 1.1.1, a project-local copy of `fill_gaps()` converts the sampling interval to numeric hours before calculating readings per day. `04b_` keeps each source’s settings, including the gap-filling function recorded by `03c_` for new runs. In `03a_`, treenetproc uses native L1 alignment and defaults to native L2 gap filling (`interpol = NULL`). The reviewed L2 flags identify filled readings. [CRAN error log](https://www.stats.ox.ac.uk/pub/bdr/donttest/dendrometeR.out)
 
 In dendrometeR 1.1.1 under R 4.5.2, `phase_def()` can also raise a logical-coercion error when multiple candidate maxima reach an internal scalar condition. This occurred on regular, gap-free inputs and is recorded as `native_error`. Support for the affected inputs remains unresolved; retain the native error rather than changing detection parameters solely to avoid it or patching package code.
 
