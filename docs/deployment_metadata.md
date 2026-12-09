@@ -71,22 +71,19 @@ The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `
 ### Download identity and file selection (01a)
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":8,"wrappingWidth":215,"nodeSpacing":18,"rankSpacing":18,"padding":12,"curve":"linear"}}}%%
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":12,"wrappingWidth":450,"nodeSpacing":18,"rankSpacing":21,"padding":10,"curve":"linear"}}}%%
 flowchart TD
-    accTitle: How 01a verifies downloads and resolves file choices
-    inventory["01a_ Inventory exports and supporting records<br/>Identify sensors in deployment metadata"] --> direct["Match ordered readings to the download record<br/>Check the sensor header and connection tag"]
-    direct --> compare["Check same-date exports for copies or ordered containment<br/>For unconfirmed identities, compare histories with confirmed exports for that sensor on other dates"]
-    compare --> pending{"Which in-scope decision<br/>is still open?"}
-    pending -->|Sensor label| label["Check the proposed sensor against its histories<br/>Record the supported label, exclude, or defer"]
-    pending -->|Whole export| pair["Compare readings, lost timestamps, matching runs,<br/>headers and tags. Keep one file, exclude all, or defer."]
-    label --> check["Reassess recorded decisions<br/>Keep the manifest empty while cases are open"]
-    pair --> check
-    check --> pending
-    pending -->|None| save["Complete the 01b_ manifest<br/>Preserve the original downloads"]
-    class pending decision
-    class save output
-    classDef output fill:#D0E8D3,stroke:#375E44,stroke-width:1.5px,color:#143C25
-    classDef decision fill:#F4F7EA,stroke:#597449,stroke-width:1.5px,color:#253E26
+    accTitle: 01a · Verify and select downloads
+    evidence["Check download records, same-date files and sensor histories"] --> open{"Open case?"}
+    open -->|Filename sensor| sensor["Check this file’s sensor number<br/>Approve it or exclude the file"]
+    open -->|Same-date files| group["Compare readings and lost coverage<br/>Keep one file or exclude the group"]
+    sensor --> choice{"Save?"}
+    group --> choice
+    choice -->|0 · Defer| open
+    choice -->|Confirm| review["Save the decision and update the menu"]
+    review --> open
+    open -->|None| save["Complete the<br/>01b manifest"]:::out
+    classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
 Clear selections can be copied while other cases are open. The manifest stays empty until all required decisions are settled.
