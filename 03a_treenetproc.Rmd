@@ -367,7 +367,7 @@ This section applies the edits you record in the correction CSV and saves the re
 
 ## Choose a correction
 
-Use the [visual review](#visual-review) to evaluate a suspected problem. Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
+Use the [visual review](#visual-review) to evaluate a suspected problem. If you have field notes, check whether a sudden displacement change coincided with recorded handling or repositioning of the point dendrometer before choosing a correction. Applying a correction recalculates the running maximum, growth, and TWD. A lasting offset changes every later value.
 
 | Finding | Action |
 |---|---|

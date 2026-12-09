@@ -365,7 +365,7 @@ if (nrow(temperature_pairs)) {
 }
 ```
 
-The scatterplot shows each complete half-hour pair. Points above the diagonal indicate a warmer sensor. Each panel reports its number of pairs. Differences can reflect measurement height, exposure or location. Check the tower file’s variable metadata for its measurement height.
+The scatterplot shows each complete half-hour pair. Points above the diagonal indicate a warmer sensor. Each panel reports its number of pairs. Differences can reflect measurement height, exposure or location. If available, consult the tower product’s `BIFVARINFO_HH` file for the units and any reported measurement height of the air temperature series used here.
 
 ```{r scatterplot-sensor-and-tower-temperature, eval=FALSE, fig.width=12, fig.height=9}
 if (nrow(temperature_pairs)) {
