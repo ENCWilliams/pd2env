@@ -19,7 +19,7 @@ Keep your site’s inputs in the Git-ignored `data/` folder or outside the proje
 
 When you share the project on GitHub, your data, private settings, correction records, and results stay on your computer. The repository includes starter files in `templates/` so others can set up the workflow for their own sites.
 
-| Input | Source | When needed | Purpose and format | Used by |
+| Input | Source | Required vs optional | Purpose and format | Used by |
 |---|---|---|---|---|
 | `data_<SN>_YYYY_MM_DD.csv` | Original TOMST Lolly export | Required | Eight-digit serial number and download date, with an optional numeric suffix. Headerless, semicolon-delimited fields in order: index, UTC timestamp, time-zone code, T1, T2, T3, displacement, sensor code, error flag. Displacement is in µm and T1 in °C. | `01a_`–`01c_`, then all three packages |
 | `command_*` and `binary_*` | TOMST download records | Optional, important for identity QC | `01a_` can match ordered readings to a download block and its sensor identifiers. Missing evidence can leave an export unconfirmed. Conflicting evidence affecting selection requires review. | `01a_` |
