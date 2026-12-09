@@ -2,7 +2,7 @@
 
 pd2env is a configurable analytical workflow for quality control and processing of TOMST point dendrometer data and integration with co-located environmental observations, with the goal of reproducible data processing.
 
-The main workflow ends in `04_`, which compares saved zero-growth and stem-cycle results from three independent package routes. An optional `05b_` stage joins reviewed treenetproc data to environmental observations. 
+The main workflow ends in `04_`, which compares saved zero-growth and stem-cycle results from three independent package routes. An optional `05b_` stage joins reviewed `treenetproc` data to environmental observations. 
 
 ## Start here
 
