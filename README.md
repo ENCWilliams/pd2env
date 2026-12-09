@@ -57,38 +57,38 @@ Repeat these commands for each new copy you download, or if an update to your ex
 
 Python is needed if you use the optional FLUXNET weather views in `01c_`, `03b_`, or `03c_`, or run the environmental merge in `05b_`. See the [project setup guide](docs/project_setup.md#external-tools) for details.
 
-## Shared stages
+## Using the pd2env stages
+
+### How pd2env prepares the package inputs
+
+After site setup in `00a_` and `00b_`, stages `01a_`–`01c_` turn the original TOMST downloads into reviewed readings for each tree and organ. In `02a_`, you choose the series, dates, and package formats. `02b_` then uses those same reviewed readings to create a separate input for each selected package.
 
 | Notebook | Purpose |
 |---|---|
-| [01a Resolve downloads](01a_resolve_same_date_duplicates.Rmd) | Check sensor identities and resolve which downloads to keep when files share a sensor and download date. |
+| [01a Resolve downloads](01a_resolve_same_date_duplicates.Rmd) | Check sensor identities and decide which downloads to keep when files share a sensor and download date. |
 | [01b Merge histories](01b_merge_full_series.Rmd) | Combine readings from each sensor’s downloads and use deployment dates to assign them to the tree and organ measured. |
-| [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Review displacement, temperature, error flags, and gaps across the site. Save the reviewed readings for each series across its full record. |
-| [02a Edit data selection](templates/02a_edit_data_selection.Rmd) | In your private copy, choose which series, dates, and package formats to export. |
+| [01c QA/QC and preclean](01c_qaqc_precleaning.Rmd) | Review displacement, temperature, error flags, and gaps across the site. Save each reviewed series across its full record. |
+| [02a Edit data selection](templates/02a_edit_data_selection.Rmd) | Choose which series, dates, and package formats to export. |
 | [02b Format package inputs](02b_format_package_inputs.Rmd) | Export the selected readings in the format each chosen package needs. Stop here if you only need the input files. |
-| [02c Edit package settings](templates/02c_edit_package_settings.Rmd) | Before running a package notebook, review its processing and plot settings in your private copy. Save any changes. |
+| [02c Edit package settings](templates/02c_edit_package_settings.Rmd) | If you plan to run a package, review its processing and plot settings and save any changes. |
 
-The `02a_` and `02c_` links show the public starter templates. Edit the copies in your main project folder.
+The `02a_` and `02c_` links show the public starter templates. Edit and save the private copies in your main project folder. Each stage creates its output folders as needed. See [generated folders and their contents](docs/output_folders.md).
 
-Each stage creates its output folders as needed. See [generated folders and their contents](docs/output_folders.md).
+### Choose what to run next
 
-## Choose what to run next
-
-After reviewing all series in `01c_`, choose your series, dates, and package formats in your private `02a_edit_data_selection.Rmd`. Run `02b_` to export the inputs. You can stop after the export or run one or more of the three package routes.
-
-To use `04_`, select all three formats in `02a_`, enter a shared start and end date, and run all three packages on the selected series. `04_` compares `treenetproc` with `dendRoAnalyst` for zero growth and `dendRoAnalyst` with `dendrometeR` for stem cycles.
-
-Before running a package notebook, review the processing and plot settings in your private `02c_edit_package_settings.Rmd`. By default, pd2env enables each package’s own gap-filling method. If your study spans two growing seasons and the intervening winter, check the gaps in `01c_`. The `dendrometeR` method is designed for short gaps within one growing season.
+You can run any of the three package notebooks independently. For the `04_` comparison, select all three package formats and a common start and end date in `02a_`, then run `02b_` and all three package notebooks. For the optional environmental merge, you need the reviewed `03a_` export and a half-hourly FLUXNET file.
 
 | Route | Notebook and result |
 |---|---|
-| `treenetproc` | [03a](03a_treenetproc.Rmd) aligns and cleans readings at the instrument’s recording interval by default. Review the results and apply any manual corrections. The [reviewed history plot](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows how the package tracks growth across January 1. |
+| `treenetproc` | [03a](03a_treenetproc.Rmd) aligns and cleans readings at the instrument’s recording interval by default. Review the results and apply any manual corrections before export. The [reviewed history plot](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows how the package tracks growth across January 1. |
 | `dendRoAnalyst` | [03b](03b_dendRoAnalyst.Rmd) uses spline interpolation by default before running its zero-growth and stem-cycle analyses. It saves the results of both. |
 | `dendrometeR` | [03c](03c_dendrometeR.Rmd) identifies stem-cycle phases and saves the phases and cycle statistics. |
-| Final method comparison | [04 Compare growth](04_compare_growth.Rmd) uses the saved results from all three `03_` notebooks to produce comparison tables and figures. |
-| Optional environmental merge | Run `03a_` through export, review your private [05a merge settings](templates/05a_edit_merge_settings.Rmd), then run [05b Merge environmental data](05b_merge_environmental_data.Rmd) to join the reviewed readings to FLUXNET data. |
+| Final method comparison | [04 Compare growth](04_compare_growth.Rmd) compares `treenetproc` with `dendRoAnalyst` for zero growth and `dendRoAnalyst` with `dendrometeR` for stem cycles. It produces tables and figures from the saved package results. |
+| Optional environmental merge | After `03a_` finishes exporting, review your private [05a merge settings](templates/05a_edit_merge_settings.Rmd). Run [05b Merge environmental data](05b_merge_environmental_data.Rmd) to join the reviewed readings to the tower observations. |
 
-Each package notebook ends with optional analyses and demonstrations that **Knit** skips. Run individual chunks in RStudio for [treenetproc growing-season estimates and figures](03a_treenetproc.Rmd#optional-analyses), [dendRoAnalyst weather summaries for each phase](03b_dendRoAnalyst.Rmd#phase-weather), or [tower precipitation alongside dendrometeR readings](03c_dendrometeR.Rmd#precipitation-context).
+By default, pd2env enables each package’s own gap-filling method. If your study spans two growing seasons and the intervening winter, review the gaps in `01c_` before choosing your study dates. The `dendrometeR` method is designed for short gaps within one growing season.
+
+Each package notebook ends with optional analyses and demonstrations that **Knit** skips. Run individual chunks in RStudio for `treenetproc` [growing-season estimates and figures](03a_treenetproc.Rmd#optional-analyses), `dendRoAnalyst` [weather summaries for each phase](03b_dendRoAnalyst.Rmd#phase-weather), or [tower precipitation alongside the readings](03c_dendrometeR.Rmd#precipitation-context) in `dendrometeR`.
 
 For the optional merge, `merge_reso` selects existing dendrometer readings on the hour and half-hour by default (`30` minutes), or only on the hour (`60` minutes). The merge copies those values directly and preserves the full-resolution `03a_` export. See [merge inputs and alignment](05b_merge_environmental_data.Rmd#inputs-and-alignment).
 
