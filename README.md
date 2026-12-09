@@ -35,11 +35,10 @@ When you share the project on GitHub, your data, private settings, correction re
 
 ### Running the notebooks in RStudio
 
-Each processing notebook opens with RStudio instructions. Choose **Knit** to run it in a fresh R session and save an HTML report, or **Run All** to work in your current session. Use the green arrow to run an individual review or decision chunk. In the HTML report, choose **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
+Each stage opens with instructions for running it in RStudio. In `00b_` through `05b_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen a saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
 
 For existing projects, see [adding downloads](docs/precleaned_data.md#later-downloads) and [what to rerun after changes](docs/precleaned_data.md#reruns).
 
-Each stage opens with instructions for running it in RStudio. In `00b_` through `05b_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen a saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
 
 ## R package environment
 
