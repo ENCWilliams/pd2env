@@ -20,7 +20,10 @@ Keep one deployment CSV per site. Add a row whenever a point dendrometer is inst
 | `install_date` | Required. Enter the actual installation date for that sensor on that tree. |
 | `removal_date` | Enter the actual removal or move date for an ended deployment. Leave ongoing deployments blank. |
 | `use_from` | Optional later start for a reviewed settling-in or bad-data period. |
-| `dbh`, `dbh_date` | Supply both or leave both blank. Use one unit per run, set by `dbh_unit` (default cm). The dated reference is retained for downstream analysis. |
+| `dbh` | Optional. Enter a positive, finite diameter at breast height and supply its measurement date in `dbh_date`, or leave both fields blank. Use one unit per run, set by `dbh_unit` in `00a_` (default cm). |
+| `dbh_date` | Enter the date the diameter was measured. Rows for the same tree and measurement date must have the same DBH value. The workflow retains the dated measurement for downstream analysis. |
+
+### What `00b_` checks
 
 When `00b_` reads the deployment CSV, it checks required values, deployment dates, and the dates when readings become usable. It stops if one sensor has overlapping deployments or if two sensors are assigned to the same tree and organ on the same date. The message lists the affected rows, sensor serial numbers, and a date when the deployments overlap. Row 1 is the first row after the header.
 
@@ -28,8 +31,6 @@ If `00b_` reports an overlap, check what happened in the field:
 
 - **An instrument was moved or replaced.** Check the removal date on the old row and the installation date on the new row. Correct either date if it differs from the field record.
 - **Two instruments were measuring different positions at the same time.** Give each position its own `organ` label. For example, if two point dendrometers measured different branches of the same tree, use `branch - east` and `branch - west`.
-
-If you supply a diameter at breast height (`dbh`), enter a positive value and its measurement date (`dbh_date`). Rows for the same tree and measurement date must have the same DBH value.
 
 ## Date boundaries and `use_from`
 
