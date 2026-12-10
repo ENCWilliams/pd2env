@@ -80,12 +80,10 @@ The series ID combines a filename-safe version of `tree_id` with a code for the 
 
 ### Choose series for an analysis
 
-`01c_` saves all reviewed series for the site and lists their IDs. In your private `02a_edit_data_selection.Rmd`, set `process_series` to the IDs you want to analyze, such as `c("tree_01t", "tree_07t")`. Leave `process_series` as `NULL` to include every reviewed series. `02b_` exports the selected series for the dates and package formats you choose in `02a_`. [Package-input selection](precleaned_data.md#package-formatting)
+After `01c_`, set `process_series` in your private `02a_edit_data_selection.Rmd` to the series IDs you want to analyze (or leave it `NULL` for all reviewed series), then run `02b_` to export your selection. [Package-input selection](precleaned_data.md#package-formatting)
 
-Where you start depends on what changed:
+If you add or update a deployment, rerun `00b_` through `01c_` before exporting again. [What to rerun after changes](precleaned_data.md#reruns)
 
-- **You added or updated a deployment.** Rerun `00b_` through `01c_` so the reviewed series reflect the updated deployment record. Then check your selections in `02a_`, run `02b_`, and rerun any package routes that use the updated readings.
-- **You changed only the series, dates, or package formats for your analysis.** Save your choices in `02a_` and start again at `02b_`.
 ## TOMST download layout
 
 `01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit point dendrometer serial number, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
