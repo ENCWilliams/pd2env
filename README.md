@@ -29,6 +29,8 @@ When you share the project on GitHub, your data, private settings, correction re
 | Site deployment CSV from field records | Required from `01b_`. Optional if you are only inspecting downloads in `01a_`. | A private copy of the [deployment CSV template](templates/deployment_metadata.csv), with one row per physical deployment linking a sensor to a tree, organ, and dates. |
 | Half-hourly AmeriFlux/FLUXNET tower CSV | Optional through `04_`. Required for the weather views in `01c_`, `03b_`, and `03c_`, and for the `05b_` merge. | The co-located tower file, typically `*_FLUXMET_HH_*.csv`. Set `fluxnet_input_file` in `00a_` to its path, including the filename. Keep `TIMESTAMP_START` and `TIMESTAMP_END` in `YYYYMMDDHHMM` format for unique, increasing half-hour intervals in fixed local standard time. |
 
+**Lolly software versions.** pd2env was developed using point dendrometer downloads from Old Lolly, TOMST’s original Windows application. Compatibility with downloads from the newer TOMST Lolly application has yet to be verified. As of December 9, 2026, TOMST lists Old Lolly as unsupported and says it will be incompatible with the datalogger firmware planned for early 2027. [TOMST software notice](https://tomst.com/software/)
+
 **TOMST measurement format.** The original CSV format has no header. Its nine semicolon-delimited fields, in order, are index, UTC timestamp, time-zone code, T1, T2, T3, displacement, sensor code, and error flag. Displacement is in micrometers (µm) and T1 is in degrees Celsius (°C).
 
 **Deployment CSV fields.** Keep all eight headers, even when optional values are missing. Dates default to `YYYY-MM-DD`. For optional values, leave the cell blank or enter `NA`.
