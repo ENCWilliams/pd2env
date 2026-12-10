@@ -1,26 +1,28 @@
 # Deployment metadata
 
-A deployment links one point dendrometer to one tree and organ for a dated interval. Each run uses one site. In `00a_edit_site_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Load and check settings](../00b_load_and_check_settings.Rmd)
+The term deployment is used to describe the installation of one point dendrometer on one tree and organ for an interval of time. Each run of this code handles one site, but TOMST point dendrometer downloads typically contain the full history of the device, so if a specific instrument is moved from one tree to another or one site to another, the raw data file contains readings from both deployments. In `00a_edit_site_settings.Rmd`, set `site_id` and point `deployment_metadata_file` at the site's private CSV. [Load and check settings](../00b_load_and_check_settings.Rmd)
 
-Keep this CSV as a running record of all deployments at the site, including trees outside the current study. Add or close deployment rows as instruments are installed, moved, replaced or removed. Choose study streams with `process_series` in `02a_`.
+Keep one deployment CSV per site. Add a row whenever a point dendrometer is installed, and enter its `removal_date` when the deployment ends. For a move or replacement, retain the completed row and add a new row for the new deployment. If the instrument moves to another site, record the new deployment in that site’s CSV. To analyze only some of the recorded series in the deployment CSV, select them with `process_series` in `02a_`.
 
 ## CSV contract
 
-Use one row per physical deployment. Set `deployment_column_map` to match existing column names and `deployment_date_format` to the file's date format. Keep all eight mapped headers. Optional values may be blank or `NA`. You can add columns for reference. Including them in processing or outputs requires a code change. `site_id` supplies the site identity for all rows. [Header-only CSV template](../templates/deployment_metadata.csv)
+- Use one row per physical deployment of a point dendrometer on a tree and organ. The `site_id` setting in `00a_` applies to every row. If you download readings while the instrument is still on the same tree and organ, keep using the existing deployment row.
+- Keep all eight column headers in the [deployment CSV template](../templates/deployment_metadata.csv). If your CSV uses different header names, you can set `deployment_column_map` in `00a_` to match them. It defaults to the header names provided in the template.
+- Enter dates as `YYYY-MM-DD`, or set `deployment_date_format` in `00a_` to match the format in your CSV.
+- Leave optional values blank or enter `NA`.
+- You can add columns for your own reference, such as `species` or `notes`. The workflow reads only the eight mapped columns, so extra columns do not affect processing. Using them in calculations or including them in output tables requires a code change.
 
 | Field | Value |
 |---|---|
 | `sensor_sn` | Required. Store the point dendrometer serial number as text to preserve leading zeros. |
 | `tree_id` | Required. Identifies the tree within this site. |
-| `organ` | Required. Identifies the measured part, such as `trunk`, `branch`, `branch - lower` or `branch - upper`. |
-| `install_date` | Required. Enter the actual installation date. |
+| `organ` | Required. Identifies the measured part, such as `trunk`, `branch`, `branch - lower`, `root`, etc. |
+| `install_date` | Required. Enter the actual installation date for that sensor on that tree. |
 | `removal_date` | Enter the actual removal or move date for an ended deployment. Leave ongoing deployments blank. |
-| `use_from` | Optional later start for a reviewed settling or bad-data period. |
+| `use_from` | Optional later start for a reviewed settling-in or bad-data period. |
 | `dbh`, `dbh_date` | Supply both or leave both blank. Use one unit per run, set by `dbh_unit` (default cm). The dated reference is retained for downstream analysis. |
 
-Keep all headers, including those for optional values. Close the old row and create a new one when a point dendrometer moves. Use the destination site's CSV for a move between sites. Ordinary downloads leave deployment rows unchanged.
-
-When `00b_` reads the CSV, it stops if a sensor has overlapping deployments or if two sensors overlap on the same tree and organ. The message identifies the data rows (counting from 1 after the header), sensor serial numbers and an overlapping date. Correct the dates for a move or replacement. For simultaneous measurements at different positions, distinguish the positions in the `organ` column. The loader also checks required values, dates and cutoffs. Each supplied DBH must be positive, paired with a date and consistent for that tree and measurement date.
+When `00b_` reads the CSV, it stops if a sensor has overlapping deployments or if two sensors overlap on the same tree and organ. The message identifies the data rows (counting from 1 after the header), sensor serial numbers and an overlapping date. Correct the dates for a move or replacement. For simultaneous measurements at different positions, distinguish the positions in the `organ` column. (If two point dendrometers measure different branches of the same tree at the same time, identify each branch in the organ column, for example branch - east and branch - west.) The loader also checks required values, dates and cutoffs. Each supplied DBH must be positive, paired with a date and consistent for that tree and measurement date.
 
 ## Date boundaries and `use_from`
 
