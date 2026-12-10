@@ -80,8 +80,8 @@ The series ID combines a filename-safe version of `tree_id` with a code for the 
 
 ### Choose series for an analysis
 
-After `01c_`, set `process_series` in your private `02a_edit_data_selection.Rmd` to the series IDs you want to analyze (or leave it `NULL` for all reviewed series), then run `02b_` to export your selection. [Package-input selection](precleaned_data.md#package-formatting)
+After `01c_`, set `process_series` in your private `02a_edit_data_selection.Rmd` to the series IDs you want to analyze (or leave it `NULL` for all reviewed series), then run `02b_` to export your selection. [Package-input selection](precleaned_data_and_package_inputs.md#package-formatting)
 
-If you add or update a deployment, rerun `00b_` through `01c_` before exporting again. [What to rerun after changes](precleaned_data.md#reruns)
+If you add or update a deployment, rerun `00b_` through `01c_` before exporting again. [What to rerun after changes](precleaned_data_and_package_inputs.md#reruns)
 
 To trace a reading from its download to its assigned tree and organ, see the [guide to output folders and reports](output_folders.md).

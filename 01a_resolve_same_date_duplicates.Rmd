@@ -94,7 +94,7 @@ The code in this stage does the following:
 
 ![Stage 01a verifies download identity and selects files for the completed 01b manifest.](guides/figures/01a_download_identity.png)
 
-[Mermaid source for the decision diagram](guides/workflow.md#verify-download-identity-and-select-exports)
+[Mermaid source for the decision diagram](guides/workflow_diagrams.md#verify-download-identity-and-select-exports)
 
 </details>
 

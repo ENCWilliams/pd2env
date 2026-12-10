@@ -483,7 +483,7 @@ Carry each selected reading into deployment assignment. Carry only the sensor an
 
 ![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](guides/figures/01b_reconcile_downloads.png)
 
-The [workflow diagram source](guides/workflow.md#reconcile-readings-and-assign-deployments) shows how the starting file and gap checks feed deployment assignment. The figure above predates this change.
+The [workflow diagram source](guides/workflow_diagrams.md#reconcile-readings-and-assign-deployments) shows how the starting file and gap checks feed deployment assignment. The figure above predates this change.
 
 ```{r merge}
 if (!nrow(eligible_versions)) {

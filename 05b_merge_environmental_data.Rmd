@@ -47,7 +47,7 @@ FLUXNET retains its half-hourly rows at either merge setting, so the combined ta
 
 ![Stage 05b joins a reviewed noon point to the preceding or following FLUXNET half-hour according to the interval anchor.](guides/figures/05b_environmental_merge.png)
 
-[Editable Mermaid diagram](guides/workflow.md#align-reviewed-points-with-fluxnet-intervals)
+[Editable Mermaid diagram](guides/workflow_diagrams.md#align-reviewed-points-with-fluxnet-intervals)
 
 ```{r merge-resolution}
 validate_merge_resolution(merge_reso)

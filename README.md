@@ -46,7 +46,7 @@ When you share the project on GitHub, your data, private settings, correction re
 
 Each stage opens with instructions for running it in RStudio. In `00b_` through `05b_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen a saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
 
-For existing projects, see [adding downloads](guides/precleaned_data.md#later-downloads) and [what to rerun after changes](guides/precleaned_data.md#reruns).
+For existing projects, see [adding downloads](guides/precleaned_data_and_package_inputs.md#later-downloads) and [what to rerun after changes](guides/precleaned_data_and_package_inputs.md#reruns).
 
 
 ## R package environment
@@ -103,7 +103,7 @@ For the optional merge, `merge_reso` selects existing dendrometer readings on th
 
 ## Reference
 
-[Setup and maintenance](guides/project_setup.md) · [Workflow diagrams](guides/workflow.md) · [Generated folders and contents](guides/output_folders.md) · [Deployments and reconciliation](guides/deployment_metadata.md) · [Reviewed readings and export formats](guides/precleaned_data.md) · [Native growth outputs](guides/growth_comparison.md)
+[Setup and maintenance](guides/project_setup.md) · [Workflow diagrams](guides/workflow_diagrams.md) · [Generated folders and contents](guides/output_folders.md) · [Deployments and reconciliation](guides/deployment_metadata.md) · [Reviewed readings and export formats](guides/precleaned_data_and_package_inputs.md) · [Native growth outputs](guides/growth_comparison.md)
 
 ## License and reuse
 

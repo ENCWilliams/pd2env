@@ -1,4 +1,4 @@
-# Shared precleaned data
+# Precleaned data and package inputs
 
 `01c_` reviews the files listed in the `01b_` series manifest and [saves the full histories of all reviewed series](../01c_qaqc_precleaning.Rmd#save-all-reviewed-series). Then choose the study series, dates and package formats in `02a_`. `02b_` applies those choices at export.
 

@@ -145,7 +145,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-By default, the saved readings have error flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower precipitation strip between the traces. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](figures/01c_precleaning_decisions.png) · [Precleaned data files](precleaned_data.md)
+By default, the saved readings have error flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower precipitation strip between the traces. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](figures/01c_precleaning_decisions.png) · [Precleaned data files](precleaned_data_and_package_inputs.md)
 
 ## Choose the study series and dates
 
@@ -178,7 +178,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-The dendrometeR export reports grid incompatibilities by series. For the final comparison, run all three packages on the same selection. [02b_package_input_split.png](figures/02b_package_input_split.png) · [Package-input formats](precleaned_data.md#package-formatting)
+The dendrometeR export reports grid incompatibilities by series. For the final comparison, run all three packages on the same selection. [02b_package_input_split.png](figures/02b_package_input_split.png) · [Package-input formats](precleaned_data_and_package_inputs.md#package-formatting)
 
 ## Choose the package settings
 

@@ -13,7 +13,7 @@ This stage is where you customize settings that are specific to your project, si
 
 Click **Save** when you finish editing this file, but you can skip both **Knit** and **Run All** here. Open and run `00b_load_and_check_settings.Rmd` to check the saved values before processing. Each later stage also loads and checks them when run from the top.
 
-If you change a setting or input after processing data, use the rerun guide to find the stage to restart. [Which stages to rerun](../guides/precleaned_data.md#reruns)
+If you change a setting or input after processing data, use the rerun guide to find the stage to restart. [Which stages to rerun](../guides/precleaned_data_and_package_inputs.md#reruns)
 
 # Required site settings and input files - must edit
 
