@@ -1,6 +1,6 @@
 # Development checks
 
-These scripts check individual parts of pd2env during development. The numbered workflow runs independently of them. Start in the project root when running a check so the script can find its helpers and notebooks.
+Use these scripts to check individual parts of pd2env after a code change. The numbered workflow runs independently of them. Start in the project root when running a check so the script can find its helpers and notebooks.
 
 ## Settings and deployments
 
