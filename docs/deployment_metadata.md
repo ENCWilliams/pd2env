@@ -22,13 +22,29 @@ Keep one deployment CSV per site. Add a row whenever a point dendrometer is inst
 | `use_from` | Optional later start for a reviewed settling-in or bad-data period. |
 | `dbh`, `dbh_date` | Supply both or leave both blank. Use one unit per run, set by `dbh_unit` (default cm). The dated reference is retained for downstream analysis. |
 
-When `00b_` reads the CSV, it stops if a sensor has overlapping deployments or if two sensors overlap on the same tree and organ. The message identifies the data rows (counting from 1 after the header), sensor serial numbers and an overlapping date. Correct the dates for a move or replacement. For simultaneous measurements at different positions, distinguish the positions in the `organ` column. (If two point dendrometers measure different branches of the same tree at the same time, identify each branch in the organ column, for example branch - east and branch - west.) The loader also checks required values, dates and cutoffs. Each supplied DBH must be positive, paired with a date and consistent for that tree and measurement date.
+When `00b_` reads the deployment CSV, it checks required values, deployment dates, and the dates when readings become usable. It stops if one sensor has overlapping deployments or if two sensors are assigned to the same tree and organ on the same date. The message lists the affected rows, sensor serial numbers, and a date when the deployments overlap. Row 1 is the first row after the header.
+
+If `00b_` reports an overlap, check what happened in the field:
+
+- **An instrument was moved or replaced.** Check the removal date on the old row and the installation date on the new row. Correct either date if it differs from the field record.
+- **Two instruments were measuring different positions at the same time.** Give each position its own `organ` label. For example, if two point dendrometers measured different branches of the same tree, use `branch - east` and `branch - west`.
+
+If you supply a diameter at breast height (`dbh`), enter a positive value and its measurement date (`dbh_date`). Rows for the same tree and measurement date must have the same DBH value.
 
 ## Date boundaries and `use_from`
 
-Deployment dates use the fixed `project_tz`. With `floor_offset_days = 1`, the first usable date is the day after installation. `use_from` can delay that start. The removal date is exclusive. `01a_` verifies complete downloads. `01b_` starts measurement checks at local midnight on the manifest’s earliest `effective_start`, or at `project_start_date` if set in `00a_`. Before comparing duplicate readings, it removes rows before the earliest local `effective_start` for that sensor SN at the site, then removes rows after that file’s download date in UTC. Removal dates, redeployments and tree/organ assignment are applied to the reconciled history.
+Deployment dates are calendar dates in the site’s fixed time zone (`project_tz`).
 
-### Synthetic example
+- **First usable date.** With the default `floor_offset_days = 1`, readings become usable at local midnight on the day after installation. Set `use_from` to a later date if you would like to drop data for a certain amount of time after installation. The resulting first usable date is called `effective_start`.
+- **Last usable date.** The `removal_date` is the first day excluded from that deployment. For example, if you remove an instrument on June 10, June 9 is the last day whose readings can be assigned to that deployment.
+
+`01a_` uses the full downloads to check sensor identity and select files. `01b_` then uses the dates in this order:
+
+1. **Set the site-wide start.** Begin measurement checks at local midnight on the earliest `effective_start` in the site’s deployment records. If you set `project_start_date` in `00a_`, use that date instead.
+2. **Filter each download before comparing duplicate readings.** Exclude readings before that sensor’s earliest usable local date at the site. Then exclude readings whose UTC date is later than the file’s download date.
+3. **Assign readings to deployments.** After reconciling each sensor’s history, use its deployment dates to assign each retained reading to the tree and organ it measured at that time.
+
+### Example: Moving one sensor and replacing it with another
 
 ```csv
 sensor_sn,tree_id,organ,install_date,removal_date,use_from,dbh,dbh_date
@@ -37,13 +53,15 @@ sensor_A,tree_07,trunk,2025-09-15,,,35.8,2025-08-20
 sensor_B,tree_01,trunk,2025-09-15,,2025-09-20,,
 ```
 
-On September 15, point dendrometer A moves to tree 07 and point dendrometer B replaces it on tree 01. The transition day is excluded for both trees. Tree 07 starts on September 16, and point dendrometer B's readings start on September 20. The lettered serials illustrate the metadata layout.
+On September 15, sensor A moves from tree 01 to tree 07, and sensor B takes its place on tree 01. September 14 is the last usable day for sensor A on tree 01. With the default one-day wait, sensor A’s readings on tree 07 are eligible starting September 16. Sensor B’s use_from date delays its start until September 20. In your CSV, replace sensor_A and sensor_B with the instruments’ eight-digit serial numbers.
 
 ## Point dendrometer, tree, and processing-series identity
 
-`01a_` and `01b_` reconcile downloads by point dendrometer before assigning each observation by serial and local date. A single download can span several deployments. Replacement point dendrometers on the same tree and organ share a processing series, with deployment and point dendrometer identity retained in provenance.
+A series follows one measured position on one tree. If a replacement point dendrometer takes over at that position, its readings continue the same series. In the example above, sensors A and B both contribute to `tree_01t` because each measured the trunk of `tree_01` during a different deployment.
 
-A series ID combines the filename-safe tree ID and an organ code. The original organ label stays in deployment metadata and observations.
+`01a_` checks sensor identity and selects downloads. `01b_` reconciles each sensor’s readings, then uses its serial number and the local date of each reading to find the matching deployment. This allows one download to contain readings from more than one tree or position. The saved records identify which sensor and deployment supplied each reading.
+
+The series ID combines a filename-safe version of `tree_id` with a code for the measured organ or position. The full `organ` label stays in the deployment metadata and reviewed readings.
 
 | `organ` in the deployment CSV | Code | Series ID for `tree_01` |
 |---|---|---|
@@ -54,14 +72,19 @@ A series ID combines the filename-safe tree ID and an organ code. The original o
 | `branch - east` | `b-east` | `tree_01b-east` |
 | `trunk - west` | `t-west` | `tree_01t-west` |
 
-Capitalization, spaces, hyphens and underscores are ignored when recognizing the lower and upper branch codes, so `branch_lower` also gives `bl`. For other positions, write `branch - position` or `trunk - position` to include the position in the ID. Other organ labels use their first lowercase letter. Keep one consistent organ label for a given tree and measured part across deployments, including point dendrometer replacements. The loader rejects different tree/organ combinations that produce the same ID, including alternate labels for the same branch position on one tree and case-only tree differences.
+- Use the same `tree_id` and `organ` label every time you record a deployment at the same position, including when you replace a sensor.
+- For lower and upper branches, the code recognizes differences in capitalization, spaces, hyphens, and underscores. For example, `branch_lower` and `bl` both produce `tree_01bl`. Choose one spelling and use it consistently for that position.
+- For other named positions, use `branch - position` or `trunk - position` to keep the position in the series ID. Other organ labels use their first lowercase letter as the code.
+- `00b_` stops if different tree or organ labels produce the same series ID. For example, using `branch_lower` on one deployment row and `bl` on another for the same tree triggers this check. Tree IDs that differ only in capitalization can also produce a conflict.
 
-### Choose streams for a run
+### Choose series for an analysis
 
-`01a_`–`01c_` reconcile and preclean the available site streams. After `01c_` saves the site-wide record, set `process_series` in your private `02a_edit_data_selection.Rmd` to the series IDs needed for the study, for example `c("tree_01t", "tree_07t")`, or leave it `NULL` to export every reviewed series. `02b_` applies that selection and the shared date range. [Package-input selection](precleaned_data.md#package-formatting)
+`01c_` saves all reviewed series for the site and lists their IDs. In your private `02a_edit_data_selection.Rmd`, set `process_series` to the IDs you want to analyze, such as `c("tree_01t", "tree_07t")`. Leave `process_series` as `NULL` to include every reviewed series. `02b_` exports the selected series for the dates and package formats you choose in `02a_`. [Package-input selection](precleaned_data.md#package-formatting)
 
-After adding deployments, rerun `00b_` through `01c_` to prepare their available readings, then review `02a_` and run `02b_` and the chosen processing route. When only the study selection changes, save `02a_` and rerun `02b_` onward.
+Where you start depends on what changed:
 
+- **You added or updated a deployment.** Rerun `00b_` through `01c_` so the reviewed series reflect the updated deployment record. Then check your selections in `02a_`, run `02b_`, and rerun any package routes that use the updated readings.
+- **You changed only the series, dates, or package formats for your analysis.** Save your choices in `02a_` and start again at `02b_`.
 ## TOMST download layout
 
 `01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit point dendrometer serial number, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
