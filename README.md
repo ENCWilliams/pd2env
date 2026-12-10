@@ -89,11 +89,11 @@ You can run any of the three package notebooks independently. For the `04_` comp
 
 | Route | Notebook and result |
 |---|---|
-| `treenetproc` | [03a](03a_treenetproc.Rmd) aligns and cleans readings at the instrument’s recording interval by default. Review the results and apply any manual corrections before export. The [reviewed history plot](03a_treenetproc.Rmd#read-the-reviewed-history-across-years) shows how the package tracks growth across January 1. |
-| `dendRoAnalyst` | [03b](03b_dendRoAnalyst.Rmd) uses spline interpolation by default before running its zero-growth and stem-cycle analyses. It saves the results of both. |
-| `dendrometeR` | [03c](03c_dendrometeR.Rmd) identifies stem-cycle phases and saves the phases and cycle statistics. |
-| Final method comparison | [04 Compare growth](04_compare_growth.Rmd) compares `treenetproc` with `dendRoAnalyst` for zero growth and `dendRoAnalyst` with `dendrometeR` for stem cycles. It produces tables and figures from the saved package results. |
-| Optional environmental merge | After `03a_` finishes exporting, review your private [05a merge settings](templates/05a_edit_merge_settings.Rmd). Run [05b Merge environmental data](05b_merge_environmental_data.Rmd) to join the reviewed readings to the tower observations. |
+| `treenetproc` | [03a](03a_treenetproc.Rmd) aligns and cleans the readings and exports reviewed series with growth and tree water deficit estimates. |
+| `dendRoAnalyst` | [03b](03b_dendRoAnalyst.Rmd) saves growth and tree water deficit estimates from its zero-growth analysis and phase magnitudes from its stem-cycle analysis. |
+| `dendrometeR` | [03c](03c_dendrometeR.Rmd) identifies stem-cycle phases and saves their timing and cycle statistics. |
+| Final method comparison | [04 Compare growth](04_compare_growth.Rmd) produces tables and figures comparing `treenetproc` with `dendRoAnalyst` for zero growth and `dendRoAnalyst` with `dendrometeR` for stem cycles. |
+| Optional environmental merge | [05b Merge environmental data](05b_merge_environmental_data.Rmd) joins the reviewed `03a_` export to half-hourly FLUXNET tower observations and saves the merged tables. |
 
 By default, pd2env enables each package’s own gap-filling method. If your study spans two growing seasons and the intervening winter, review the gaps in `01c_` before choosing your study dates. The `dendrometeR` method is designed for short gaps within one growing season.
 
