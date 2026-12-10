@@ -11,7 +11,6 @@ Use these scripts to check individual parts of pd2env after a code change. The n
 ## Raw downloads and quality control
 
 - [test_raw_file_screening.R](test_raw_file_screening.R) checks sensor identity evidence, file selection, and when a changed input invalidates an earlier review decision.
-- [test_same_date_ties.R](test_same_date_ties.R) checks whether the tie helper recognizes identical readings with different row indices and flags differing readings for review.
 - [test_structural_qc.R](test_structural_qc.R) checks integer fields such as time-zone codes and error flags, and that `01c_` reads only series files listed in the manifest.
 - [test_raw_completeness.R](test_raw_completeness.R) checks expected and missing readings within deployment dates, including full missing days, repeated timestamps, and off-grid readings.
 - [test_raw_missingness_plot.R](test_raw_missingness_plot.R) checks the `01b_` plot of daily gaps, including how it distinguishes a day with no readings from a day outside the deployment.
