@@ -84,40 +84,4 @@ After `01c_`, set `process_series` in your private `02a_edit_data_selection.Rmd`
 
 If you add or update a deployment, rerun `00b_` through `01c_` before exporting again. [What to rerun after changes](precleaned_data.md#reruns)
 
-## Download identity and file selection (01a)
-
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":12,"wrappingWidth":450,"nodeSpacing":18,"rankSpacing":21,"padding":10,"curve":"linear"}}}%%
-flowchart TD
-    accTitle: 01a · Verify and select downloads
-    evidence["Check download records, same-date files and sensor histories"] --> open{"Open case?"}
-    open -->|Filename sensor| sensor["Check this file’s sensor number<br/>Approve it or exclude the file"]
-    open -->|Same-date files| group["Compare readings and lost coverage<br/>Keep one file or exclude the group"]
-    sensor --> choice{"Save?"}
-    group --> choice
-    choice -->|0 · Defer| open
-    choice -->|Confirm| review["Save the decision and update the menu"]
-    review --> open
-    open -->|None| save["Complete the<br/>01b manifest"]:::out
-    classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
-```
-
-Clear selections can be copied while other cases are open. The manifest stays empty until all required decisions are settled. [TOMST file format and download selection](../01a_resolve_same_date_duplicates.Rmd#inventory) · [Reconciling readings across downloads](../01b_merge_full_series.Rmd#select-the-starting-download)
-
-## Reports to review
-
-`01a_` writes stable report names so R review links remain usable. The Markdown report and CSV tables come from the same results. Later stages retain their existing prefix/date settings. Empty tables are written with headers.
-
-For the contents and purpose of each file in `01a_resolution_reports/`, see the [download review file guide](output_folders.md#download-review-files).
-
-| Stage | Reports |
-|---|---|
-| `01a_` report | `file_provenance_report.md` contains the full evidence. The notebook shows the open decisions and manifest status and links to the report. |
-| `01a_` identity and content | `empty_files_log.csv`, `identical_files_log.csv`, `file_identity_log.csv`, `downloaded_content_matches.csv`, `source_row_examples.csv` |
-| `01a_` review and selection | `same_date_resolution_log.csv`, `other_date_comparisons.csv`, `review_cases.csv`, `review_decisions.csv`, `selected_file_copies.csv` |
-| `01b_` row exclusions and loss by sensor | `source_filter_log.csv`, `timestamp_exclusion_log.csv`, `deployment_exclusion_log.csv`, `dropped_reading_ranges.csv`, `dropped_reading_percentages.csv` |
-| `01b_` optional before-and-after flag comparison per download (run the final two chunks) | `flag_filter_comparison.csv` |
-| `01b_` starting downloads, recovered times and tie review | `download_reconciliation_summary.csv`, `recovered_intervals.csv`, `pooled_reading_conflicts.csv`, `file_order_review.rds` |
-| `01b_` resolution and assignment | `merge_resolution_log.csv`, `series_observation_provenance.csv`, `series_timestamp_conflicts.csv` |
-
-`01b_` writes one measurement file per processing series and a `series_manifest.csv` for QA/QC. [Precleaned data](precleaned_data.md)
+To trace a reading from its download to its assigned tree and organ, see the [guide to output folders and reports](output_folders.md).

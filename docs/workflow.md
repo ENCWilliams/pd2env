@@ -94,7 +94,23 @@ If deployment dates overlap, setup identifies the rows to review. [Setup noteboo
 
 ## Verify download identity and select exports
 
-The decision diagram shows how `01a_` handles competing exports before completing the manifest. [Decision diagram](deployment_metadata.md#download-identity-and-file-selection-01a) · [File-selection rules](../01a_resolve_same_date_duplicates.Rmd#same-date-copies-and-containment) · [01a_download_identity.png](figures/01a_download_identity.png)
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":12,"wrappingWidth":450,"nodeSpacing":18,"rankSpacing":21,"padding":10,"curve":"linear"}}}%%
+flowchart TD
+    accTitle: 01a · Verify and select downloads
+    evidence["Check download records, same-date files and sensor histories"] --> open{"Open case?"}
+    open -->|Filename sensor| sensor["Check this file’s sensor number<br/>Approve it or exclude the file"]
+    open -->|Same-date files| group["Compare readings and lost coverage<br/>Keep one file or exclude the group"]
+    sensor --> choice{"Save?"}
+    group --> choice
+    choice -->|0 · Defer| open
+    choice -->|Confirm| review["Save the decision and update the menu"]
+    review --> open
+    open -->|None| save["Complete the<br/>01b manifest"]:::out
+    classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
+```
+
+Clear selections can be copied while other cases are open. The manifest stays empty until all required decisions are settled. [TOMST file format](../01a_resolve_same_date_duplicates.Rmd#inventory) · [File-selection rules](../01a_resolve_same_date_duplicates.Rmd#same-date-copies-and-containment) · [Stage figure (PNG)](figures/01a_download_identity.png)
 
 ## Reconcile readings and assign deployments
 
