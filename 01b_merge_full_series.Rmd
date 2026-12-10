@@ -7,7 +7,7 @@ output:
     code_folding: hide  # Change to show to open this HTML with the R code visible.
 ---
 
-Combine `01a_` downloads by point dendrometer, assign observations to dated deployments, and write one file per tree and organ (i.e., a tree with a trunk and a branch point dendrometer will produce two files, one for each data stream/serial number). [Reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
+Combine `01a_` downloads by point dendrometer, assign observations to dated deployments, and write one file per tree and organ (i.e., a tree with a trunk and a branch point dendrometer will produce two files, one for each data stream/serial number). [How competing readings are resolved](#resolve-agreement-and-report-remaining-ties)
 
 **How to run this stage in RStudio**
 
@@ -479,7 +479,7 @@ if (nrow(ties)) {
 
 ## Reconcile histories and assign deployments
 
-Carry each selected reading into deployment assignment. Carry only the sensor and timestamp of a dropped reading so its loss can be attributed to the right tree and organ. [Detailed reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
+Carry each selected reading into deployment assignment. Carry only the sensor and timestamp of a dropped reading so its loss can be attributed to the right tree and organ. If the measurements agree but the remaining metadata conflict, the stage stops here for review. The conflict CSV identifies the original file, index and line of each competing occurrence, including repeated copies.
 
 ![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/figures/01b_reconcile_downloads.png)
 
@@ -510,7 +510,7 @@ cat(nrow(dropped_keys), "timestamp(s) dropped because the other columns could no
 
 ### Assign readings and check deployment coverage
 
-Match each reconciled reading to its tree and organ using the site-local deployment dates. Review the counts for each point dendrometer and check for overlapping assignments before exporting. The retained readings carry their error flags into `01c_`.
+Match each reconciled reading to its tree and organ using the site-local deployment dates. If two sensors contribute a retained reading to the same series at the same timestamp, the stage writes `series_timestamp_conflicts.csv` and stops so you can check the deployment boundaries. The retained readings carry their error flags into `01c_`. [Deployment date rules](docs/deployment_metadata.md#date-boundaries-and-use_from)
 
 ```{r assign-deployments}
 assigned_all <- assign_deployments(
@@ -682,7 +682,7 @@ write_stage_settings(out_dir, "01b")
 
 ### Reconciliation and deployment reports
 
-The merge log lists timestamps resolved by the flag-0 or sensor-code preference. The observation provenance includes each selected row’s filename, physical line, original index and role in the merge. The `n_options` and `n_sources` counts cover the candidates considered at that timestamp. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
+The merge log labels timestamps resolved by flag 0 as `preferred_flag_zero` and those resolved by the expected TOMST sensor code as `preferred_sensor_code`. In the observation provenance, `unambiguous` means a single reading version remained before applying those preferences in the final comparison. The provenance includes each selected row’s filename, physical line, original index and role in the merge. The `n_options` and `n_sources` counts cover the candidates considered at that timestamp. The exclusion logs explain missing rows, and the series manifest tells `01c_` which files to read.
 
 ```{r results}
 cat("Wrote", nrow(series_manifest), "full-series file(s) to", full_series_dir, "\n\n")

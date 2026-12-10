@@ -94,7 +94,7 @@ The code in this stage does the following:
 
 ![Stage 01a verifies download identity and selects files for the completed 01b manifest.](docs/figures/01a_download_identity.png)
 
-[Mermaid source and file-selection rules](docs/deployment_metadata.md#download-identity-and-file-selection-01a)
+[Mermaid source for the decision diagram](docs/deployment_metadata.md#download-identity-and-file-selection-01a)
 
 </details>
 
@@ -102,7 +102,11 @@ The code in this stage does the following:
 
 ### Inventory
 
-Read exports and supporting records from `raw_dendro_dir` and its sub-folders. The deployment metadata determines which sensors are eligible for output. Without it, all sensors are eligible. Files from other sensors can still provide evidence because one download log can cover several sites.
+Keep original `data_<SN>_YYYY_MM_DD.csv` exports and any `command_*`, `binary_*` and `logsave.csv` records under `raw_dendro_dir`. They may be in separate subfolders. The scan searches recursively, including dates with only one export. Keep the eight-digit sensor serial number, download date and any numeric suffix in the filename.
+
+The measurement CSV has no header. Its nine semicolon-separated fields are `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8` and `errflag`, in that order. A trailing semicolon is optional. The workflow reads `ts` as UTC, displacement (`value`) in micrometers and sensor temperature (`t1`) in degrees Celsius.
+
+The deployment metadata determines which sensors are eligible for output. Without it, all sensors are eligible. Files from other sensors can still provide evidence because one download log can cover several sites.
 
 The later history check uses confirmed input exports from other dates as references. Those exports are already included in the inventory’s `input_data_files` count.
 
@@ -127,11 +131,15 @@ result <- check_file_provenance_identity(result)
 
 A whole-file match accounts for the saved readings. The download block can contain additional readings, so transfer completeness remains unknown. An export can stay `unconfirmed` if evidence is missing, unreadable, partial or conflicting. A conflict affecting file selection appears in the review summary.
 
+The report identifies empty exports and records problems reading malformed files. A `logsave.csv` entry documents a save event. Use the matching download block to check sensor identity.
+
 ### Same-date copies and containment
 
 For each sensor and date, check for exact copies, files with identical non-blank lines and files that contain all readings of a shorter export in order. Containment compares every exported field except the row index, including the timezone label and error flag. The longer export can have additional readings between matches.
 
-If one eligible export accounts for all the readings across the group, the check can select it and mark the copies or shorter exports as redundant. It also applies any saved review decisions for these inputs. The summary counts groups that still need review at this point, before the next chunk checks evidence from other dates.
+If one eligible export accounts for all the readings across the group, the check can select it and mark the copies or shorter exports as redundant. If each candidate would leave out readings from another, the group needs a decision even when one file is larger. The stage also applies any saved review decisions for these inputs. The summary counts groups that still need review at this point, before the next chunk checks evidence from other dates.
+
+Within one date, exact copies and copies differing only in padding or line endings can be marked redundant even when sensor identity is unconfirmed. Among otherwise equivalent copies, the check prefers direct verification, then orders by numeric suffix, copy number and filename. An unconfirmed export keeps its filename sensor number unless a reviewer approves a correction. Identical exports from different download dates stay separate in this stage.
 
 ```{r resolve-same-date}
 result <- provenance_apply_decisions(result)
@@ -157,7 +165,7 @@ result$stages <- c("inventory", "identity", "containment", "history", "selection
 
 ### Are the files ready for `01b_`?
 
-The scan copies the exports it can already select and saves the evidence. The manifest is the list of files `01b_` will read. When a decision is open, the list stays empty even if the folder already contains copies.
+The scan copies the exports it can already select, verifies each copy against the original using its checksum and saves the evidence. The manifest is the list of files `01b_` will read. When a required decision is open, the list stays empty even if the folder already contains copies.
 
 ```{r write-provenance-results, comment=NA}
 output <- save_provenance_handoff(result, resolved_dir, out_dir)
@@ -166,7 +174,11 @@ write_stage_settings(out_dir, "01a")
 
 ### Which decisions are open?
 
-In the HTML report, expand a case to read its evidence. For a possible filename correction, compare the sensor serial number in the filename with the download header and connection tag. An approved number identifies that export during selection and appears in the filename of its output copy. For a same-date choice, read the row for the file you would keep. It shows how many readings agree, how many differ at shared times and how many timestamps the other file alone contains. Compare those timestamps with the sensor evidence before choosing. The linked case report includes the detailed CSVs.
+In the HTML report, expand a case to read its evidence. For a possible filename correction, compare the sensor serial number in the filename with the download header and connection tag. Approval applies only to that export, even if other filenames contain the same number. The approved number is used during selection and in the filename of its output copy.
+
+For a same-date choice, find the file you would keep in **What each whole-file choice would leave out (pairwise)**. Each comparison counts matching readings, differing measurements, flag or time-zone differences, extra repetitions, and timestamps or whole dates found only in the alternative. The summary counts each lost timestamp once across all alternatives. To find the original rows for those timestamps, filter the readings CSV’s `comparison` column to `Timestamp only in this export`.
+
+For an unconfirmed file, the sensor-match CSV shows consecutive runs of readings that also occur in a download block or in a verified or reviewer-identified export. Check which runs cover the timestamps at stake. Several sensors can share a partial match.
 
 ```{r review-cases, results='asis'}
 cases <- review_provenance(result)
@@ -208,7 +220,9 @@ Enter `0` at a menu to go back or finish. When you record a decision, the report
 
 For a same-date choice, select **Keep** beside the filename you want, or choose **Exclude both files** to send neither export to `01b_`. For larger groups you can keep one named file or exclude the entire group, including redundant copies. Enter one reason for your choice, or press Enter at the reason prompt to leave the case open.
 1
-For a filename correction, the Console shows which sensor the filename identifies and which sensor the readings match in the named command or binary file. You can then check exports from other dates. Once you finish reviewing that case, the counts for each reference export are available in [the identity review evidence table](01a_resolution_reports/identity_review_evidence.csv).
+For a filename correction, the Console shows which sensor the filename identifies and which sensor the readings match in the named command or binary file. For the proposed sensor number, `check_provenance_identity()` compares the complete reading sequence and the readings at shared timestamps with exports from other dates. Once you finish reviewing that case, the counts for each reference export are available in [the identity review evidence table](01a_resolution_reports/identity_review_evidence.csv).
+
+The stage stores approved choices in `01a_resolution_reports/approved_reviews.rds` and reuses them only while the input inventory, output sensor selection and selection rules still match.
 
 For a same-date choice, this chunk reuses the saved tables, notes and report when the evidence and report files still match. The first review of an older report can rebuild it once to save that summary.
 

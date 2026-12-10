@@ -84,15 +84,7 @@ After `01c_`, set `process_series` in your private `02a_edit_data_selection.Rmd`
 
 If you add or update a deployment, rerun `00b_` through `01c_` before exporting again. [What to rerun after changes](precleaned_data.md#reruns)
 
-## TOMST download layout
-
-`01a_` finds `data_*.csv` recursively in `raw_dendro_dir`. Filenames contain an eight-digit point dendrometer serial number, a `_YYYY_MM_DD` date, and an optional numeric suffix. Available command/binary files under the same folder, including subfolders, provide download evidence.
-
-The headerless measurement CSV uses semicolons and contains `idx`, `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8`, and `errflag`, with an optional trailing delimiter. Timestamps are parsed as UTC. Stage 01b checks the recorded `tz` label during QC and uses the configured site code to choose among otherwise matching readings. The pipeline expects dendrometer values in micrometers and T1 in degrees Celsius.
-
-## Exact reconciliation rules
-
-### Download identity and file selection (01a)
+## Download identity and file selection (01a)
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"primaryColor":"#E3F1E3","primaryTextColor":"#163F29","primaryBorderColor":"#547C60","lineColor":"#3C6549","edgeLabelBackground":"#FFFFFF","fontFamily":"Arial","fontSize":"18px"},"htmlLabels":false,"flowchart":{"htmlLabels":false,"useMaxWidth":false,"diagramPadding":12,"wrappingWidth":450,"nodeSpacing":18,"rankSpacing":21,"padding":10,"curve":"linear"}}}%%
@@ -110,49 +102,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-Clear selections can be copied while other cases are open. The manifest stays empty until all required decisions are settled.
-
-### Repeated timestamps within a file
-
-Before row filtering, `01b_` sets aside an earlier download when all its readings occur in order in one later download from the same sensor. The comparison includes repeated copies, the recorded timestamp, time zone code, all measurements and the flag. Ignore the file index and differences in date or numeric formatting. Keep each sensor's latest download and every earlier file without a complete match.
-
-After the row filters and date limits, prefer flag 0 when present. Within each retained file, collapse rows matching on `ts`, `tz`, `t1`, `t2`, `t3`, `value`, `ch8` and `errflag`. Keep the first whole row of each exact reading. The copy count describes how often it occurred. Preserve every occurrence’s original file index, source line and neighbors for review. Inspect forward excursions, backward clock steps and index decreases in physical file order before choosing a reading.
-
-The parser logs unreadable timestamps before applying the project dates. For each file, one sampling-grid check removes any reading with nonzero seconds or a minute outside the site-local grid set by `expected_raw_sampling_interval_minutes`. Each row counts once in the per-file removal total. The next chunk applies `errflag_keep` and reports the distinct timestamps still repeated in each file. Both chunks show before and after counts. The timestamp exclusion log preserves the original timestamp, source line and reason for each timestamp exclusion. The source index is local to each file.
-
-### Several files for one point dendrometer and download date
-
-1. Inventory every export, including single-file groups. Explain empty and unreadable files without dropping malformed records silently.
-2. Before content comparisons, match each nonempty CSV's complete reading sequence to its available download records. Match recorded times and measurement values, excluding Index and error flags. Note timezone-label differences without rejecting the match solely for that reason. Header agreement alone is not identity verification. Assess only the linked section of a cumulative log; conflicting sensor identifiers require review.
-3. Compare same-date files for byte equality, identical nonblank lines, or complete ordered containment excluding Index. Preserve all occurrences and other exported fields. Name the containing file and distinguish content-based explanation from independent identity verification. Identical exports on different download dates remain represented separately. Exact and padding-only copies are redundant automatically, even when identity remains unconfirmed.
-4. Missing positive confirmation alone does not require review. For an unconfirmed file, find positively confirmed exports for the same sensor on other dates, then check ordered containment in both directions using times and measurements. Complete target containment supports its identity. Reverse containment confirms the shared history; unmatched extensions remain unconfirmed. If no confirmed reference exists, retain the unconfirmed label without blocking selection.
-5. Select a file when every same-date alternative is explained and there is no conflicting identity evidence. Unconfirmed files keep their filename sensor label for output; they are not reported as independently confirmed. Equivalent acceptable files prefer direct verification, then numeric suffix and filename order. No largest-file or disagreement-score fallback is used. Conflicting identities, sensor reassignment, and unresolved whole-file choices remain for review; flags and reading-level conflicts are handled later.
-
-Expand an open case in the knitted report to read the evidence. To make a decision after a scan, run [Review an open case in RStudio](../01a_resolve_same_date_duplicates.Rmd#inspect-one-case-in-rstudio). This chunk opens the saved inspection, shows the evidence for the chosen case and offers the relevant actions. A reviewer can leave a case open. It records approved choices in `01a_resolution_reports/approved_reviews.rds` and refreshes the reports and manifest after each decision. Changed inputs or selection rules invalidate earlier approvals.
-
-For an open same-date choice between exports, start with **What each whole-file choice would leave out**. Read the row for the export you plan to keep. It counts matching rows, different measurements at shared times, differences in flags or time-zone codes, extra repetitions, and timestamps and whole dates found only in the alternative. Times are compared as recorded. With three or more candidates the opening summary counts each lost time once across the compared alternatives. The readings CSV lists each comparison by original source row. Filter its `comparison` column to `Timestamp only in this export` to see every lost timestamp.
-
-The Console offers one **Keep** option per candidate filename and a final option to exclude the whole group. Excluding both files, or all files in a larger group, saves the same reason for each affected export before the selection is recalculated. This leaves that sensor and download date out of the manifest. Enter `0` at the menu or leave the reason blank to defer the decision.
-
-For an unconfirmed candidate, the report compares its recorded times and measurements with the relevant download blocks and independently verified or reviewer-identified exports for other sensors in the inspection. The sensor-match CSV lists the file and source rows for each consecutive run of matching readings. The report shows the longest runs and identifies evidence for the timestamps at stake. Read the download header and connection tag together. A partial match can explain part of an export, and different sources can match the same readings. Use these findings when recording a whole-file choice.
-
-For a suspected filename mix-up, choose the case asking whether the sensor serial number in that filename needs correcting. The chunk calls `check_provenance_identity()` with the suggested number or the number you enter. It shows full containment separately from agreement at shared times. The Markdown report and CSV tables include this evidence and the proposed output name. Approval assigns that one export to the reviewed sensor for same-date selection, even if other filenames contain the same serial number. If selected, the export is copied under the reviewed filename.
-
-Output sensors come from deployment metadata when available; otherwise all input sensors are eligible. Every input export is still checked. Supporting-only files do not block output decisions.
-
-Clear selections are copied unchanged and hash-verified even when other groups remain open. The existing three-column `resolved_file_manifest.csv` stays empty until required output decisions are settled. `01b_` uses only that completed inventory, so old or partial output files cannot re-enter.
-
-A full saved-file match does not establish that every downloaded reading was saved. Report additional raw occurrences separately. Save-ledger timestamps describe saves, not proof of transfer completion or interruption.
-
-### Overlap across download dates
-
-1. Start each sensor with its latest download containing an eligible reading after the grid, flag and date checks. Every timestamp present in that file is occupied, including those with competing readings.
-2. Use older files only for UTC timestamps absent from the starting file. Compare every eligible older source at those missing times, including observed times beyond either end of the starting file.
-3. Among the candidates under consideration at a timestamp, prefer flag 0 when present. For readings that match on every measurement and flag, keep a recorded row carrying the configured site time zone code when available, then the earliest supporting download and physical line.
-4. At a remaining tie, keep the whole reading if exactly one version has the expected TOMST sensor code (`ch8`). If temperature or displacement differs and the other columns cannot identify one reading, omit that sensor timestamp from the series. Save every competing source occurrence with its timestamp decision, filename, original index, line and copy count. A remaining tie involving only metadata requires review.
-5. Assign the reconciled readings to deployments. A timestamp collision between different point dendrometers assigned to the same series stops the stage. Sort each series by timestamp and generate a zero-based export index. The observation provenance records the selected row’s original index and physical file line.
-
-`unambiguous` covers a single reading version in the applicable sources. `preferred_flag_zero` and `preferred_sensor_code` identify the column that resolved a tie during the final comparison. Reconciled records carry their flags into `01c_`, which reports the nonzero count for each tree/organ file.
+Clear selections can be copied while other cases are open. The manifest stays empty until all required decisions are settled. [TOMST file format and download selection](../01a_resolve_same_date_duplicates.Rmd#inventory) · [Reconciling readings across downloads](../01b_merge_full_series.Rmd#select-the-starting-download)
 
 ## Reports to review
 

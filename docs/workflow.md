@@ -94,7 +94,7 @@ If deployment dates overlap, setup identifies the rows to review. [Setup noteboo
 
 ## Verify download identity and select exports
 
-The [01a_ decision diagram and file-selection rules](deployment_metadata.md#download-identity-and-file-selection-01a) cover sensor identity, competing exports and the completed manifest. [01a_download_identity.png](figures/01a_download_identity.png)
+The decision diagram shows how `01a_` handles competing exports before completing the manifest. [Decision diagram](deployment_metadata.md#download-identity-and-file-selection-01a) · [File-selection rules](../01a_resolve_same_date_duplicates.Rmd#same-date-copies-and-containment) · [01a_download_identity.png](figures/01a_download_identity.png)
 
 ## Reconcile readings and assign deployments
 
@@ -112,7 +112,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-The final optional section of `01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](figures/01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
+The final optional section of `01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](figures/01b_reconcile_downloads.png) · [Reconciliation rules](../01b_merge_full_series.Rmd#resolve-agreement-and-report-remaining-ties)
 
 <a id="decide-what-enters-the-qc-checkpoint"></a>
 
