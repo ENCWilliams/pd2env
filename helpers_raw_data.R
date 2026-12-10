@@ -12,49 +12,6 @@ tomst_recognized_errflags <- c(0, 1, 34, 151)
 tomst_tz_label_range <- c(-48L, 56L)
 
 
-# Ignore idx when comparing candidates because it resets in each file.
-canonical_reconciliation_record <- function(rec) {
-  if (is.null(rec) || nrow(rec) == 0L) return(NULL)
-  compare_cols <- setdiff(raw_cols, c("idx", "ts"))
-  out <- as.data.frame(
-    rec[order(rec$ts), c("ts", compare_cols), drop = FALSE]
-  )
-  rownames(out) <- NULL
-  out
-}
-
-
-classify_same_date_tie <- function(candidate_records, best_indices) {
-  if (length(best_indices) < 2L) return("none")
-
-  records <- lapply(
-    candidate_records[best_indices], canonical_reconciliation_record
-  )
-  if (any(vapply(records, is.null, logical(1)))) {
-    return("unresolved_same_date_tie")
-  }
-
-  reference <- records[[1L]]
-  if (all(vapply(records[-1L], identical, logical(1), y = reference))) {
-    "tie_identical"
-  } else {
-    "unresolved_same_date_tie"
-  }
-}
-
-
-require_resolved_same_date_tie <- function(tie_status, details = NULL) {
-  if (identical(tie_status, "unresolved_same_date_tie")) {
-    message <- "Materially different same-date candidates share the best score."
-    if (!is.null(details) && nzchar(details)) {
-      message <- paste(message, details)
-    }
-    stop(message, call. = FALSE)
-  }
-  invisible(tie_status)
-}
-
-
 # Raw file discovery
 
 # Discover data_ files only. The identity check reads command_ companions.
