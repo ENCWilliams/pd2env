@@ -50,4 +50,4 @@ Your local settings and ignored data stay in the working folder when you switch 
 
 Academic and commercial use, modification, and redistribution are permitted under the [GPL-3.0-or-later license](../LICENSE). When distributing modified versions, provide corresponding source under GPL terms and preserve the required notices. Internal modifications do not have to be published. The software is provided without warranty.
 
-The bundled fonts and bootstrap retain their original licenses. External packages and data have their own terms. [Lato OFL](../fonts/OFL.txt) · [renv MIT license](../renv/LICENSE) · [Authors and citation metadata](../CITATION.cff)
+The `renv` bootstrap uses the [MIT License](../renv/LICENSE). External packages and data have their own terms. [Authors and citation metadata](../CITATION.cff)

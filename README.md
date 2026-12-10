@@ -99,7 +99,7 @@ For the optional merge, `merge_reso` selects existing dendrometer readings on th
 
 ## License and reuse
 
-The original pd2env code, notebooks, and documentation are licensed under [GPL-3.0-or-later](LICENSE). Copyright © 2026 Emma Williams and Mike Williams for their respective contributions. The bundled Lato fonts use the [SIL Open Font License 1.1](fonts/OFL.txt), and the `renv` bootstrap uses the [MIT License](renv/LICENSE). External packages and datasets retain their own terms.
+The original pd2env code, notebooks, and documentation are licensed under [GPL-3.0-or-later](LICENSE). Copyright © 2026 Emma Williams and Mike Williams for their respective contributions. The `renv` bootstrap uses the [MIT License](renv/LICENSE). External packages and datasets retain their own terms.
 
 ## Citation
 
