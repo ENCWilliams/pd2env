@@ -63,7 +63,7 @@ tibble::lst(site_id, process_series, process_period, project_tz = project_tz_ent
 
 ## Read treenetproc inputs
 
-Read the treenetproc long table from `02b_`. It contains displacement and T1 for the chosen series and dates. Its saved settings, selection and checksums must match the current configuration and precleaned data. [Input format](docs/precleaned_data.md#package-formatting)
+Read the treenetproc long table from `02b_`. It contains displacement and T1 for the chosen series and dates. Its saved settings, selection and checksums must match the current configuration and precleaned data. [Input format](guides/precleaned_data.md#package-formatting)
 
 ```{r setup-directories-define-names}
 input_path <- file.path(package_input_dir, "treenetproc", "inputs.rds")
@@ -284,9 +284,9 @@ Start with one project plot per series. Gray shows the aligned point dendrometer
 
 To review previously saved data in a fresh session, run `setup` and `l2-directories`, then start here. You can zoom in on a year or month below and open [treenetproc’s detailed diagnostics](#native-l2-diagnostics) for correction IDs, frost and tree water deficit.
 
-![Stage 03a uses aligned (L1) and automatically cleaned (L2) records to review candidate corrections before export.](docs/figures/03a_treenetproc_review.png)
+![Stage 03a uses aligned (L1) and automatically cleaned (L2) records to review candidate corrections before export.](guides/figures/03a_treenetproc_review.png)
 
-[Editable Mermaid diagram](docs/workflow.md#review-treenetproc-corrections)
+[Editable Mermaid diagram](guides/workflow.md#review-treenetproc-corrections)
 
 ```{r screening-overview, fig.width=10, fig.height=4, fig.keep="high"}
 for (id in l2_tree_ids) {

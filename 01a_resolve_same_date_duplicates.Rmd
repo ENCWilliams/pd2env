@@ -38,7 +38,7 @@ tibble::lst(raw_dendro_dir, deployment_metadata_file)
 
 `01a_` saves copies of the chosen data files in one folder and the reports explaining those choices in another. It also keeps a file list that tells `01b_` which files to read. Before selecting files for a new run, it empties that list and fills it again only when the new selection is complete. If the selection process stops early, `01b_` cannot use an outdated list from the previous run.
 
-For a description of each file in `01a_resolution_reports/` and when to use it, see the [download review file guide](docs/output_folders.md#download-review-files).
+For a description of each file in `01a_resolution_reports/` and when to use it, see the [download review file guide](guides/output_folders.md#download-review-files).
 
 ```{r directories}
 if (is.null(raw_dendro_dir) || !dir.exists(raw_dendro_dir)) {
@@ -92,9 +92,9 @@ The code in this stage does the following:
   (2) Flag empty ones.
   (3) Check sensor identities and compare copies and reading sequences before selecting exports. 
 
-![Stage 01a verifies download identity and selects files for the completed 01b manifest.](docs/figures/01a_download_identity.png)
+![Stage 01a verifies download identity and selects files for the completed 01b manifest.](guides/figures/01a_download_identity.png)
 
-[Mermaid source for the decision diagram](docs/workflow.md#verify-download-identity-and-select-exports)
+[Mermaid source for the decision diagram](guides/workflow.md#verify-download-identity-and-select-exports)
 
 </details>
 

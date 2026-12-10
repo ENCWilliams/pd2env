@@ -15,7 +15,7 @@
 
 The observation columns are `series_id`, `site_id`, `tree_id`, `organ`, `ts`, `value`, `temperature`, and `errflag`. `value` is in micrometers and `temperature` is TOMST T1 in degrees Celsius. The RDS represents the original UTC instants in `project_tz`.
 
-- `errflag_keep` defaults to `c(0)`. Choose eligible codes in the private `00a_` notebook. `01b_` applies that choice before reconciling duplicates. The `01c_` metadata table shows the percentage of retained flags that are missing, unreadable or outside the recognized codes `0, 1, 34, 151`. The flag-count CSV gives each file's nonzero total and per-code counts, including zeros. [Flag meanings and selection guidance](../templates/00a_edit_site_settings.Rmd#choosing-which-error-flags-to-keep)
+- `errflag_keep` defaults to `c(0)`. Choose eligible codes in the private `00a_` notebook. `01b_` applies that choice before reconciling duplicates. The `01c_` metadata table shows the percentage of retained flags that are missing, unreadable or outside the recognized codes `0, 1, 34, 151`. The flag-count CSV gives each file's nonzero total and per-code counts, including zeros. [Flag meanings and selection guidance](../templates/00a_edit_site_settings.Rmd#choose-which-error-flags-to-keep)
 - A zero measurement stays zero on rows with a retained flag. Rows missing both dendrometer and temperature are dropped. The checkpoint records `drop_zero_values` as `FALSE`.
 - Status counts start after timestamp QC and duplicate collapse. Earlier exclusions and expected raw coverage are in the `01b_` reports.
 - The checkpoint keeps observed times and source units. Package gridding and scientific processing happen later.

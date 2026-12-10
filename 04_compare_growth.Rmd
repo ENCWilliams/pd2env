@@ -414,7 +414,7 @@ write_csv(stem_statistics, file.path(out_dir, "stem_cycle", "increment_summary.c
 
 ## Compare the saved growth values and stem-cycle increments
 
-The pd2env figure `zero_growth/growth_comparison.png` shows treenetproc annual growth (`gro_yr`) in micrometers and the dendRoAnalyst running maximum (`GRO`) in millimeters. The packages' own plots appear in the following sections. [Native output definitions](docs/growth_comparison.md)
+The pd2env figure `zero_growth/growth_comparison.png` shows treenetproc annual growth (`gro_yr`) in micrometers and the dendRoAnalyst running maximum (`GRO`) in millimeters. The packages' own plots appear in the following sections. [Native output definitions](guides/growth_comparison.md)
 
 ```{r save-native-zero-growth}
 ggplot2::ggsave(file.path(out_dir, "zero_growth", "growth_comparison.png"), plot_growth_comparison(zero_growth),

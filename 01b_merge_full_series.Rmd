@@ -481,9 +481,9 @@ if (nrow(ties)) {
 
 Carry each selected reading into deployment assignment. Carry only the sensor and timestamp of a dropped reading so its loss can be attributed to the right tree and organ. If the measurements agree but the remaining metadata conflict, the stage stops here for review. The conflict CSV identifies the original file, index and line of each competing occurrence, including repeated copies.
 
-![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/figures/01b_reconcile_downloads.png)
+![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](guides/figures/01b_reconcile_downloads.png)
 
-The [workflow diagram source](docs/workflow.md#reconcile-readings-and-assign-deployments) shows how the starting file and gap checks feed deployment assignment. The figure above predates this change.
+The [workflow diagram source](guides/workflow.md#reconcile-readings-and-assign-deployments) shows how the starting file and gap checks feed deployment assignment. The figure above predates this change.
 
 ```{r merge}
 if (!nrow(eligible_versions)) {
@@ -510,7 +510,7 @@ cat(nrow(dropped_keys), "timestamp(s) dropped because the other columns could no
 
 ### Assign readings and check deployment coverage
 
-Match each reconciled reading to its tree and organ using the site-local deployment dates. If two sensors contribute a retained reading to the same series at the same timestamp, the stage writes `series_timestamp_conflicts.csv` and stops so you can check the deployment boundaries. The retained readings carry their error flags into `01c_`. [Deployment date rules](docs/deployment_metadata.md#date-boundaries-and-use_from)
+Match each reconciled reading to its tree and organ using the site-local deployment dates. If two sensors contribute a retained reading to the same series at the same timestamp, the stage writes `series_timestamp_conflicts.csv` and stops so you can check the deployment boundaries. The retained readings carry their error flags into `01c_`. [Deployment date rules](guides/deployment_metadata.md#date-boundaries-and-use_from)
 
 ```{r assign-deployments}
 assigned_all <- assign_deployments(

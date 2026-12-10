@@ -13,7 +13,7 @@ This stage is where you customize settings that are specific to your project, si
 
 Click **Save** when you finish editing this file, but you can skip both **Knit** and **Run All** here. Open and run `00b_load_and_check_settings.Rmd` to check the saved values before processing. Each later stage also loads and checks them when run from the top.
 
-If you change a setting or input after processing data, use the rerun guide to find the stage to restart. [Which stages to rerun](docs/precleaned_data.md#reruns)
+If you change a setting or input after processing data, use the rerun guide to find the stage to restart. [Which stages to rerun](../guides/precleaned_data.md#reruns)
 
 # Required site settings and input files - must edit
 
@@ -62,7 +62,7 @@ raw_dendro_dir <- NULL
 
 ### Set location of site deployment CSV
 
-Copy the [deployment CSV template](templates/deployment_metadata.csv) into your private `data/` folder, for example as `data/deployments.csv`. Fill in one row per physical deployment, keep all eight column headers, and save it as a CSV. Set `deployment_metadata_file` below to that copy's location using `here::here()` as shown above.
+Copy the [deployment CSV template](../templates/deployment_metadata.csv) into your private `data/` folder, for example as `data/deployments.csv`. Fill in one row per physical deployment, keep all eight column headers, and save it as a CSV. Set `deployment_metadata_file` below to that copy's location using `here::here()` as shown above.
 
 Keep this file as a running record of all deployments at the site, including trees outside the current study. Update it when point dendrometers are installed, moved, replaced or removed. `00b_` checks these records and `01b_` requires them to assign readings to a tree and organ.
 
@@ -79,11 +79,11 @@ All eight column headers must be present, but some values may be missing. Leave 
 | `dbh` | May be blank or `NA` only when `dbh_date` is also missing. Otherwise, enter a positive diameter at breast height in `dbh_unit` (default: cm). |
 | `dbh_date` | May be blank or `NA` only when `dbh` is also missing. Otherwise, enter the date of that DBH measurement. |
 
-When a point dendrometer moves between sites, enter its `removal_date` in the old site's CSV and add a row for the same serial number with its `install_date` in the new site's CSV. You can use the full data download in both runs - the code will keep only the timestamps that are indicated for that sensor at the given site. The old site keeps eligible readings through the day before removal. With the default one-day wait, the new site can use readings starting the day after installation. [Deployment date rules](docs/deployment_metadata.md#date-boundaries-and-use_from)
+When a point dendrometer moves between sites, enter its `removal_date` in the old site's CSV and add a row for the same serial number with its `install_date` in the new site's CSV. You can use the full data download in both runs - the code will keep only the timestamps that are indicated for that sensor at the given site. The old site keeps eligible readings through the day before removal. With the default one-day wait, the new site can use readings starting the day after installation. [Deployment date rules](../guides/deployment_metadata.md#date-boundaries-and-use_from)
 
 You may add extra columns, such as `species` or `notes`, for reference. The workflow currently reads only the eight mapped columns. Using additional columns during processing or including them in outputs requires a code change outside the scope of the current project state.
 
-If two point dendrometers are installed on the same tree at the same time, give each measured position its own organ label. For example, `branch - east` and `branch - west` give distinct stream IDs. Lower and upper branches keep the codes `bl` and `bu`. You can also enter these short labels directly. Capitalization, spaces, hyphens and underscores are ignored when choosing the lower and upper branch codes. Keep the same organ label across replacements at a given position. [Organ codes and stream IDs](docs/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
+If two point dendrometers are installed on the same tree at the same time, give each measured position its own organ label. For example, `branch - east` and `branch - west` give distinct stream IDs. Lower and upper branches keep the codes `bl` and `bu`. You can also enter these short labels directly. Capitalization, spaces, hyphens and underscores are ignored when choosing the lower and upper branch codes. Keep the same organ label across replacements at a given position. [Organ codes and stream IDs](../guides/deployment_metadata.md#point-dendrometer-tree-and-processing-series-identity)
 
 
 ```{r deployment-metadata-file}
@@ -132,7 +132,7 @@ errflag_keep <- c(0)
 
 The starter values below are defaults or automatic choices. Edit them directly in this notebook when your run needs different values. Settings used by several stages appear once here. Each stage notebook shows its loaded values at the beginning as a reminder of what is set in this file. Output folder paths start at the project root.
 
-Generated outputs use fixed folders defined in `00b_` or the relevant stage. The folder descriptions below show where results will be saved; their locations are not editable settings in this notebook. [Generated folders and contents](../docs/output_folders.md)
+Generated outputs use fixed folders defined in `00b_` or the relevant stage. The folder descriptions below show where results will be saved; their locations are not editable settings in this notebook. [Generated folders and contents](../guides/output_folders.md)
 
 ## Set the recording interval and FLUXNET alignment
 

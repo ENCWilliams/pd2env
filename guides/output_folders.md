@@ -4,7 +4,7 @@ The workflow creates output folders as the relevant chunks run. You do not need 
 
 Paths below are fixed locations relative to the project root containing `pd2env.Rproj`. `00b_` defines `precleaned_dir`, `package_input_dir`, `l1_dir`, `l2_dir`, `l2_corr_dir`, `agg_dir` and `python_output_dir` once; the other stage-specific folders are defined in their notebooks. Output locations are not editable `00a_` settings. Raw-download, deployment, FLUXNET and correction-file input paths remain editable there.
 
-The standard output folders are ignored by Git because they contain private measurements, derived results or review records. If workflow code changes an output location, update its ignore protection as part of that change. See [run order](../README.md#shared-stages) and [the ignore rules](../.gitignore).
+The standard output folders are ignored by Git because they contain private measurements, derived results or review records. If workflow code changes an output location, update its ignore protection as part of that change. See [run order](../README.md#using-the-pd2env-stages) and [the ignore rules](../.gitignore).
 
 ## Shared raw-data preparation: `01a_`–`01c_`
 

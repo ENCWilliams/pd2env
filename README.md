@@ -46,7 +46,7 @@ When you share the project on GitHub, your data, private settings, correction re
 
 Each stage opens with instructions for running it in RStudio. In `00b_` through `05b_`, choose **Knit** for a fresh R session and a saved HTML report, or **Run All** to work with the results in your current session. Both execute the stage. Use the green arrow on an individual chunk when the instructions call for a review or decision. You can reopen a saved HTML at any time to read it. Use **Code → Show All Code** to reveal the folded code. [RStudio guide to running code](https://docs.posit.co/ide/user/ide/guide/code/execution.html#computational-documents)
 
-For existing projects, see [adding downloads](docs/precleaned_data.md#later-downloads) and [what to rerun after changes](docs/precleaned_data.md#reruns).
+For existing projects, see [adding downloads](guides/precleaned_data.md#later-downloads) and [what to rerun after changes](guides/precleaned_data.md#reruns).
 
 
 ## R package environment
@@ -64,7 +64,7 @@ renv::status()
 
 Repeat these commands for each new copy you download, or if an update to your existing copy includes a revised `renv.lock`. You can add data, edit settings, and rerun notebooks in the same copy without repeating this setup.
 
-Python is needed if you use the optional FLUXNET weather views in `01c_`, `03b_`, or `03c_`, or run the environmental merge in `05b_`. See the [project setup guide](docs/project_setup.md#external-tools) for details.
+Python is needed if you use the optional FLUXNET weather views in `01c_`, `03b_`, or `03c_`, or run the environmental merge in `05b_`. See the [project setup guide](guides/project_setup.md#external-tools) for details.
 
 ## Using the pd2env stages
 
@@ -81,7 +81,7 @@ After site setup in `00a_` and `00b_`, stages `01a_`–`01c_` turn the original 
 | [02b Format package inputs](02b_format_package_inputs.Rmd) | Export the selected readings in the format each chosen package needs. Stop here if you only need the input files. |
 | [02c Edit package settings](templates/02c_edit_package_settings.Rmd) | If you plan to run a package, review its processing and plot settings and save any changes. |
 
-The `02a_` and `02c_` links show the public starter templates. Edit and save the private copies in your main project folder. Each stage creates its output folders as needed. See [generated folders and their contents](docs/output_folders.md).
+The `02a_` and `02c_` links show the public starter templates. Edit and save the private copies in your main project folder. Each stage creates its output folders as needed. See [generated folders and their contents](guides/output_folders.md).
 
 ### Choose what to run next
 
@@ -103,7 +103,7 @@ For the optional merge, `merge_reso` selects existing dendrometer readings on th
 
 ## Reference
 
-[Setup and maintenance](docs/project_setup.md) · [Workflow diagrams](docs/workflow.md) · [Generated folders and contents](docs/output_folders.md) · [Deployments and reconciliation](docs/deployment_metadata.md) · [Reviewed readings and export formats](docs/precleaned_data.md) · [Native growth outputs](docs/growth_comparison.md)
+[Setup and maintenance](guides/project_setup.md) · [Workflow diagrams](guides/workflow.md) · [Generated folders and contents](guides/output_folders.md) · [Deployments and reconciliation](guides/deployment_metadata.md) · [Reviewed readings and export formats](guides/precleaned_data.md) · [Native growth outputs](guides/growth_comparison.md)
 
 ## License and reuse
 

@@ -24,7 +24,7 @@ source(here("helpers_setup.R"))
 
 ## Load settings
 
-Read the site defaults from the public starter, then apply the settings saved in your private `00a_edit_site_settings.Rmd`. [Settings and R sessions](docs/project_setup.md#settings-and-r-sessions)
+Read the site defaults from the public starter, then apply the settings saved in your private `00a_edit_site_settings.Rmd`. [Settings and R sessions](guides/project_setup.md#settings-and-r-sessions)
 
 ```{r local-settings}
 stage_setting_history <- new.env(parent = emptyenv())
@@ -40,7 +40,7 @@ tibble::lst(site_id, raw_dendro_dir, project_tz, expected_raw_sampling_interval_
 
 ## Standard output folders
 
-These fixed project-root paths keep the shared checkpoint, package inputs, treenetproc handoffs and environmental merge in standard locations. The relevant stages create the folders when writing outputs; this chunk only defines and displays their paths. [Generated folders and contents](docs/output_folders.md)
+These fixed project-root paths keep the shared checkpoint, package inputs, treenetproc handoffs and environmental merge in standard locations. The relevant stages create the folders when writing outputs; this chunk only defines and displays their paths. [Generated folders and contents](guides/output_folders.md)
 
 ```{r standard-output-folders}
 precleaned_dir <- here("01c_precleaned")
@@ -97,7 +97,7 @@ stopifnot(
 
 ## Deployment metadata
 
-Load and validate one CSV row per physical deployment. Setup stops and identifies the conflicting rows if one sensor has overlapping deployments or two sensors overlap on the same tree and organ. Check the installation and removal dates. If the sensors occupied separate positions, enter distinct organ labels such as `branch - east` and `branch - west`. After setup passes, compare the displayed count with your site's deployment record. [Fields and date rules](docs/deployment_metadata.md)
+Load and validate one CSV row per physical deployment. Setup stops and identifies the conflicting rows if one sensor has overlapping deployments or two sensors overlap on the same tree and organ. Check the installation and removal dates. If the sensors occupied separate positions, enter distinct organ labels such as `branch - east` and `branch - west`. After setup passes, compare the displayed count with your site's deployment record. [Fields and date rules](guides/deployment_metadata.md)
 
 ```{r deployment-settings-used-here}
 tibble::lst(deployment_metadata_file, deployment_column_map,
