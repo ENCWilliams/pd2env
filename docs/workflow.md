@@ -25,7 +25,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-[Download the overview figure (PNG)](appendix_a_workflow.png)
+[Download the workflow overview (PNG)](figures/workflow_overview.png)
 
 <a id="appendix-b--detailed-workflow"></a>
 
@@ -53,7 +53,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-[Download the detailed figure (PNG)](appendix_b_workflow.png)
+[Download the stage-by-stage workflow (PNG)](figures/workflow_by_stage.png)
 
 All three packages start with the same reviewed readings from `01c_`. For a comparison, choose a common continuous period after site-wide QC. Where coverage supports it, two growing seasons and the intervening winter allow review across January 1. Stage `04_` checks that the three saved batches agree and preserves each method’s units, timestamps and processing outcomes, including empty or failed series. The stem-cycle figure shows the end time of each increment over the study period. [Comparison quantities and outputs](growth_comparison.md)
 
@@ -73,7 +73,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-Save the private settings before setup. Each site supplies its own fixed UTC offset. [Site settings starter](../templates/00a_edit_site_settings.Rmd) · [Stage figure (PNG)](00a_site_settings.png)
+Save the private settings before setup. Each site supplies its own fixed UTC offset. [Site settings starter](../templates/00a_edit_site_settings.Rmd) · [Stage figure (PNG)](figures/00a_site_settings.png)
 
 ## Load and check the site configuration
 
@@ -90,11 +90,11 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-If deployment dates overlap, setup identifies the rows to review. [Setup notebook](../00b_load_and_check_settings.Rmd) · [Stage figure (PNG)](00b_validate_settings.png)
+If deployment dates overlap, setup identifies the rows to review. [Setup notebook](../00b_load_and_check_settings.Rmd) · [Stage figure (PNG)](figures/00b_validate_settings.png)
 
 ## Verify download identity and select exports
 
-The [01a_ decision diagram and file-selection rules](deployment_metadata.md#download-identity-and-file-selection-01a) cover sensor identity, competing exports and the completed manifest. [01a_download_identity.png](01a_download_identity.png) · [01a_download_identity.svg](01a_download_identity.svg)
+The [01a_ decision diagram and file-selection rules](deployment_metadata.md#download-identity-and-file-selection-01a) cover sensor identity, competing exports and the completed manifest. [01a_download_identity.png](figures/01a_download_identity.png)
 
 ## Reconcile readings and assign deployments
 
@@ -112,7 +112,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-The final optional section of `01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
+The final optional section of `01b_` compares duplicates and gaps in each download before and after applying the `00a_` flag selection. A timestamp drops out if none of its readings has a selected flag. [01b_reconcile_downloads.png](figures/01b_reconcile_downloads.png) · [Reconciliation rules](deployment_metadata.md#exact-reconciliation-rules)
 
 <a id="decide-what-enters-the-qc-checkpoint"></a>
 
@@ -129,7 +129,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-By default, the saved readings have error flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower precipitation strip between the traces. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](01c_precleaning_decisions.png) · [Precleaned data files](precleaned_data.md)
+By default, the saved readings have error flag 0. The full-record overview shows raw displacement and sensor T1 on separate scales for one tree/organ per PDF page, with the tower precipitation strip between the traces. Save the study series and package period after this site-wide review. [01c_precleaning_decisions.png](figures/01c_precleaning_decisions.png) · [Precleaned data files](precleaned_data.md)
 
 ## Choose the study series and dates
 
@@ -144,7 +144,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-Changing series, dates or formats starts again at `02b_`. The full histories saved by `01c_` remain available. [Data selection starter](../templates/02a_edit_data_selection.Rmd) · [Stage figure (PNG)](02a_study_selection.png)
+Changing series, dates or formats starts again at `02b_`. The full histories saved by `01c_` remain available. [Data selection starter](../templates/02a_edit_data_selection.Rmd) · [Stage figure (PNG)](figures/02a_study_selection.png)
 
 ## Format three independent package inputs
 
@@ -162,7 +162,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-The dendrometeR export reports grid incompatibilities by series. For the final comparison, run all three packages on the same selection. [02b_package_input_split.png](02b_package_input_split.png) · [Package-input formats](precleaned_data.md#package-formatting)
+The dendrometeR export reports grid incompatibilities by series. For the final comparison, run all three packages on the same selection. [02b_package_input_split.png](figures/02b_package_input_split.png) · [Package-input formats](precleaned_data.md#package-formatting)
 
 ## Choose the package settings
 
@@ -179,7 +179,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-Each package controls its own gap handling. The treenetproc processing grid defaults to the instrument cadence. [Package settings starter](../templates/02c_edit_package_settings.Rmd) · [Stage figure (PNG)](02c_package_settings.png)
+Each package controls its own gap handling. The treenetproc processing grid defaults to the instrument cadence. [Package settings starter](../templates/02c_edit_package_settings.Rmd) · [Stage figure (PNG)](figures/02c_package_settings.png)
 
 ## Review treenetproc corrections
 
@@ -197,7 +197,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-A native `reverse` action requires separate review using the current correction ID. The registry accepts `delete` and `force`. The reviewed-history figure shows cleaned displacement, the running maximum, annual growth and tree water deficit across years. [03a_treenetproc_review.png](03a_treenetproc_review.png) · [Correction decisions](../03a_treenetproc.Rmd#manual-corrections)
+A native `reverse` action requires separate review using the current correction ID. The registry accepts `delete` and `force`. The reviewed-history figure shows cleaned displacement, the running maximum, annual growth and tree water deficit across years. [03a_treenetproc_review.png](figures/03a_treenetproc_review.png) · [Correction decisions](../03a_treenetproc.Rmd#manual-corrections)
 
 ## Process dendRoAnalyst zero growth and stem cycles
 
@@ -214,7 +214,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-With filling off, zero-growth labeling can resume after a gap. In the unsmoothed stem-cycle method, the first missing reading can leave later phases unassigned. [dendRoAnalyst notebook](../03b_dendRoAnalyst.Rmd) · [Stage figure (PNG)](03b_dendroanalyst_phases.png)
+With filling off, zero-growth labeling can resume after a gap. In the unsmoothed stem-cycle method, the first missing reading can leave later phases unassigned. [dendRoAnalyst notebook](../03b_dendRoAnalyst.Rmd) · [Stage figure (PNG)](figures/03b_dendroanalyst_phases.png)
 
 ## Process dendrometeR stem cycles
 
@@ -235,7 +235,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-The project corrects the units used by `fill_gaps()` in dendrometeR 1.1.1. Phase detection uses the installed package. Its two-peak error can also affect complete records. The optional precipitation view links each observation to its tower interval. [dendrometeR notebook](../03c_dendrometeR.Rmd) · [Stage figure (PNG)](03c_dendrometer_phases.png)
+The project corrects the units used by `fill_gaps()` in dendrometeR 1.1.1. Phase detection uses the installed package. Its two-peak error can also affect complete records. The optional precipitation view links each observation to its tower interval. [dendrometeR notebook](../03c_dendrometeR.Rmd) · [Stage figure (PNG)](figures/03c_dendrometer_phases.png)
 
 ## Compare the saved package results
 
@@ -252,7 +252,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-A zero count means the method completed and detected no increments ending in the shared window. A blank paired count indicates unavailable results. [Comparison notebook](../04_compare_growth.Rmd) · [Stage figure (PNG)](04_compare_growth.png)
+A zero count means the method completed and detected no increments ending in the shared window. A blank paired count indicates unavailable results. [Comparison notebook](../04_compare_growth.Rmd) · [Stage figure (PNG)](figures/04_compare_growth.png)
 
 ## Choose settings for the optional merge
 
@@ -266,7 +266,7 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-The merge date range is independent of the package study period. Point selection preserves the full-resolution source export. [Merge settings starter](../templates/05a_edit_merge_settings.Rmd) · [Stage figure (PNG)](05a_flux_merge_settings.png)
+The merge date range is independent of the package study period. Point selection preserves the full-resolution source export. [Merge settings starter](../templates/05a_edit_merge_settings.Rmd) · [Stage figure (PNG)](figures/05a_flux_merge_settings.png)
 
 ## Align reviewed points with FLUXNET intervals
 
@@ -283,4 +283,4 @@ flowchart TD
     classDef out fill:#D0E8D3,stroke:#375E44,stroke-width:2px,color:#143C25
 ```
 
-The example uses site-local times. The default interval anchor is provisionally `start`. Selection preserves the measured dendrometer values and their full-resolution source. Tower half-hours remain in the combined output even at hourly dendrometer spacing. [05b_environmental_merge.png](05b_environmental_merge.png) · [Alignment choices](../05b_merge_environmental_data.Rmd#inputs-and-alignment)
+The example uses site-local times. The default interval anchor is provisionally `start`. Selection preserves the measured dendrometer values and their full-resolution source. Tower half-hours remain in the combined output even at hourly dendrometer spacing. [05b_environmental_merge.png](figures/05b_environmental_merge.png) · [Alignment choices](../05b_merge_environmental_data.Rmd#inputs-and-alignment)

@@ -481,7 +481,7 @@ if (nrow(ties)) {
 
 Carry each selected reading into deployment assignment. Carry only the sensor and timestamp of a dropped reading so its loss can be attributed to the right tree and organ. [Detailed reconciliation rules](docs/deployment_metadata.md#exact-reconciliation-rules)
 
-![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/01b_reconcile_downloads.png)
+![Stage 01b chooses one record per point dendrometer and timestamp, then uses deployment dates to assign it to a tree and organ.](docs/figures/01b_reconcile_downloads.png)
 
 The [workflow diagram source](docs/workflow.md#reconcile-readings-and-assign-deployments) shows how the starting file and gap checks feed deployment assignment. The figure above predates this change.
 
